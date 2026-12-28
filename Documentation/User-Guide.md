@@ -5,6 +5,7 @@ For the people in the store who make the slides and keep the prices up to date.
 - [The basics](#the-basics)
 - [Open the editor](#open-the-editor)
 - [Around the editor](#around-the-editor)
+- [Start from a template](#start-from-a-template)
 - [Make a slide](#make-a-slide)
 - [Dress up a heading](#dress-up-a-heading)
 - [Give a box a shadow](#give-a-box-a-shadow)
@@ -53,6 +54,37 @@ Anyone with the edit key can change the screens, so only share it with people wh
 
 **Slides** and **Settings**, at the ends of the second row, hide the side panels to make more room.
 
+## Start from a template
+
+A template is a deck that is already designed. You only change what it says.
+
+![The four templates](images/templates.jpg)
+
+| Template | Its slides |
+| --- | --- |
+| **Menu** | Burgers, sides and drinks, a combo |
+| **Deli** | Meats and cheeses by the pound, sandwiches, party trays |
+| **Sale** | A big opener, three deals side by side, one large deal |
+| **Announcements** | Store hours, a closed day, a slide to find new staff |
+
+1. Press **New** in the top row. In a new store this window opens by itself.
+2. Choose a template under **Start with**, or **Blank** for one empty slide. You see all its slides below.
+3. Change the name if you like, and press **Create**.
+
+![The window for a new deck](images/new-deck.png)
+
+**Make it yours:**
+
+- Double-click a text to change it. For a table, click it and type in the boxes at the right.
+- **To use prices from your item list,** click a line and press **Link to an item** at the right. The line keeps its look. On a deal or a party tray, the name and the price are separate, so link both. In a table, choose a category under **Rows**.
+- Delete what you don't need, such as a slide or a line.
+- Click the QR code to enter your own web address. It starts with an example.
+- The templates have no photos. Drag one from your computer onto the slide.
+
+> **Everything on a template is an example.** Check the items, prices, hours, dates and the QR code before you press **Deploy**. Prices that you don't link or change stay as they are.
+
+The templates are made for wide screens. On an upright or an older, squarer screen, texts overlap until you move them and make them smaller.
+
 ## Make a slide
 
 1. Press **Add slide** at the left.
@@ -79,7 +111,7 @@ Anyone with the edit key can change the screens, so only share it with people wh
 - **Undo** goes back a step, as often as you like until you close the page or open another deck.
 - **Preview** plays the whole deck full screen. Press Esc to go back.
 
-To start a whole new set of slides, press **New** in the top row. **Copy** makes a copy of the deck you have open.
+To start a whole new set of slides, press **New** in the top row, and choose **Blank** or a [template](#start-from-a-template). **Copy** makes a copy of the deck you have open.
 
 ## Dress up a heading
 

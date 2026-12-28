@@ -18,6 +18,7 @@ Find what you see, and try the steps in order. Steps on the server need a Window
 - [The editor doesn't open](#the-editor-doesnt-open)
 - [The edit key is lost or doesn't work](#the-edit-key-is-lost-or-doesnt-work)
 - [The edit key must change](#the-edit-key-must-change)
+- [A template doesn't look right](#a-template-doesnt-look-right)
 - [Backup failed](#backup-failed)
 - [Messages in the editor](#messages-in-the-editor)
 
@@ -157,6 +158,15 @@ If only the TV doesn't show it:
 ### The edit key must change
 
 For example, because someone who knew it left. On the server, run the setup program again and choose **Use my own key**. Decks and prices are kept. Every browser asks for the new key once, and the screens keep playing.
+
+### A template doesn't look right
+
+| What you see | What to do |
+| --- | --- |
+| Texts overlap or break off | The templates are made for wide screens (16:9). Choose the shape of your screen at the top right, then move the texts and lower their **Size**. |
+| A long name runs into the line below | Make the text smaller, or shorten the name in **Items** |
+| A price didn't change with the item list | The line isn't linked. Click it and press **Link to an item**. |
+| The TV shows example prices or an example web address | Change them in the editor, and deploy again |
 
 ### Backup failed
 

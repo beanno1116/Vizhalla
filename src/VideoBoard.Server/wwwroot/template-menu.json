@@ -1,0 +1,438 @@
+{
+  "schemaVersion": 1,
+  "name": "Menu",
+  "slides": [
+    {
+      "id": "burgers",
+      "name": "Burgers",
+      "durationSeconds": 15,
+      "transition": { "type": "fade", "durationMs": 600 },
+      "backgroundColor": "#1a1412",
+      "elements": [
+        {
+          "id": "section-1",
+          "type": "section",
+          "x": 0,
+          "y": 0,
+          "w": 36,
+          "h": 100,
+          "style": { "backgroundColor": "#c9251c" }
+        },
+        {
+          "id": "text-1",
+          "type": "text",
+          "x": 4,
+          "y": 6,
+          "w": 31,
+          "h": 53,
+          "text": "HOT\nOFF THE\nGRILL",
+          "animation": {
+            "enter": { "type": "from-left", "durationMs": 600, "delayMs": 0 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 14.5, "verticalAlign": "top", "fontWeight": 700, "color": "#ffffff" }
+        },
+        {
+          "id": "shape-1",
+          "type": "shape",
+          "x": 7,
+          "y": 60,
+          "w": 21,
+          "h": 37.3,
+          "shape": "burst",
+          "runs": [
+            { "text": "COMBO", "fontSize": 5.6 },
+            { "text": "+$3", "newLine": true, "fontSize": 10 }
+          ],
+          "animation": {
+            "enter": { "type": "bounce", "durationMs": 700, "delayMs": 900 },
+            "loop": { "type": "pulse", "durationMs": 2600 }
+          },
+          "style": {
+            "backgroundColor": "#ffc72c",
+            "fontFamily": "Oswald, sans-serif",
+            "fontSize": 7,
+            "fontWeight": 700,
+            "align": "center",
+            "verticalAlign": "middle",
+            "color": "#1a1412",
+            "rotate": -8
+          }
+        },
+        {
+          "id": "text-2",
+          "type": "text",
+          "x": 42,
+          "y": 7,
+          "w": 52,
+          "h": 15.6,
+          "runs": [
+            { "text": "Classic Burger" },
+            { "text": "  $7.99", "color": "#ffc72c", "fontWeight": 700 },
+            { "text": "Lettuce, tomato, onion and pickles", "newLine": true, "fontSize": 3.5, "color": "#cdbfb8" }
+          ],
+          "animation": {
+            "enter": { "type": "fade", "durationMs": 600, "delayMs": 0 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6.8, "spread": true, "verticalAlign": "middle" }
+        },
+        {
+          "id": "text-3",
+          "type": "text",
+          "x": 42,
+          "y": 24.6,
+          "w": 52,
+          "h": 15.6,
+          "runs": [
+            { "text": "Cheeseburger" },
+            { "text": "  $8.49", "color": "#ffc72c", "fontWeight": 700 },
+            { "text": "American cheese and our own sauce", "newLine": true, "fontSize": 3.5, "color": "#cdbfb8" }
+          ],
+          "animation": {
+            "enter": { "type": "fade", "durationMs": 600, "delayMs": 150 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6.8, "spread": true, "verticalAlign": "middle" }
+        },
+        {
+          "id": "text-4",
+          "type": "text",
+          "x": 42,
+          "y": 42.2,
+          "w": 52,
+          "h": 15.6,
+          "runs": [
+            { "text": "Bacon Burger" },
+            { "text": "  $9.99", "color": "#ffc72c", "fontWeight": 700 },
+            { "text": "Smoked bacon and cheddar", "newLine": true, "fontSize": 3.5, "color": "#cdbfb8" }
+          ],
+          "animation": {
+            "enter": { "type": "fade", "durationMs": 600, "delayMs": 300 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6.8, "spread": true, "verticalAlign": "middle" }
+        },
+        {
+          "id": "text-5",
+          "type": "text",
+          "x": 42,
+          "y": 59.800000000000004,
+          "w": 52,
+          "h": 15.6,
+          "runs": [
+            { "text": "Chicken Sandwich" },
+            { "text": "  $8.99", "color": "#ffc72c", "fontWeight": 700 },
+            { "text": "Crispy chicken, slaw and pickles", "newLine": true, "fontSize": 3.5, "color": "#cdbfb8" }
+          ],
+          "animation": {
+            "enter": { "type": "fade", "durationMs": 600, "delayMs": 450 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6.8, "spread": true, "verticalAlign": "middle" }
+        },
+        {
+          "id": "text-6",
+          "type": "text",
+          "x": 42,
+          "y": 77.4,
+          "w": 52,
+          "h": 15.6,
+          "runs": [
+            { "text": "Veggie Burger" },
+            { "text": "  $8.49", "color": "#ffc72c", "fontWeight": 700 },
+            { "text": "Black bean patty and avocado", "newLine": true, "fontSize": 3.5, "color": "#cdbfb8" }
+          ],
+          "animation": {
+            "enter": { "type": "fade", "durationMs": 600, "delayMs": 600 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6.8, "spread": true, "verticalAlign": "middle" }
+        }
+      ]
+    },
+    {
+      "id": "sides-drinks",
+      "name": "Sides and drinks",
+      "durationSeconds": 12,
+      "transition": { "type": "fade", "durationMs": 600 },
+      "backgroundColor": "#1a1412",
+      "elements": [
+        {
+          "id": "section-1",
+          "type": "section",
+          "x": 6,
+          "y": 9,
+          "w": 40,
+          "h": 15,
+          "style": { "backgroundColor": "#c9251c" }
+        },
+        {
+          "id": "text-1",
+          "type": "text",
+          "x": 8,
+          "y": 9,
+          "w": 36,
+          "h": 15,
+          "text": "SIDES",
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 9.5, "verticalAlign": "middle", "fontWeight": 700 }
+        },
+        {
+          "id": "section-2",
+          "type": "section",
+          "x": 54,
+          "y": 9,
+          "w": 40,
+          "h": 15,
+          "style": { "backgroundColor": "#c9251c" }
+        },
+        {
+          "id": "text-2",
+          "type": "text",
+          "x": 56,
+          "y": 9,
+          "w": 36,
+          "h": 15,
+          "text": "DRINKS",
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 9.5, "verticalAlign": "middle", "fontWeight": 700 }
+        },
+        {
+          "id": "text-3",
+          "type": "text",
+          "x": 6,
+          "y": 30,
+          "w": 40,
+          "h": 9,
+          "runs": [
+            { "text": "French Fries" },
+            { "text": "  $2.99", "color": "#ffc72c", "fontWeight": 700 }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6, "spread": true, "verticalAlign": "middle" }
+        },
+        {
+          "id": "text-4",
+          "type": "text",
+          "x": 6,
+          "y": 40.6,
+          "w": 40,
+          "h": 9,
+          "runs": [
+            { "text": "Onion Rings" },
+            { "text": "  $3.99", "color": "#ffc72c", "fontWeight": 700 }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6, "spread": true, "verticalAlign": "middle" }
+        },
+        {
+          "id": "text-5",
+          "type": "text",
+          "x": 6,
+          "y": 51.2,
+          "w": 40,
+          "h": 9,
+          "runs": [
+            { "text": "Coleslaw" },
+            { "text": "  $2.49", "color": "#ffc72c", "fontWeight": 700 }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6, "spread": true, "verticalAlign": "middle" }
+        },
+        {
+          "id": "text-6",
+          "type": "text",
+          "x": 6,
+          "y": 61.8,
+          "w": 40,
+          "h": 9,
+          "runs": [
+            { "text": "Side Salad" },
+            { "text": "  $3.49", "color": "#ffc72c", "fontWeight": 700 }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6, "spread": true, "verticalAlign": "middle" }
+        },
+        {
+          "id": "text-7",
+          "type": "text",
+          "x": 6,
+          "y": 72.4,
+          "w": 40,
+          "h": 9,
+          "runs": [
+            { "text": "Chili" },
+            { "text": "  $4.29", "color": "#ffc72c", "fontWeight": 700 }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6, "spread": true, "verticalAlign": "middle" }
+        },
+        {
+          "id": "text-8",
+          "type": "text",
+          "x": 6,
+          "y": 83,
+          "w": 40,
+          "h": 9,
+          "runs": [
+            { "text": "Mac and Cheese" },
+            { "text": "  $3.99", "color": "#ffc72c", "fontWeight": 700 }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6, "spread": true, "verticalAlign": "middle" }
+        },
+        {
+          "id": "text-9",
+          "type": "text",
+          "x": 54,
+          "y": 30,
+          "w": 40,
+          "h": 9,
+          "runs": [
+            { "text": "Fountain Drink" },
+            { "text": "  $1.99", "color": "#ffc72c", "fontWeight": 700 }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6, "spread": true, "verticalAlign": "middle" }
+        },
+        {
+          "id": "text-10",
+          "type": "text",
+          "x": 54,
+          "y": 40.6,
+          "w": 40,
+          "h": 9,
+          "runs": [
+            { "text": "Iced Tea" },
+            { "text": "  $1.99", "color": "#ffc72c", "fontWeight": 700 }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6, "spread": true, "verticalAlign": "middle" }
+        },
+        {
+          "id": "text-11",
+          "type": "text",
+          "x": 54,
+          "y": 51.2,
+          "w": 40,
+          "h": 9,
+          "runs": [
+            { "text": "Lemonade" },
+            { "text": "  $2.49", "color": "#ffc72c", "fontWeight": 700 }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6, "spread": true, "verticalAlign": "middle" }
+        },
+        {
+          "id": "text-12",
+          "type": "text",
+          "x": 54,
+          "y": 61.8,
+          "w": 40,
+          "h": 9,
+          "runs": [
+            { "text": "Milkshake" },
+            { "text": "  $4.49", "color": "#ffc72c", "fontWeight": 700 }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6, "spread": true, "verticalAlign": "middle" }
+        },
+        {
+          "id": "text-13",
+          "type": "text",
+          "x": 54,
+          "y": 72.4,
+          "w": 40,
+          "h": 9,
+          "runs": [
+            { "text": "Coffee" },
+            { "text": "  $1.79", "color": "#ffc72c", "fontWeight": 700 }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6, "spread": true, "verticalAlign": "middle" }
+        },
+        {
+          "id": "text-14",
+          "type": "text",
+          "x": 54,
+          "y": 83,
+          "w": 40,
+          "h": 9,
+          "runs": [
+            { "text": "Bottled Water" },
+            { "text": "  $1.49", "color": "#ffc72c", "fontWeight": 700 }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6, "spread": true, "verticalAlign": "middle" }
+        }
+      ]
+    },
+    {
+      "id": "combo",
+      "name": "Combo",
+      "durationSeconds": 8,
+      "transition": { "type": "slide-left", "durationMs": 600 },
+      "backgroundColor": "#c9251c",
+      "elements": [
+        {
+          "id": "text-1",
+          "type": "text",
+          "x": 6,
+          "y": 7,
+          "w": 50,
+          "h": 14,
+          "text": "MAKE IT A",
+          "animation": {
+            "enter": { "type": "from-left", "durationMs": 600, "delayMs": 0 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 11, "verticalAlign": "middle", "fontWeight": 700 }
+        },
+        {
+          "id": "text-2",
+          "type": "text",
+          "x": 6,
+          "y": 21,
+          "w": 66,
+          "h": 48,
+          "text": "COMBO",
+          "animation": {
+            "enter": { "type": "from-left", "durationMs": 600, "delayMs": 200 }
+          },
+          "style": {
+            "fontFamily": "Oswald, sans-serif",
+            "fontSize": 36.5,
+            "verticalAlign": "middle",
+            "fontWeight": 700,
+            "color": "#ffc72c",
+            "textShadow": { "color": "#7d120c", "distance": 4, "angle": 135, "blur": 0 }
+          }
+        },
+        {
+          "id": "shape-1",
+          "type": "shape",
+          "x": 71,
+          "y": 14,
+          "w": 24,
+          "h": 42.7,
+          "shape": "circle",
+          "runs": [
+            { "text": "ONLY", "fontSize": 5.5 },
+            { "text": "$9.99", "newLine": true, "fontSize": 13 }
+          ],
+          "animation": {
+            "enter": { "type": "bounce", "durationMs": 700, "delayMs": 800 }
+          },
+          "style": {
+            "backgroundColor": "#ffffff",
+            "fontFamily": "Oswald, sans-serif",
+            "fontSize": 8,
+            "fontWeight": 700,
+            "align": "center",
+            "verticalAlign": "middle",
+            "color": "#c9251c"
+          }
+        },
+        {
+          "id": "section-1",
+          "type": "section",
+          "x": 0,
+          "y": 76,
+          "w": 100,
+          "h": 24,
+          "style": { "backgroundColor": "#1a1412" }
+        },
+        {
+          "id": "text-3",
+          "type": "text",
+          "x": 6,
+          "y": 76,
+          "w": 88,
+          "h": 24,
+          "text": "Any burger, fries and a medium drink",
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 7.6, "verticalAlign": "middle" }
+        }
+      ]
+    }
+  ]
+}

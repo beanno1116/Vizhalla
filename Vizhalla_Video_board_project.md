@@ -10,7 +10,7 @@ This will software that can be used to display visuals on a screen at a store fo
 
 ##### Where it stands
 
-Last updated 2026-12-28. The current version is 1.1.0.
+Last updated 2026-12-28. The current version is 1.1.1.
 
 The video board works from start to finish: a technician installs the server and the players with setup programs, the store makes slides and prices in the editor, and the TVs follow by themselves. What's left before selling it is mainly licensing.
 
@@ -20,6 +20,7 @@ The video board works from start to finish: a technician installs the server and
 | Players that keep playing without the server or network | Done |
 | Items, prices, sales, daily specials and item pictures | Done |
 | Sold out switch | Built, not tried on the test PC yet. Players need version 1.1.0. |
+| Starter templates | Built, not tried on the test PC yet. Only the server needs version 1.1.1. |
 | Scheduling | Done |
 | Backup and restore | Done, tried on the test PC |
 | Automatic nightly backup | Built, not tried on the test PC yet |
@@ -60,6 +61,8 @@ Added along the way:
 - [x] Headings: shadow, inset letters, two blended colors, and letters that come in one by one from the left or the right
 
 - [x] Boxes: a shadow with its own color, distance, softness and angle
+
+- [x] Starter templates: ready-made menu, deli, sale and announcement decks to begin with
 
 - [x] Items: one list with codes, names, prices and the store's own fields. Slides link to it, so a price is changed in one place.
 

@@ -1,0 +1,714 @@
+{
+  "schemaVersion": 1,
+  "name": "Deli",
+  "slides": [
+    {
+      "id": "by-the-pound",
+      "name": "By the pound",
+      "durationSeconds": 15,
+      "transition": { "type": "fade", "durationMs": 600 },
+      "backgroundColor": "#12382b",
+      "elements": [
+        {
+          "id": "section-1",
+          "type": "section",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 9,
+          "group": "awning",
+          "style": { "backgroundColor": "#f7f3e8" }
+        },
+        {
+          "id": "section-2",
+          "type": "section",
+          "x": 0,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#2f8a5b", "radius": 7 }
+        },
+        {
+          "id": "section-3",
+          "type": "section",
+          "x": 9.09,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#f7f3e8", "radius": 7 }
+        },
+        {
+          "id": "section-4",
+          "type": "section",
+          "x": 18.18,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#2f8a5b", "radius": 7 }
+        },
+        {
+          "id": "section-5",
+          "type": "section",
+          "x": 27.27,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#f7f3e8", "radius": 7 }
+        },
+        {
+          "id": "section-6",
+          "type": "section",
+          "x": 36.36,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#2f8a5b", "radius": 7 }
+        },
+        {
+          "id": "section-7",
+          "type": "section",
+          "x": 45.45,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#f7f3e8", "radius": 7 }
+        },
+        {
+          "id": "section-8",
+          "type": "section",
+          "x": 54.55,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#2f8a5b", "radius": 7 }
+        },
+        {
+          "id": "section-9",
+          "type": "section",
+          "x": 63.64,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#f7f3e8", "radius": 7 }
+        },
+        {
+          "id": "section-10",
+          "type": "section",
+          "x": 72.73,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#2f8a5b", "radius": 7 }
+        },
+        {
+          "id": "section-11",
+          "type": "section",
+          "x": 81.82,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#f7f3e8", "radius": 7 }
+        },
+        {
+          "id": "section-12",
+          "type": "section",
+          "x": 90.91,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#2f8a5b", "radius": 7 }
+        },
+        {
+          "id": "text-1",
+          "type": "text",
+          "x": 6,
+          "y": 18,
+          "w": 88,
+          "h": 15,
+          "text": "SLICED FRESH FOR YOU",
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 10, "verticalAlign": "middle", "fontWeight": 700, "color": "#f2b84b", "align": "center" }
+        },
+        {
+          "id": "table-1",
+          "type": "table",
+          "x": 6,
+          "y": 34,
+          "w": 41,
+          "h": 60,
+          "columns": ["Meats", "Per lb"],
+          "rows": [
+            ["Honey Ham", "$8.99"],
+            ["Oven Roasted Turkey", "$10.99"],
+            ["Roast Beef", "$12.99"],
+            ["Genoa Salami", "$9.99"],
+            ["Pastrami", "$13.99"]
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 5, "color": "#f7f3e8" }
+        },
+        {
+          "id": "table-2",
+          "type": "table",
+          "x": 53,
+          "y": 34,
+          "w": 41,
+          "h": 60,
+          "columns": ["Cheeses", "Per lb"],
+          "rows": [
+            ["American", "$6.99"],
+            ["Swiss", "$9.49"],
+            ["Provolone", "$8.49"],
+            ["Sharp Cheddar", "$8.99"],
+            ["Pepper Jack", "$8.49"]
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 5, "color": "#f7f3e8" }
+        }
+      ]
+    },
+    {
+      "id": "sandwiches",
+      "name": "Sandwiches",
+      "durationSeconds": 15,
+      "transition": { "type": "fade", "durationMs": 600 },
+      "backgroundColor": "#12382b",
+      "elements": [
+        {
+          "id": "section-1",
+          "type": "section",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 9,
+          "group": "awning",
+          "style": { "backgroundColor": "#f7f3e8" }
+        },
+        {
+          "id": "section-2",
+          "type": "section",
+          "x": 0,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#2f8a5b", "radius": 7 }
+        },
+        {
+          "id": "section-3",
+          "type": "section",
+          "x": 9.09,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#f7f3e8", "radius": 7 }
+        },
+        {
+          "id": "section-4",
+          "type": "section",
+          "x": 18.18,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#2f8a5b", "radius": 7 }
+        },
+        {
+          "id": "section-5",
+          "type": "section",
+          "x": 27.27,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#f7f3e8", "radius": 7 }
+        },
+        {
+          "id": "section-6",
+          "type": "section",
+          "x": 36.36,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#2f8a5b", "radius": 7 }
+        },
+        {
+          "id": "section-7",
+          "type": "section",
+          "x": 45.45,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#f7f3e8", "radius": 7 }
+        },
+        {
+          "id": "section-8",
+          "type": "section",
+          "x": 54.55,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#2f8a5b", "radius": 7 }
+        },
+        {
+          "id": "section-9",
+          "type": "section",
+          "x": 63.64,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#f7f3e8", "radius": 7 }
+        },
+        {
+          "id": "section-10",
+          "type": "section",
+          "x": 72.73,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#2f8a5b", "radius": 7 }
+        },
+        {
+          "id": "section-11",
+          "type": "section",
+          "x": 81.82,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#f7f3e8", "radius": 7 }
+        },
+        {
+          "id": "section-12",
+          "type": "section",
+          "x": 90.91,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#2f8a5b", "radius": 7 }
+        },
+        {
+          "id": "text-1",
+          "type": "text",
+          "x": 6,
+          "y": 18,
+          "w": 88,
+          "h": 15,
+          "text": "SANDWICHES MADE TO ORDER",
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 10, "verticalAlign": "middle", "fontWeight": 700, "color": "#f2b84b", "align": "center" }
+        },
+        {
+          "id": "text-2",
+          "type": "text",
+          "x": 6,
+          "y": 37,
+          "w": 41,
+          "h": 14.5,
+          "runs": [
+            { "text": "Italian Sub", "color": "#f7f3e8" },
+            { "text": "  $9.49", "color": "#f2b84b", "fontWeight": 700 },
+            { "text": "Ham, salami, provolone, peppers", "newLine": true, "fontSize": 3.4, "color": "#b9cfc3" }
+          ],
+          "animation": {
+            "enter": { "type": "fade", "durationMs": 600, "delayMs": 0 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6, "spread": true, "verticalAlign": "middle" }
+        },
+        {
+          "id": "text-3",
+          "type": "text",
+          "x": 6,
+          "y": 53.5,
+          "w": 41,
+          "h": 14.5,
+          "runs": [
+            { "text": "Turkey Club", "color": "#f7f3e8" },
+            { "text": "  $8.99", "color": "#f2b84b", "fontWeight": 700 },
+            { "text": "Turkey, bacon, lettuce, tomato", "newLine": true, "fontSize": 3.4, "color": "#b9cfc3" }
+          ],
+          "animation": {
+            "enter": { "type": "fade", "durationMs": 600, "delayMs": 120 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6, "spread": true, "verticalAlign": "middle" }
+        },
+        {
+          "id": "text-4",
+          "type": "text",
+          "x": 6,
+          "y": 70,
+          "w": 41,
+          "h": 14.5,
+          "runs": [
+            { "text": "Reuben", "color": "#f7f3e8" },
+            { "text": "  $10.49", "color": "#f2b84b", "fontWeight": 700 },
+            { "text": "Corned beef, Swiss, sauerkraut", "newLine": true, "fontSize": 3.4, "color": "#b9cfc3" }
+          ],
+          "animation": {
+            "enter": { "type": "fade", "durationMs": 600, "delayMs": 240 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6, "spread": true, "verticalAlign": "middle" }
+        },
+        {
+          "id": "text-5",
+          "type": "text",
+          "x": 53,
+          "y": 37,
+          "w": 41,
+          "h": 14.5,
+          "runs": [
+            { "text": "Roast Beef", "color": "#f7f3e8" },
+            { "text": "  $9.99", "color": "#f2b84b", "fontWeight": 700 },
+            { "text": "Cheddar and horseradish sauce", "newLine": true, "fontSize": 3.4, "color": "#b9cfc3" }
+          ],
+          "animation": {
+            "enter": { "type": "fade", "durationMs": 600, "delayMs": 360 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6, "spread": true, "verticalAlign": "middle" }
+        },
+        {
+          "id": "text-6",
+          "type": "text",
+          "x": 53,
+          "y": 53.5,
+          "w": 41,
+          "h": 14.5,
+          "runs": [
+            { "text": "Ham and Swiss", "color": "#f7f3e8" },
+            { "text": "  $7.99", "color": "#f2b84b", "fontWeight": 700 },
+            { "text": "Honey mustard on rye", "newLine": true, "fontSize": 3.4, "color": "#b9cfc3" }
+          ],
+          "animation": {
+            "enter": { "type": "fade", "durationMs": 600, "delayMs": 480 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6, "spread": true, "verticalAlign": "middle" }
+        },
+        {
+          "id": "text-7",
+          "type": "text",
+          "x": 53,
+          "y": 70,
+          "w": 41,
+          "h": 14.5,
+          "runs": [
+            { "text": "Garden Wrap", "color": "#f7f3e8" },
+            { "text": "  $7.49", "color": "#f2b84b", "fontWeight": 700 },
+            { "text": "Hummus, cucumber, peppers", "newLine": true, "fontSize": 3.4, "color": "#b9cfc3" }
+          ],
+          "animation": {
+            "enter": { "type": "fade", "durationMs": 600, "delayMs": 600 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6, "spread": true, "verticalAlign": "middle" }
+        },
+        {
+          "id": "text-8",
+          "type": "text",
+          "x": 6,
+          "y": 87.5,
+          "w": 88,
+          "h": 8,
+          "text": "Your choice of white, wheat, rye or a sub roll",
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 4, "verticalAlign": "middle", "color": "#b9cfc3", "align": "center" }
+        }
+      ]
+    },
+    {
+      "id": "party-trays",
+      "name": "Party trays",
+      "durationSeconds": 10,
+      "transition": { "type": "fade", "durationMs": 600 },
+      "backgroundColor": "#12382b",
+      "elements": [
+        {
+          "id": "section-1",
+          "type": "section",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 9,
+          "group": "awning",
+          "style": { "backgroundColor": "#f7f3e8" }
+        },
+        {
+          "id": "section-2",
+          "type": "section",
+          "x": 0,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#2f8a5b", "radius": 7 }
+        },
+        {
+          "id": "section-3",
+          "type": "section",
+          "x": 9.09,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#f7f3e8", "radius": 7 }
+        },
+        {
+          "id": "section-4",
+          "type": "section",
+          "x": 18.18,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#2f8a5b", "radius": 7 }
+        },
+        {
+          "id": "section-5",
+          "type": "section",
+          "x": 27.27,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#f7f3e8", "radius": 7 }
+        },
+        {
+          "id": "section-6",
+          "type": "section",
+          "x": 36.36,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#2f8a5b", "radius": 7 }
+        },
+        {
+          "id": "section-7",
+          "type": "section",
+          "x": 45.45,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#f7f3e8", "radius": 7 }
+        },
+        {
+          "id": "section-8",
+          "type": "section",
+          "x": 54.55,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#2f8a5b", "radius": 7 }
+        },
+        {
+          "id": "section-9",
+          "type": "section",
+          "x": 63.64,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#f7f3e8", "radius": 7 }
+        },
+        {
+          "id": "section-10",
+          "type": "section",
+          "x": 72.73,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#2f8a5b", "radius": 7 }
+        },
+        {
+          "id": "section-11",
+          "type": "section",
+          "x": 81.82,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#f7f3e8", "radius": 7 }
+        },
+        {
+          "id": "section-12",
+          "type": "section",
+          "x": 90.91,
+          "y": -8,
+          "w": 9.1,
+          "h": 24,
+          "group": "awning",
+          "style": { "backgroundColor": "#2f8a5b", "radius": 7 }
+        },
+        {
+          "id": "text-1",
+          "type": "text",
+          "x": 6,
+          "y": 18,
+          "w": 88,
+          "h": 15,
+          "text": "PARTY TRAYS",
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 11.5, "verticalAlign": "middle", "fontWeight": 700, "color": "#f2b84b", "align": "center" }
+        },
+        {
+          "id": "section-13",
+          "type": "section",
+          "x": 6,
+          "y": 37,
+          "w": 27,
+          "h": 44,
+          "group": "tray-1",
+          "style": { "backgroundColor": "#f7f3e8", "radius": 2 }
+        },
+        {
+          "id": "text-2",
+          "type": "text",
+          "x": 6,
+          "y": 40,
+          "w": 27,
+          "h": 10,
+          "text": "SMALL",
+          "group": "tray-1",
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6, "verticalAlign": "middle", "fontWeight": 700, "color": "#2f8a5b", "align": "center" }
+        },
+        {
+          "id": "text-3",
+          "type": "text",
+          "x": 6,
+          "y": 50,
+          "w": 27,
+          "h": 18,
+          "runs": [
+            { "text": "$34.99" }
+          ],
+          "group": "tray-1",
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 13, "verticalAlign": "middle", "fontWeight": 700, "color": "#12382b", "align": "center" }
+        },
+        {
+          "id": "text-4",
+          "type": "text",
+          "x": 6,
+          "y": 69,
+          "w": 27,
+          "h": 8,
+          "text": "Feeds 8 to 10",
+          "group": "tray-1",
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 4.4, "verticalAlign": "middle", "color": "#12382b", "align": "center" }
+        },
+        {
+          "id": "section-14",
+          "type": "section",
+          "x": 36.5,
+          "y": 37,
+          "w": 27,
+          "h": 44,
+          "group": "tray-2",
+          "style": { "backgroundColor": "#f7f3e8", "radius": 2 }
+        },
+        {
+          "id": "text-5",
+          "type": "text",
+          "x": 36.5,
+          "y": 40,
+          "w": 27,
+          "h": 10,
+          "text": "MEDIUM",
+          "group": "tray-2",
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6, "verticalAlign": "middle", "fontWeight": 700, "color": "#2f8a5b", "align": "center" }
+        },
+        {
+          "id": "text-6",
+          "type": "text",
+          "x": 36.5,
+          "y": 50,
+          "w": 27,
+          "h": 18,
+          "runs": [
+            { "text": "$49.99" }
+          ],
+          "group": "tray-2",
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 13, "verticalAlign": "middle", "fontWeight": 700, "color": "#12382b", "align": "center" }
+        },
+        {
+          "id": "text-7",
+          "type": "text",
+          "x": 36.5,
+          "y": 69,
+          "w": 27,
+          "h": 8,
+          "text": "Feeds 12 to 16",
+          "group": "tray-2",
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 4.4, "verticalAlign": "middle", "color": "#12382b", "align": "center" }
+        },
+        {
+          "id": "section-15",
+          "type": "section",
+          "x": 67,
+          "y": 37,
+          "w": 27,
+          "h": 44,
+          "group": "tray-3",
+          "style": { "backgroundColor": "#f7f3e8", "radius": 2 }
+        },
+        {
+          "id": "text-8",
+          "type": "text",
+          "x": 67,
+          "y": 40,
+          "w": 27,
+          "h": 10,
+          "text": "LARGE",
+          "group": "tray-3",
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6, "verticalAlign": "middle", "fontWeight": 700, "color": "#2f8a5b", "align": "center" }
+        },
+        {
+          "id": "text-9",
+          "type": "text",
+          "x": 67,
+          "y": 50,
+          "w": 27,
+          "h": 18,
+          "runs": [
+            { "text": "$69.99" }
+          ],
+          "group": "tray-3",
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 13, "verticalAlign": "middle", "fontWeight": 700, "color": "#12382b", "align": "center" }
+        },
+        {
+          "id": "text-10",
+          "type": "text",
+          "x": 67,
+          "y": 69,
+          "w": 27,
+          "h": 8,
+          "text": "Feeds 20 to 25",
+          "group": "tray-3",
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 4.4, "verticalAlign": "middle", "color": "#12382b", "align": "center" }
+        },
+        {
+          "id": "text-11",
+          "type": "text",
+          "x": 6,
+          "y": 85,
+          "w": 88,
+          "h": 10,
+          "text": "Order at the counter, one day ahead",
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 5.4, "verticalAlign": "middle", "color": "#f7f3e8", "align": "center" }
+        }
+      ]
+    }
+  ]
+}

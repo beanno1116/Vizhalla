@@ -47,6 +47,27 @@ public sealed class ServerTests : IDisposable
 
     private Task<Release?> Released(string id) => _anyone.GetFromJsonAsync<Release>($"/api/screens/{id}/release");
 
+    [Theory]
+    [InlineData("menu")]
+    [InlineData("deli")]
+    [InlineData("sale")]
+    [InlineData("announcements")]
+    public async Task A_starter_template_can_be_saved_and_deployed_in_a_new_store(string name)
+    {
+        var response = await _anyone.GetAsync($"/template-{name}.json");
+        response.EnsureSuccessStatusCode();
+        Assert.Equal("application/json", response.Content.Headers.ContentType!.MediaType);
+        (await _editor.PutAsync("/api/decks/new", response.Content)).EnsureSuccessStatusCode();
+        (await _editor.PutAsJsonAsync("/api/screens/front", new Screen { DeckId = "new" })).EnsureSuccessStatusCode();
+        (await _editor.PostAsJsonAsync("/api/deploy", new { })).EnsureSuccessStatusCode();
+
+        var release = (await Released("front"))!;
+        Assert.Equal(3, release.Deck.Slides.Count);
+        // A new store has no items, and there is nothing to upload.
+        Assert.Empty(release.Items ?? []);
+        Assert.Empty(release.Media);
+    }
+
     [Fact]
     public async Task Deploy_gives_each_screen_its_own_deck()
     {

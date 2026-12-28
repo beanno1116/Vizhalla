@@ -34,6 +34,7 @@ try {
   await page.getByText("That key didn't work").waitFor();
   await page.getByLabel('Edit key').last().fill('e2e');
   await button('Open the editor').click();
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
   await until('first deck', async () => await page.locator('#deck-name').inputValue() === 'My first board');
   check('asks for the key and starts with an empty deck', true);
 
@@ -105,7 +106,7 @@ try {
 
   // A font of their own, and animations, all the way to the screen.
   await button('New').click();
-  await page.getByLabel('Name', { exact: true }).last().fill('Lively');
+  await page.getByRole('dialog').getByLabel('Name', { exact: true }).fill('Lively');
   await button('Create').click();
   await until('lively deck', async () => await page.locator('#deck-name').inputValue() === 'Lively');
   await insert('Item + price');
@@ -160,7 +161,7 @@ try {
 
   // Rebuild the sample menu using only the editor's own controls.
   await button('New').click();
-  await page.getByLabel('Name', { exact: true }).last().fill('Rebuilt menu');
+  await page.getByRole('dialog').getByLabel('Name', { exact: true }).fill('Rebuilt menu');
   await button('Create').click();
   await until('new deck', async () => await page.locator('#deck-name').inputValue() === 'Rebuilt menu');
   const [slide] = menu.slides;
@@ -281,7 +282,7 @@ try {
 
   // Three headings above three columns: select with Ctrl, lock, and move them as one.
   await button('New').click();
-  await page.getByLabel('Name', { exact: true }).last().fill('Columns');
+  await page.getByRole('dialog').getByLabel('Name', { exact: true }).fill('Columns');
   await button('Create').click();
   await until('columns deck', async () => await page.locator('#deck-name').inputValue() === 'Columns');
   for (const left of [5, 37, 69]) {
