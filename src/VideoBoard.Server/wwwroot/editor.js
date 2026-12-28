@@ -13,6 +13,7 @@ import { dayPlan, fillSlide as fillPlayed, nextSlide, programAt } from './progra
 import { addDays, describeDate, describeTime, describeWhen, momentOn, storeTime } from './schedule.js';
 import { problemsOf, showWeek, sourceOf } from './week.js';
 import { chooseKind, showSpecials } from './specials.js';
+import { chooseNewDeck } from './templates.js';
 import { editSchedule } from './when.js';
 
 const SCREEN_SHAPES = [['16/9', 'Wide screen (16:9)'], ['9/16', 'Upright screen (9:16)'], ['4/3', 'Older screen (4:3)']];
@@ -86,8 +87,8 @@ async function addDeck(name, deck) {
 }
 
 async function newDeck() {
-  const name = await askDialog('New deck', 'Name', 'Create', { message: 'A deck is a set of slides that plays in a loop.' });
-  if (name) await addDeck(name, blankDeck(name));
+  const deck = await chooseNewDeck({ blank: blankDeck, taken: decks.map(d => d.name) });
+  if (deck) await addDeck(deck.name, deck);
 }
 
 async function copyDeck() {
@@ -109,7 +110,11 @@ async function openFirst() {
   await refreshDecks();
   const last = localStorage.getItem('board-deck');
   const id = decks.find(d => d.id === last)?.id ?? decks[0]?.id;
-  if (id) await openDeck(id); else await addDeck('My first board', blankDeck('My first board'));
+  if (id) { await openDeck(id); return; }
+  const first = 'My first board';
+  // The editor can't do anything without a deck, so closing the window also makes one.
+  const deck = await chooseNewDeck({ title: 'Make your first deck', message: 'A deck is a set of slides that plays in a loop. Start with a blank one, or with a template that you make your own.', name: first, blank: blankDeck, taken: [] }) ?? blankDeck(first);
+  await addDeck(deck.name, deck);
 }
 
 // ---- Adding items

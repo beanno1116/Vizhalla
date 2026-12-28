@@ -86,6 +86,16 @@ Open <http://localhost:5210> for the front menu and <http://localhost:5211> for 
 | Arrow keys | Nudge. Add Shift for bigger steps. |
 | Delete | Remove |
 
+### Starter templates
+
+**New** offers a blank deck and four templates: **Menu**, **Deli**, **Sale** and **Announcements**, with three slides each. A store without decks gets that window when the editor opens.
+
+- What they say is an example, typed in. A line keeps its look when it's linked to an item.
+- They use only the built-in font and drawn shapes, so there are no licenses for pictures to arrange. Players don't need an update for them.
+- They are made for wide screens (16:9).
+
+A template is an ordinary deck in `src/VideoBoard.Server/wwwroot/template-{name}.json`, listed in `templates.js`. To make or change one, design it in the editor without uploads and links to items, and save what `GET /api/decks/{deck}` returns as that file. Then build the server again.
+
 ### Items and prices
 
 Press **Items** to keep a list of what the store sells: code, name, category, price, sale price, size and description.
@@ -263,6 +273,7 @@ The server uses plain HTTP and listens on the whole store network. The edit key 
 V1.0.1 - Added heading features animate letter, shadow, inset, gradient
 v1.0.2 - Add shadow option for the box element
 v1.1.0 - Add a sold out switch for items. Players need this version to show "Sold out".
+v1.1.1 - Add starter templates for new decks. Only the server changes.
 
 ## Tests
 
@@ -279,9 +290,10 @@ node tests/e2e/backup.mjs
 node tests/e2e/pictures.mjs
 node tests/e2e/lettering.mjs
 node tests/e2e/sold-out.mjs
+node tests/e2e/templates.mjs
 ```
 
-The last eleven need a Debug build, Node, Playwright, ffmpeg and Chrome. Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`.
+The last twelve need a Debug build, Node, Playwright, ffmpeg and Chrome. Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`.
 
 GitHub runs all of these on every pull request to `master`, on Linux and the first one also on Windows. After a merge it updates this table:
 

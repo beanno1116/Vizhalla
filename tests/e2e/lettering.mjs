@@ -23,6 +23,7 @@ try {
   await page.goto(server);
   await page.getByLabel('Edit key').last().fill('e2e');
   await page.getByRole('button', { name: 'Open the editor', exact: true }).click();
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
   await until('first deck', async () => await page.locator('#deck-name').inputValue() === 'My first board');
   await insertTool(page, 'Heading');
   await setting('Text').fill('BIG SALE');

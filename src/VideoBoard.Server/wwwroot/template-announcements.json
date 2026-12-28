@@ -1,0 +1,211 @@
+{
+  "schemaVersion": 1,
+  "name": "Announcements",
+  "slides": [
+    {
+      "id": "hours",
+      "name": "Store hours",
+      "durationSeconds": 10,
+      "transition": { "type": "fade", "durationMs": 600 },
+      "backgroundColor": "#0c6a6b",
+      "elements": [
+        {
+          "id": "text-1",
+          "type": "text",
+          "x": 6,
+          "y": 12,
+          "w": 40,
+          "h": 58,
+          "text": "COME\nSEE US",
+          "animation": {
+            "enter": { "type": "from-left", "durationMs": 600, "delayMs": 0 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 21, "verticalAlign": "top", "fontWeight": 700, "color": "#ffffff" }
+        },
+        {
+          "id": "text-2",
+          "type": "text",
+          "x": 6,
+          "y": 72,
+          "w": 40,
+          "h": 14,
+          "text": "Thank you for shopping with us",
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 4.6, "verticalAlign": "middle", "color": "#ffffff" }
+        },
+        {
+          "id": "section-1",
+          "type": "section",
+          "x": 50,
+          "y": 0,
+          "w": 50,
+          "h": 100,
+          "style": { "backgroundColor": "#084c4d" }
+        },
+        {
+          "id": "text-3",
+          "type": "text",
+          "x": 55,
+          "y": 9,
+          "w": 40,
+          "h": 12,
+          "text": "STORE HOURS",
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 7.5, "verticalAlign": "middle", "fontWeight": 700, "color": "#ffcf4a" }
+        },
+        {
+          "id": "table-1",
+          "type": "table",
+          "x": 54,
+          "y": 25,
+          "w": 41,
+          "h": 66,
+          "rows": [
+            ["Monday to Friday", "7 AM to 9 PM"],
+            ["Saturday", "8 AM to 9 PM"],
+            ["Sunday", "9 AM to 6 PM"],
+            ["Pharmacy", "9 AM to 6 PM"],
+            ["Deli counter", "8 AM to 7 PM"]
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 5.2, "color": "#ffffff" }
+        }
+      ]
+    },
+    {
+      "id": "closed",
+      "name": "Closed for a holiday",
+      "durationSeconds": 10,
+      "transition": { "type": "fade", "durationMs": 600 },
+      "backgroundColor": "#dd4b2c",
+      "elements": [
+        {
+          "id": "section-1",
+          "type": "section",
+          "x": 7,
+          "y": 16,
+          "w": 32,
+          "h": 66,
+          "group": "calendar",
+          "animation": {
+            "enter": { "type": "from-top", "durationMs": 600, "delayMs": 0 }
+          },
+          "style": {
+            "backgroundColor": "#ffffff",
+            "radius": 3,
+            "boxShadow": { "color": "#5c140459", "distance": 1.2, "angle": 180, "blur": 3 }
+          }
+        },
+        {
+          "id": "shape-1",
+          "type": "shape",
+          "x": 7,
+          "y": 16,
+          "w": 32,
+          "h": 17,
+          "shape": "square",
+          "text": "JANUARY",
+          "group": "calendar",
+          "animation": {
+            "enter": { "type": "from-top", "durationMs": 600, "delayMs": 0 }
+          },
+          "style": {
+            "backgroundColor": "#14284b",
+            "fontFamily": "Oswald, sans-serif",
+            "fontSize": 8.5,
+            "fontWeight": 700,
+            "align": "center",
+            "verticalAlign": "middle",
+            "color": "#ffffff",
+            "radius": 3
+          }
+        },
+        {
+          "id": "text-1",
+          "type": "text",
+          "x": 7,
+          "y": 34,
+          "w": 32,
+          "h": 46,
+          "text": "1",
+          "group": "calendar",
+          "animation": {
+            "enter": { "type": "from-top", "durationMs": 600, "delayMs": 0 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 38, "verticalAlign": "middle", "fontWeight": 700, "color": "#14284b", "align": "center" }
+        },
+        {
+          "id": "text-2",
+          "type": "text",
+          "x": 45,
+          "y": 16,
+          "w": 50,
+          "h": 46,
+          "text": "WE'RE\nCLOSED",
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 19, "verticalAlign": "top", "fontWeight": 700, "color": "#ffffff" }
+        },
+        {
+          "id": "text-3",
+          "type": "text",
+          "x": 45,
+          "y": 63,
+          "w": 50,
+          "h": 20,
+          "text": "for New Year's Day.\nSee you January 2 at 7 AM.",
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6, "verticalAlign": "middle", "color": "#ffffff" }
+        }
+      ]
+    },
+    {
+      "id": "hiring",
+      "name": "We're hiring",
+      "durationSeconds": 10,
+      "transition": { "type": "fade", "durationMs": 600 },
+      "backgroundColor": "#14284b",
+      "elements": [
+        {
+          "id": "text-1",
+          "type": "text",
+          "x": 6,
+          "y": 10,
+          "w": 58,
+          "h": 42,
+          "text": "JOIN\nOUR TEAM",
+          "animation": {
+            "enter": { "type": "from-left", "durationMs": 600, "delayMs": 0 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 17, "verticalAlign": "top", "fontWeight": 700, "color": "#ffcf4a" }
+        },
+        {
+          "id": "text-2",
+          "type": "text",
+          "x": 6,
+          "y": 56,
+          "w": 54,
+          "h": 34,
+          "text": "Cashiers\nDeli clerks\nNight stockers",
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 6.4, "verticalAlign": "middle", "color": "#ffffff", "list": "bullet" }
+        },
+        {
+          "id": "section-1",
+          "type": "section",
+          "x": 65,
+          "y": 13,
+          "w": 29,
+          "h": 74,
+          "group": "apply",
+          "style": { "backgroundColor": "#ffffff", "radius": 3 }
+        },
+        { "id": "qr-1", "type": "qr", "x": 68, "y": 18, "w": 23, "h": 40.9, "text": "https://example.com", "group": "apply" },
+        {
+          "id": "text-3",
+          "type": "text",
+          "x": 65,
+          "y": 62,
+          "w": 29,
+          "h": 20,
+          "text": "Scan to apply\nor ask at the desk",
+          "group": "apply",
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 5.2, "verticalAlign": "middle", "fontWeight": 700, "color": "#14284b", "align": "center" }
+        }
+      ]
+    }
+  ]
+}
