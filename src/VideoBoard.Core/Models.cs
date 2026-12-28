@@ -20,6 +20,9 @@ public sealed record Slide
     public string Id { get; init; } = "";
     public string? Name { get; init; }
     public double DurationSeconds { get; init; } = 10;
+
+    /// <summary>When the slide shows. Always, if left out.</summary>
+    public When? When { get; init; }
     public Transition Transition { get; init; } = new();
     public string? BackgroundColor { get; init; }
     public Gradient? BackgroundGradient { get; init; }
@@ -27,6 +30,22 @@ public sealed record Slide
 
     /// <summary>Drawn in order, so later elements sit on top.</summary>
     public List<Element> Elements { get; init; } = [];
+}
+
+/// <summary>
+/// Limits on when something shows, in the store's time. Anything left out is no limit. The players apply them, in schedule.js.
+/// A time range past midnight, such as 22:00 to 02:00, belongs to the day it starts on.
+/// </summary>
+public sealed record When
+{
+    /// <summary>"mon" to "sun".</summary>
+    public List<string>? Days { get; init; }
+    public string? From { get; init; }
+    public string? To { get; init; }
+    public string? StartDate { get; init; }
+
+    /// <summary>The last day, that day included.</summary>
+    public string? EndDate { get; init; }
 }
 
 /// <param name="Angle">Direction in degrees: 180 runs from top to bottom, 90 from left to right.</param>
@@ -52,6 +71,9 @@ public sealed record Element
     public double W { get; init; }
     public double H { get; init; }
 
+    /// <summary>Items on a slide with the same group move together in the editor. Screens ignore it.</summary>
+    public string? Group { get; init; }
+
     /// <summary>Text for "text", or the encoded value for "qr".</summary>
     public string? Text { get; init; }
 
@@ -66,6 +88,15 @@ public sealed record Element
 
     /// <summary>"contain", "cover" or "fill" for images and videos.</summary>
     public string? Fit { get; init; }
+
+    /// <summary>For "shape": which one, such as "star". A shape can also have text, like a "text" element.</summary>
+    public string? Shape { get; init; }
+
+    /// <summary>For shapes such as a star: how many points or sides.</summary>
+    public int? Points { get; init; }
+
+    /// <summary>For shapes such as a star or an arrow: how deep the points are cut, or how long the head is, in percent.</summary>
+    public double? Depth { get; init; }
 
     /// <summary>Column headings for "table". Optional.</summary>
     public List<string>? Columns { get; init; }
@@ -125,6 +156,9 @@ public sealed record TextRun
 {
     public string Text { get; init; } = "";
 
+    /// <summary>Starts below the pieces before it, such as a description under a name and price.</summary>
+    public bool? NewLine { get; init; }
+
     /// <summary>Animates just this piece, such as a pulsing price. Starts once the item has appeared.</summary>
     public LoopAnimation? Loop { get; init; }
     public string? Color { get; init; }
@@ -147,18 +181,40 @@ public sealed record ElementStyle
     /// <summary>Draws only the edges of the letters.</summary>
     public bool? Outline { get; init; }
     public string? Align { get; init; }
+
+    /// <summary>For "text" with runs: puts the last piece of each line at the right edge, so names and prices line up.</summary>
+    public bool? Spread { get; init; }
     public string? VerticalAlign { get; init; }
     public double? Padding { get; init; }
     public double? Radius { get; init; }
     public double? Opacity { get; init; }
+
+    /// <summary>For "text" without runs: "bullet" or "number" makes every line an entry in a list.</summary>
+    public string? List { get; init; }
+
+    /// <summary>For "shape": the line around it. Its width is a percentage of the screen's shorter side.</summary>
+    public string? BorderColor { get; init; }
+    public double? BorderWidth { get; init; }
+
+    /// <summary>For "shape": degrees clockwise.</summary>
+    public double? Rotate { get; init; }
 }
 
 public sealed record Screen
 {
     public string Id { get; init; } = "";
     public string Name { get; init; } = "";
+
+    /// <summary>What shows whenever nothing in <see cref="Schedule"/> does.</summary>
     public string? DeckId { get; init; }
+
+    /// <summary>Other decks at certain times. The first that applies shows, and ones with dates go before ones without.</summary>
+    public List<ScheduledDeck>? Schedule { get; init; }
+
+    public IEnumerable<string> DeckIds() => new[] { DeckId }.Concat(Schedule?.Select(s => s.DeckId) ?? []).OfType<string>().Distinct();
 }
+
+public sealed record ScheduledDeck(string DeckId, When When);
 
 /// <param name="Name">The name of the file as it was uploaded, if known.</param>
 public sealed record MediaItem(string Id, string ContentType, long Size, string? Name = null);
@@ -170,13 +226,26 @@ public sealed record Release
     public int Version { get; init; }
     public string ScreenId { get; init; } = "";
     public DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>The usual deck with item values filled in, for players from before there were schedules.</summary>
     public Deck Deck { get; init; } = new();
 
-    /// <summary>
-    /// The deck before item values were filled in, if it has any. Kept on the server, so prices can be
-    /// updated on a screen without also publishing edits that aren't finished.
-    /// </summary>
+    /// <summary>Only in releases from before there were schedules: the deck before item values were filled in.</summary>
     public Deck? Source { get; init; }
+
+    /// <summary>Every deck the screen may need, by id, with its links to items.</summary>
+    public Dictionary<string, Deck>? Decks { get; init; }
+    public string? DeckId { get; init; }
+    public List<ScheduledDeck>? Schedule { get; init; }
+
+    /// <summary>The items those decks use, as they were when deployed. Prices can so be updated without publishing unfinished edits.</summary>
+    public List<Item>? Items { get; init; }
+
+    /// <summary>The names of all custom fields in the store, so a player can tell that an item lacks one.</summary>
+    public List<string>? ItemFields { get; init; }
+
+    /// <summary>The store's time zone, such as "America/New_York".</summary>
+    public string? TimeZone { get; init; }
     public List<MediaItem> Media { get; init; } = [];
 }
 

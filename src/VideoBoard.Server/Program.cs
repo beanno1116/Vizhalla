@@ -28,7 +28,7 @@ builder.Services.Configure<JsonOptions>(o =>
 builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true);
 
 var dataDirectory = BoardPaths.DataDirectory(builder.Configuration["Board:DataDirectory"], builder.Environment.ContentRootPath, "Server");
-builder.Services.AddSingleton(sp => new BoardStore(dataDirectory, sp.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions));
+builder.Services.AddSingleton(sp => new BoardStore(dataDirectory, sp.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions, StoreTimeZone(builder.Configuration["Board:TimeZone"])));
 
 var app = builder.Build();
 app.Services.GetRequiredService<BoardStore>();
@@ -117,6 +117,7 @@ edit.MapGet("/screens", async (BoardStore store) =>
             screen.Id,
             screen.Name,
             screen.DeckId,
+            screen.Schedule,
             DeployedVersion = release?.Version,
             PlayingVersion = status?.Version,
             status?.LastSeen,
@@ -158,6 +159,13 @@ edit.MapPost("/deploy", async (DeployRequest request, BoardStore store) =>
     (await store.DeployAsync(request.Screens)).Select(r => new { r.ScreenId, r.Version, r.Id }));
 
 app.Run();
+
+// Players need the name that browsers know. Windows has its own names.
+static string StoreTimeZone(string? configured)
+{
+    var zone = string.IsNullOrWhiteSpace(configured) ? TimeZoneInfo.Local : TimeZoneInfo.FindSystemTimeZoneById(configured);
+    return zone.HasIanaId ? zone.Id : TimeZoneInfo.TryConvertWindowsIdToIanaId(zone.Id, out var name) ? name : "UTC";
+}
 
 // Uses the configured key, or makes one on first run and keeps it in the data folder.
 static string EditKey(string? configured, string dataDirectory, ILogger log)

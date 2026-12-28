@@ -3,15 +3,18 @@ import { around, Canvas, round } from './canvas.js';
 import { askDialog, confirmDialog, h, openDialog } from './dom.js';
 import { fontStyle, loadFonts, uploadedFonts } from './fonts.js';
 import { chooseItem, fillSlide, loadItems, showItems } from './items.js';
-import { Inspector } from './inspector.js';
+import { hasLetters, Inspector } from './inspector.js';
 import { enter, renderSlide, whenReady } from './renderer.js';
+import { drawShape, SHAPES } from './shapes.js';
 import { DeckStore, newId } from './store.js';
+import { describeWhen } from './schedule.js';
+import { editSchedule } from './when.js';
 
-const SHAPES = [['16/9', 'Wide screen (16:9)'], ['9/16', 'Upright screen (9:16)'], ['4/3', 'Older screen (4:3)']];
+const SCREEN_SHAPES = [['16/9', 'Wide screen (16:9)'], ['9/16', 'Upright screen (9:16)'], ['4/3', 'Older screen (4:3)']];
 const $ = id => document.getElementById(id);
 const store = new DeckStore();
 const canvas = new Canvas($('viewport'), store);
-const inspector = new Inspector($('inspector'), store, { chooseMedia, chooseItem: pickItem, duplicate, remove, play: elements => canvas.play(elements) });
+const inspector = new Inspector($('inspector'), store, { chooseMedia, chooseItem: pickItem, duplicate, remove, lock, unlock, play: elements => canvas.play(elements) });
 let decks = [];
 let clipboard = [];
 
@@ -35,7 +38,7 @@ const deckName = h('input', { id: 'deck-name', 'aria-label': 'Deck name', oninpu
 const status = h('span', { id: 'status', role: 'status' });
 const undoButton = h('button', { title: 'Undo (Ctrl+Z)', onclick: () => store.undo() }, 'Undo');
 const redoButton = h('button', { title: 'Redo (Ctrl+Y)', onclick: () => store.redo() }, 'Redo');
-const shape = h('select', { 'aria-label': 'Screen shape', title: 'Only changes how you view it here', onchange: () => setShape(shape.value) }, SHAPES.map(([value, name]) => h('option', { value }, name)));
+const shape = h('select', { 'aria-label': 'Screen shape', title: 'Only changes how you view it here', onchange: () => setShape(shape.value) }, SCREEN_SHAPES.map(([value, name]) => h('option', { value }, name)));
 $('bar').append(deckPicker, deckName,
   h('button', { onclick: guard(newDeck) }, 'New'),
   h('button', { onclick: guard(copyDeck) }, 'Copy'),
@@ -143,19 +146,94 @@ async function placeMedia(item) {
   add({ type: isVideo(item.id) ? 'video' : 'image', x: 30, y: 20, w: 40, h: 40, mediaId: item.id, fit: 'contain' }, { ratio: await mediaRatio(item.id) });
 }
 
+function addShape(shape) {
+  const { ratio = 1 } = SHAPES[shape];
+  add({ type: 'shape', shape, x: 40, y: 30, w: ratio > 3 ? 40 : 20, h: 20, ...(shape === 'tag' ? { text: '$0.00' } : {}), style: { backgroundColor: shape === 'star' || shape === 'burst' ? '#facc15' : '#ff3b5c', fontSize: 5, fontWeight: 700, align: 'center', verticalAlign: 'middle' } }, { ratio });
+}
+
+const LISTED = 'First entry\nSecond entry\nThird entry';
 const TOOLS = [
-  ['Text', () => add({ type: 'text', x: 10, y: 10, w: 40, h: 10, text: 'New text', style: { fontSize: 6, verticalAlign: 'middle' } })],
-  ['Heading', () => add({ type: 'text', x: 5, y: 5, w: 40, h: 15, text: 'HEADING', style: { fontSize: 11, fontWeight: 700, fontFamily: 'Oswald, sans-serif', verticalAlign: 'middle', glow: '#e026d9' } })],
-  ['From item list', addMenuItem],
-  ['Item + price', () => add({ type: 'text', x: 5, y: 25, w: 40, h: 8, runs: [{ text: 'MENU ITEM' }, { text: '  0.00', color: '#ff3b5c', fontSize: 3.5 }], style: { fontSize: 5, fontFamily: 'Oswald, sans-serif', verticalAlign: 'middle' } })],
-  ['Image', () => addMedia('image')],
-  ['Video', () => addMedia('video')],
-  ['Table', () => add({ type: 'table', x: 10, y: 20, w: 50, h: 50, columns: ['Item', 'Price'], rows: [['First item', '$0.00'], ['Second item', '$0.00']], style: { fontSize: 5 } })],
-  ['QR code', () => add({ type: 'qr', x: 70, y: 60, w: 18, h: 32, text: 'https://example.com' })],
-  ['Box', () => add({ type: 'section', x: 10, y: 20, w: 40, h: 50, style: { backgroundColor: '#00000080', radius: 2 } })],
-  ['Line', () => add({ type: 'section', x: 50, y: 5, w: 0.2, h: 90, style: { backgroundColor: '#ffffff99' } })],
+  ['Text', [
+    ['Text', () => add({ type: 'text', x: 10, y: 10, w: 40, h: 10, text: 'New text', style: { fontSize: 6, verticalAlign: 'middle' } })],
+    ['Heading', () => add({ type: 'text', x: 5, y: 5, w: 40, h: 15, text: 'HEADING', style: { fontSize: 11, fontWeight: 700, fontFamily: 'Oswald, sans-serif', verticalAlign: 'middle', glow: '#e026d9' } })],
+    ['Paragraph', () => add({ type: 'text', x: 10, y: 20, w: 40, h: 25, text: 'Write a few sentences here. The text wraps to fit the width of the box.', style: { fontSize: 3.5 } })],
+  ]],
+  ['List', [
+    ['Unordered list', () => add({ type: 'text', x: 10, y: 20, w: 40, h: 25, text: LISTED, style: { fontSize: 5, list: 'bullet' } })],
+    ['Ordered list', () => add({ type: 'text', x: 10, y: 20, w: 40, h: 25, text: LISTED, style: { fontSize: 5, list: 'number' } })],
+    ['From item list', addMenuItem],
+    ['Item + price', () => add({ type: 'text', x: 5, y: 25, w: 40, h: 8, runs: [{ text: 'MENU ITEM' }, { text: '  0.00', color: '#ff3b5c', fontSize: 3.5 }], style: { fontSize: 5, fontFamily: 'Oswald, sans-serif', verticalAlign: 'middle' } })],
+    ['Menu item', () => add({ type: 'text', x: 5, y: 25, w: 40, h: 12, runs: [{ text: 'MENU ITEM' }, { text: '  0.00', color: '#ff3b5c' }, { text: 'Description', newLine: true, fontSize: 2.8 }], style: { fontSize: 5, fontFamily: 'Oswald, sans-serif', spread: true } })],
+  ]],
+  ['Media', [
+    ['Image', () => addMedia('image')],
+    ['Video', () => addMedia('video')],
+    ['GIF', () => addMedia('gif')],
+  ]],
+  ['Layout', [
+    ['Table', () => add({ type: 'table', x: 10, y: 20, w: 50, h: 50, columns: ['Item', 'Price'], rows: [['First item', '$0.00'], ['Second item', '$0.00']], style: { fontSize: 5 } })],
+  ]],
+  ['Shapes', [
+    ...Object.entries(SHAPES).map(([id, { name }]) => [name, () => addShape(id), id]),
+    ['Box', () => add({ type: 'section', x: 10, y: 20, w: 40, h: 50, style: { backgroundColor: '#00000080', radius: 2 } }), 'box'],
+    ['Line', () => add({ type: 'section', x: 50, y: 5, w: 0.2, h: 90, style: { backgroundColor: '#ffffff99' } }), 'line'],
+  ]],
+  ['QR code', [
+    ['QR code', () => add({ type: 'qr', x: 70, y: 60, w: 18, h: 32, text: 'https://example.com' })],
+  ]],
 ];
-$('tools').append(...TOOLS.map(([name, action]) => h('button', { onclick: guard(action) }, name)));
+
+let closeMenu = () => {};
+$('tools').append(...TOOLS.map(([group, tools]) => {
+  // A menu with one entry of the same name would only be an extra click.
+  if (tools.length === 1 && tools[0][0] === group) return h('button', { onclick: guard(tools[0][1]) }, group);
+  const button = h('button', { 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: () => {
+    const wasOpen = !menu.hidden;
+    closeMenu();
+    if (wasOpen) return;
+    menu.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+    closeMenu = () => { menu.hidden = true; button.setAttribute('aria-expanded', 'false'); closeMenu = () => {}; };
+    menu.firstElementChild.focus();
+  } }, group, h('span', { class: 'caret' }, '\u25be'));
+  const menu = h('div', { class: `menu ${group === 'Shapes' ? 'grid' : ''}`, role: 'menu', 'aria-label': group, hidden: true }, tools.map(([name, action, icon]) =>
+    h('button', { role: 'menuitem', onclick: () => { closeMenu(); button.focus(); guard(action)(); } }, icon && shapeIcon(icon), name)));
+  menu.addEventListener('keydown', event => {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+    if (event.key === 'Escape') { closeMenu(); button.focus(); } else if (!step) return;
+    else menu.children[(Array.prototype.indexOf.call(menu.children, event.target) + step + menu.children.length) % menu.children.length].focus();
+    event.preventDefault();
+    // These keys would otherwise also act on the slide.
+    event.stopPropagation();
+  });
+  return h('div', { class: 'tool-group' }, button, menu);
+}));
+window.addEventListener('pointerdown', event => { if (!event.target.closest('.tool-group')) closeMenu(); }, true);
+
+/** Makes the button that closes and opens a side panel, to make room for the slide. */
+function panelToggle(id, name, icon) {
+  const key = `board-hide-${id}`;
+  const button = h('button', { class: 'panel-toggle', 'aria-controls': id, onclick: () => show($(id).hidden) }, h('span', { class: `panel-icon ${icon}` }), name);
+  const show = open => {
+    $(id).hidden = !open;
+    document.body.classList.toggle(`no-${id}`, !open);
+    button.setAttribute('aria-expanded', String(open));
+    button.title = `${open ? 'Close' : 'Open'} the ${name.toLowerCase()} panel`;
+    if (open) localStorage.removeItem(key); else localStorage.setItem(key, '1');
+  };
+  show(localStorage.getItem(key) === null);
+  return { button, show };
+}
+const slidesPanel = panelToggle('slides', 'Slides', 'left');
+const settingsPanel = panelToggle('inspector', 'Settings', 'right');
+$('tools').prepend(slidesPanel.button);
+$('tools').append(h('span', { class: 'space' }), settingsPanel.button);
+canvas.onEdit = () => settingsPanel.show(true);
+
+function shapeIcon(id) {
+  const drawing = SHAPES[id] ? drawShape(id, {}, { fill: 'currentColor' }) : h('i', { class: id });
+  return h('span', { class: `icon ${SHAPES[id]?.ratio ? 'wide' : ''}` }, drawing);
+}
 
 function mediaRatio(id) {
   return new Promise(resolve => {
@@ -168,6 +246,7 @@ function mediaRatio(id) {
 const KINDS = {
   image: { title: 'Choose an image', accept: '.png,.jpg,.jpeg,.gif,.webp', has: id => !isVideo(id) && !isFont(id) },
   video: { title: 'Choose a video', accept: '.mp4,.webm', has: isVideo },
+  gif: { title: 'Choose a GIF', accept: '.gif', has: id => id.endsWith('.gif') },
   font: { title: 'Choose a font', accept: '.woff2,.woff,.ttf,.otf', has: isFont },
   any: { title: 'Choose a picture or video', accept: '.png,.jpg,.jpeg,.gif,.webp,.mp4,.webm', has: id => !isFont(id) },
 };
@@ -237,8 +316,8 @@ viewport.addEventListener('drop', guard(async event => {
     await loadFonts();
     const font = uploadedFonts().find(f => f.mediaId === item.id);
     // Use it on the selected text, if there is any. Either way it's now in the font list.
-    if (store.selected.some(e => e.type === 'text' || e.type === 'table')) store.change(() => {
-      for (const e of store.selected) if (e.type === 'text' || e.type === 'table') (e.style ??= {}).fontFamily = fontStyle(font);
+    if (store.selected.some(e => hasLetters(e))) store.change(() => {
+      for (const e of store.selected) if (hasLetters(e)) (e.style ??= {}).fontFamily = fontStyle(font);
     });
     else inspector.render();
   }
@@ -252,11 +331,16 @@ for (const type of ['dragover', 'drop']) window.addEventListener(type, event => 
 function insertCopies(items, shift) {
   if (!items.length || !store.slide) return;
   const ids = [];
+  // Copies of locked items are locked to each other, not to the originals.
+  const groups = new Map();
+  for (const { group } of items) if (group && !groups.has(group) && items.filter(e => e.group === group).length > 1)
+    groups.set(group, newId('group', [...store.slide.elements.map(e => e.group), ...groups.values()]));
   store.change(() => {
     for (const item of items) {
       const copy = { ...structuredClone(item), id: newId(item.type, store.slide.elements.map(e => e.id)) };
       copy.x = Math.min(200, round(copy.x + shift.x));
       copy.y = Math.min(200, round(copy.y + shift.y));
+      if (groups.has(copy.group)) copy.group = groups.get(copy.group); else delete copy.group;
       store.slide.elements.push(copy);
       ids.push(copy.id);
     }
@@ -279,6 +363,26 @@ function remove() {
   store.select([]);
 }
 
+/** Locks the selected items together, along with anything they were already locked to. */
+function lock() {
+  const ids = store.withLocked(store.selection);
+  if (ids.size < 2) return;
+  const group = newId('group', store.slide.elements.map(e => e.group));
+  store.change(() => { for (const e of store.slide.elements) if (ids.has(e.id)) e.group = group; });
+  store.select(ids);
+}
+
+function unlock() {
+  const gone = store.selection;
+  if (!store.selected.some(e => e.group)) return;
+  store.change(() => {
+    const { elements } = store.slide;
+    for (const e of elements) if (gone.has(e.id)) delete e.group;
+    // One item left over isn't locked to anything.
+    for (const e of elements) if (e.group && elements.filter(other => other.group === e.group).length === 1) delete e.group;
+  });
+}
+
 window.addEventListener('keydown', event => {
   if (document.querySelector('dialog[open], #preview') || !store.slide) return;
   const typing = event.target.matches('input, textarea, select');
@@ -291,6 +395,7 @@ window.addEventListener('keydown', event => {
     if (key === 'z') act(() => event.shiftKey ? store.redo() : store.undo());
     else if (key === 'y') act(() => store.redo());
     else if (key === 'd') act(duplicate);
+    else if (key === 'g') act(() => event.shiftKey ? unlock() : lock());
     else if (key === 'a') act(() => store.select(store.slide.elements.map(e => e.id)));
     else if (key === 'c' && store.selection.size) act(() => { clipboard = structuredClone(store.selected); });
     else if (key === 'x' && store.selection.size) act(() => { clipboard = structuredClone(store.selected); remove(); });
@@ -300,7 +405,8 @@ window.addEventListener('keydown', event => {
   const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
   if (arrow && store.selection.size && !event.target.closest('#slides')) act(() => {
     const step = event.shiftKey ? 5 : 0.5;
-    store.change(() => store.selected.forEach(e => {
+    const together = store.withLocked(store.selection);
+    store.change(() => store.slide.elements.filter(e => together.has(e.id)).forEach(e => {
       e.x = round(Math.min(200, Math.max(-100, e.x + arrow[0] * step)));
       e.y = round(Math.min(200, Math.max(-100, e.y + arrow[1] * step)));
     }), { key: 'nudge' });
@@ -335,6 +441,7 @@ function slideRow(slide, index, count) {
   const row = h('li', { draggable: true, 'aria-current': String(slide.id === store.slideId) },
     h('button', { class: 'thumb', 'aria-label': `Open ${name}`, onclick: () => store.select([], { slideId: slide.id }) }, stage),
     h('div', { class: 'slide-row' }, h('span', {}, `${name}, ${slide.durationSeconds ?? 10}s`),
+      slide.when && h('span', { class: 'scheduled', title: describeWhen(slide.when) }, describeWhen(slide.when)),
       h('button', { class: 'small', title: 'Move up', 'aria-label': `Move ${name} up`, disabled: index === 0, onclick: () => moveSlide(index, index - 1) }, '\u2191'),
       h('button', { class: 'small', title: 'Move down', 'aria-label': `Move ${name} down`, disabled: index === count - 1, onclick: () => moveSlide(index, index + 1) }, '\u2193'),
       h('button', { class: 'small', title: 'Copy slide', 'aria-label': `Copy ${name}`, onclick: () => addSlide(slide) }, '\u29c9'),
@@ -408,11 +515,14 @@ async function preview() {
   }
 }
 
+const SCREENS_TAKE_MS = 60000;
+// A player checks in every 5 seconds, unless its settings say otherwise.
+const FIRST_CONTACT_MS = 8000;
 async function showScreens() {
   await store.save();
   await refreshDecks();
   let screens = (await api('GET', 'screens')).data;
-  const chosen = new Set(screens.filter(s => s.deckId === store.deckId).map(s => s.id));
+  const chosen = new Set(screens.filter(s => s.deckId === store.deckId || s.schedule?.some(rule => rule.deckId === store.deckId)).map(s => s.id));
   let timer = 0;
   await openDialog('Deploy to screens', (close, dialog) => {
     const body = h('tbody');
@@ -434,7 +544,15 @@ async function showScreens() {
           await api('PUT', `screens/${screen.id}`, { name: screen.name, deckId: event.target.value });
           chosen.add(screen.id);
           await refresh();
-        }) }, !screen.deckId && h('option', { value: '', selected: true, disabled: true }, 'Choose a deck'), decks.map(d => h('option', { value: d.id, selected: d.id === screen.deckId }, d.name)))),
+        }) }, !screen.deckId && h('option', { value: '', selected: true, disabled: true }, 'Choose a deck'), decks.map(d => h('option', { value: d.id, selected: d.id === screen.deckId }, d.name))),
+          h('div', {}, h('button', { class: 'small', disabled: !screen.deckId, 'aria-label': `Schedule for ${screen.name}`, title: 'Show other decks at certain times', onclick: attempt(async () => {
+            const schedule = await editSchedule(screen, decks);
+            if (!schedule) return;
+            await api('PUT', `screens/${screen.id}`, { name: screen.name, deckId: screen.deckId, schedule });
+            chosen.add(screen.id);
+            await refresh();
+            note.textContent = 'The schedule is saved. Deploy to put it on the screen.';
+          }) }, screen.schedule?.length ? `Schedule (${screen.schedule.length})` : 'Schedule'))),
         h('td', { class: 'quiet state' }, statusOf(screen)),
         h('td', {}, h('button', { class: 'small danger', 'aria-label': `Remove ${screen.name}`, onclick: attempt(async () => {
           if (!await confirmDialog(`Remove ${screen.name}?`, 'It keeps showing its last slides, but you can no longer update it from here.', 'Remove')) return;
@@ -443,7 +561,10 @@ async function showScreens() {
         }) }, 'Remove')))));
       label();
     };
+    let deploying = false, done = false;
     const label = () => {
+      if (deploying) return;
+      done = false;
       deploy.disabled = chosen.size === 0;
       deploy.textContent = chosen.size === 1 ? 'Deploy to 1 screen' : `Deploy to ${chosen.size} screens`;
     };
@@ -458,9 +579,47 @@ async function showScreens() {
     };
     timer = setTimeout(poll, 2000);
     deploy.addEventListener('click', attempt(async () => {
-      await api('POST', 'deploy', { screens: [...chosen] });
-      note.textContent = 'Deployed. Screens that are on update within a few seconds.';
-      await refresh();
+      if (done) return close();
+      if (deploying) return;
+      const targets = [...chosen];
+      const isTarget = s => targets.includes(s.id);
+      const names = list => list.map(s => s.name).join(', ');
+      deploying = true;
+      body.inert = true;
+      note.textContent = '';
+      deploy.replaceChildren(h('span', { class: 'spinner' }), 'Deploying\u2026');
+      deploy.setAttribute('aria-busy', 'true');
+      let late = [];
+      try {
+        await api('POST', 'deploy', { screens: targets });
+        // Done means that the screens show it, not only that the server has it. Ones that are off can't be waited for.
+        const began = Date.now();
+        for (;;) {
+          await refresh();
+          const waited = Date.now() - began;
+          late = screens.filter(s => isTarget(s) && s.online && !s.upToDate);
+          // A screen that was just added hasn't been heard from yet, but may be on.
+          const unheard = waited < FIRST_CONTACT_MS && screens.some(s => isTarget(s) && !s.lastSeen);
+          if (!late.length && !unheard || !dialog.open || waited > SCREENS_TAKE_MS) break;
+          await new Promise(next => setTimeout(next, 500));
+        }
+      } finally {
+        deploying = false;
+        body.inert = false;
+        deploy.removeAttribute('aria-busy');
+        label();
+      }
+      const off = screens.filter(s => isTarget(s) && !s.online && s.lastSeen), unheard = screens.filter(s => isTarget(s) && !s.lastSeen);
+      if (late.length) {
+        note.textContent = `Deployed, but still waiting for ${names(late)}. A large video can take a while to arrive. The list shows when it's there.`;
+        return;
+      }
+      done = true;
+      deploy.textContent = 'Done';
+      note.textContent = [
+        off.length && `${names(off)} ${off.length === 1 ? 'is' : 'are'} off and will update when back on.`,
+        unheard.length && `${names(unheard)} ${unheard.length === 1 ? "hasn't" : "haven't"} connected yet. The slides will show once the player is running.`,
+      ].filter(Boolean).join(' ');
     }));
     const name = h('input', { placeholder: 'Name, such as Front counter', 'aria-label': 'New screen name', required: true });
     draw();
@@ -517,5 +676,5 @@ store.addEventListener('conflict', guard(async () => {
 }));
 window.addEventListener('beforeunload', event => { if (store.dirty) event.preventDefault(); });
 
-setShape(SHAPES[0][0]);
+setShape(SCREEN_SHAPES[0][0]);
 guard(openFirst)();

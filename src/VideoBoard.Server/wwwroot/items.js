@@ -1,67 +1,35 @@
 import { api } from './api.js';
 import { askDialog, confirmDialog, h, openDialog } from './dom.js';
+import { byName, customFields as customFieldsOf, FIELD, FIELDS, fillElement as fill, keyOf, same, valueOf } from './fill.js';
 
-const FIELDS = [['name', 'Name'], ['price', 'Price'], ['salePrice', 'Sale price'], ['size', 'Size'], ['description', 'Description']];
-const FIELD = /\{(\p{L}[\p{L}\p{N} _-]{0,39})\}/gu;
-/** Upper and lower case, spaces, hyphens and underscores make no difference in a field's name. The same as ItemFields.Key on the server. */
-const keyOf = field => field.replace(/[ _-]/g, '').toLowerCase();
 let items = [];
 
 export async function loadItems() { items = (await api('GET', 'items')).data; }
 export const findItem = id => items.find(i => same(i.id, id));
 export const categories = () => [...new Map(items.filter(i => i.category).map(i => [i.category.toLowerCase(), i.category])).values()].sort((a, b) => a.localeCompare(b));
 
-/** The names of the store's own fields, such as "Calories". */
-const customFields = () => [...new Map(items.flatMap(i => Object.keys(i.fields ?? {})).map(name => [keyOf(name), name]).reverse()).values()].sort((a, b) => a.localeCompare(b));
+const customFields = () => customFieldsOf(items);
 /** What can be typed on a slide to show a value of an item. */
 export const placeholders = () => [...FIELDS.map(([name]) => name), ...customFields()].map(name => `{${name}}`).join(' ');
 
-const same = (a, b) => (a ?? '').toLowerCase() === (b ?? '').toLowerCase();
-const byName = (a, b) => compare(a.name.toUpperCase(), b.name.toUpperCase()) || compare(a.id.toUpperCase(), b.id.toUpperCase());
-const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
-
-// ---- Showing item values on slides. The server does the same when deploying, in ItemFiller.cs and ItemFields.cs. Keep the two in step.
-
-function valueOf(item, field) {
-  const key = keyOf(field);
-  if (key === 'code' || key === 'upc') return item.id;
-  const own = Object.keys(item).find(name => name !== 'fields' && keyOf(name) === key);
-  const value = own ? item[own] : Object.entries(item.fields ?? {}).find(([name]) => keyOf(name) === key)?.[1];
-  return typeof value === 'number' ? value.toFixed(2) : value;
-}
-// A value that's missing stays visible as {price}, so it gets noticed before deploying.
-const fillText = (text, item) => text?.replace(FIELD, (field, name) => valueOf(item, name) ?? field);
-const fillCell = (cell, item) => {
-  const missing = [...cell.matchAll(FIELD)].some(([, name]) => valueOf(item, name) == null);
-  return missing ? '' : fillText(cell, item);
-};
+// ---- Items on slides
 
 /** An element as the screen will show it: with item values instead of links. */
-export function fillElement(element) {
-  const { itemId, itemsFrom, ...rest } = element;
-  if (itemsFrom) {
-    const found = items.filter(i => i.category && same(i.category, itemsFrom.category)).sort(byName);
-    if (itemsFrom.sort === 'price') found.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
-    return { ...rest, rows: found.map(item => itemsFrom.cells.map(cell => fillCell(cell, item))) };
-  }
-  const item = itemId && findItem(itemId);
-  if (!item) return element;
-  if (rest.runs) rest.runs = rest.runs.map(run => ({ ...run, text: fillText(run.text, item) }));
-  else rest.text = fillText(rest.text, item);
-  return rest;
-}
+export const fillElement = element => fill(element, items);
 export const fillSlide = slide => ({ ...slide, elements: slide.elements.map(fillElement) });
 
 /** Links text to an item. Text that doesn't use the item yet becomes its name, and a piece that looks like a price becomes its price. */
 export function linkText(element, id) {
   element.itemId = id;
-  const texts = element.runs?.map(r => r.text) ?? [element.text];
+  const texts = element.runs?.map(r => r.text) ?? [element.text ?? ''];
   if (texts.some(text => text.match(FIELD))) return;
-  if (!element.runs) { element.text = '{name}'; return; }
+  if (!element.runs) { element.text = element.type === 'shape' ? '${price}' : '{name}'; return; }
   const price = element.runs.findIndex(run => /^\s*\$?\s*\d*[.,]?\d+\s*$/.test(run.text));
   if (price >= 0) element.runs[price].text = element.runs[price].text.replace(/\d*[.,]?\d+/, '{price}');
   const name = element.runs.findIndex((run, i) => i !== price);
   if (name >= 0) element.runs[name].text = '{name}';
+  const below = element.runs.find((run, i) => run.newLine && i !== price && i !== name);
+  if (below) below.text = '{description}';
 }
 
 /** Cuts the link but keeps what the text says now. */

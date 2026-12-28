@@ -139,12 +139,19 @@ public sealed class ServerTests : IDisposable
     [InlineData("""{"slides":[{"id":"a","elements":[{"id":"e","type":"section","w":1,"h":1,"animation":{"loop":{"type":"pulse","durationMs":5}}}]}]}""", "loop animation durationMs")]
     [InlineData("""{"slides":[{"id":"a","elements":[{"id":"e","type":"text","w":1,"h":1,"runs":[{"text":"x","loop":{"type":"hop"}}]}]}]}""", "loop animation type")]
     [InlineData("""{"fonts":[{"family":"f","name":"F","mediaId":"x.png"}]}""", "uploaded font")]
+    [InlineData("""{"slides":[{"id":"a","elements":[{"id":"e","type":"section","w":1,"h":1,"group":"A B"}]}]}""", "group must be")]
+    [InlineData("""{"slides":[{"id":"a","elements":[{"id":"e","type":"shape","w":1,"h":1,"shape":"blob"}]}]}""", "shape must be")]
+    [InlineData("""{"slides":[{"id":"a","elements":[{"id":"e","type":"shape","w":1,"h":1,"shape":"star","points":2}]}]}""", "points must be")]
+    [InlineData("""{"slides":[{"id":"a","when":{"days":["monday"]}}]}""", "days must be")]
+    [InlineData("""{"slides":[{"id":"a","when":{"from":"6:00"}}]}""", "'6:00' isn't a time")]
+    [InlineData("""{"slides":[{"id":"a","when":{"startDate":"2026-02-30"}}]}""", "isn't a date")]
+    [InlineData("""{"slides":[{"id":"a","when":{"startDate":"2026-12-26","endDate":"2026-12-20"}}]}""", "before the first day")]
     [InlineData("""{"slides":[{"id":"a","colour":"red"}]}""", "colour")]
     public async Task Mistakes_in_a_deck_are_explained(string json, string expected)
     {
         var response = await _editor.PutAsync("/api/decks/d", new StringContent(json, null, "application/json"));
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Contains(expected, await response.Content.ReadAsStringAsync());
+        Assert.Contains(expected, System.Text.RegularExpressions.Regex.Unescape(await response.Content.ReadAsStringAsync()));
     }
 
     [Theory]
@@ -242,5 +249,62 @@ public sealed class ServerTests : IDisposable
         var screen = (await _editor.GetFromJsonAsync<JsonElement>("/api/screens"))[0];
         Assert.True(screen.GetProperty("online").GetBoolean());
         Assert.True(screen.GetProperty("upToDate").GetBoolean());
+    }
+
+    private async Task<ScheduledDeck> Breakfast()
+    {
+        (await _editor.PutAsJsonAsync("/api/decks/breakfast", TextDeck("Breakfast"))).EnsureSuccessStatusCode();
+        return new ScheduledDeck("breakfast", new When { Days = ["mon"], From = "06:00", To = "10:30" });
+    }
+
+    [Fact]
+    public async Task A_schedule_brings_its_decks_along()
+    {
+        await AddScreen("front", TextDeck("Lunch"));
+        await _editor.PutAsJsonAsync("/api/screens/front", new Screen { DeckId = "front-deck", Schedule = [await Breakfast()] });
+        (await _editor.PostAsJsonAsync("/api/deploy", new { })).EnsureSuccessStatusCode();
+
+        var release = (await Released("front"))!;
+        Assert.Equal("front-deck", release.DeckId);
+        Assert.Equal("breakfast,front-deck", string.Join(",", release.Decks!.Keys.Order()));
+        Assert.Equal("10:30", release.Schedule!.Single().When.To);
+        Assert.Equal("Lunch", release.Deck.Name);
+        Assert.Contains("/", release.TimeZone + "/");
+        Assert.Equal(HttpStatusCode.Conflict, (await _editor.DeleteAsync("/api/decks/breakfast")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Changing_the_usual_deck_keeps_the_schedule()
+    {
+        await AddScreen("front", TextDeck("Lunch"));
+        await _editor.PutAsJsonAsync("/api/screens/front", new Screen { DeckId = "front-deck", Schedule = [await Breakfast()] });
+        await _editor.PutAsJsonAsync("/api/screens/front", new { deckId = "breakfast" });
+        async Task<int> Count() => (await _editor.GetFromJsonAsync<JsonElement>("/api/screens"))[0].GetProperty("schedule").GetArrayLength();
+        Assert.Equal(1, await Count());
+        await _editor.PutAsJsonAsync("/api/screens/front", new { deckId = "breakfast", schedule = Array.Empty<object>() });
+        Assert.Equal(0, await Count());
+
+        var wrong = await _editor.PutAsJsonAsync("/api/screens/front", new Screen { DeckId = "breakfast", Schedule = [new ScheduledDeck("gone", new When())] });
+        Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+    }
+
+    [Fact]
+    public async Task Screens_from_before_schedules_can_still_get_new_prices()
+    {
+        // What the first installed version saved.
+        await AddScreen("front", TextDeck("Edited since"));
+        await _editor.PutAsJsonAsync("/api/items/1", new Item { Name = "Soup", Price = 4m });
+        const string element = """{"id":"e1","type":"text","x":0,"y":0,"w":10,"h":10,"style":{},""";
+        await File.WriteAllTextAsync(Path.Combine(_data, "releases", "front.json"), """
+            {"id":"old","version":7,"screenId":"front","createdAt":"2026-12-27T00:00:00+00:00","media":[],
+             "deck":{"name":"Menu","slides":[{"id":"s1","elements":[ELEMENT"text":"Soup 3.00"}]}]},
+             "source":{"name":"Menu","slides":[{"id":"s1","elements":[ELEMENT"text":"{name} {price}","itemId":"1"}]}]}}
+            """.Replace("ELEMENT", element));
+        Assert.Single((await _editor.GetFromJsonAsync<List<Screen>>("/api/item-updates"))!);
+        (await _editor.PostAsync("/api/item-updates", null)).EnsureSuccessStatusCode();
+        var release = (await Released("front"))!;
+        Assert.Equal((8, "Soup 4.00"), (release.Version, release.Deck.Slides[0].Elements[0].Text));
+        Assert.Empty((await _editor.GetFromJsonAsync<List<Screen>>("/api/item-updates"))!);
+        Assert.Equal("1", release.Items!.Single().Id);
     }
 }

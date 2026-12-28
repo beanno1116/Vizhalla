@@ -1,8 +1,14 @@
+using System.Globalization;
+
 namespace VideoBoard.Core;
 
 public static class DeckValidator
 {
-    public static readonly string[] ElementTypes = ["text", "image", "video", "table", "qr", "section"];
+    public static readonly string[] ElementTypes = ["text", "image", "video", "table", "qr", "section", "shape"];
+    // The drawings are in shapes.js.
+    private static readonly string[] Shapes = ["square", "circle", "triangle", "diamond", "polygon", "star", "burst", "heart", "tag", "arrow", "bubble", "ribbon"];
+    private static readonly string[] Days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+    private static readonly string[] Lists = ["bullet", "number"];
     public static readonly string[] TransitionTypes = ["none", "fade", "slide-left", "slide-up", "zoom"];
     public static readonly string[] EnterTypes = ["fade", "from-left", "from-right", "from-top", "from-bottom", "zoom", "bounce", "wipe", "spin"];
     public static readonly string[] LoopTypes = ["pulse", "float", "sway", "flicker", "blink", "shake", "spin"];
@@ -36,10 +42,24 @@ public static class DeckValidator
             if (slide.Transition.DurationMs < 0 || slide.Transition.DurationMs > 10000 || slide.Transition.DurationMs > slide.DurationSeconds * 1000)
                 errors.Add($"{at}: transition durationMs must be from 0 to 10000 and no longer than the slide.");
 
+            if (slide.When is not null) errors.AddRange(Validate(slide.When).Select(e => $"{at}: {e}"));
+
             AddDuplicateIds(errors, $"{at}: element", slide.Elements.Select(e => e.Id));
             foreach (var element in slide.Elements)
                 ValidateElement(errors, $"{at}, element '{element.Id}'", element);
         }
+        return errors;
+    }
+
+    public static List<string> Validate(When when)
+    {
+        var errors = new List<string>();
+        foreach (var day in when.Days ?? []) if (!Days.Contains(day)) errors.Add($"days must be from {string.Join(", ", Days)}.");
+        foreach (var time in new[] { when.From, when.To }.OfType<string>())
+            if (!TimeOnly.TryParseExact(time, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) errors.Add($"'{time}' isn't a time. Write it like 18:30.");
+        foreach (var date in new[] { when.StartDate, when.EndDate }.OfType<string>())
+            if (!DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) errors.Add($"'{date}' isn't a date. Write it like 2026-12-31.");
+        if (errors.Count == 0 && when is { StartDate: { } start, EndDate: { } end } && string.CompareOrdinal(end, start) < 0) errors.Add("the last day is before the first day.");
         return errors;
     }
 
@@ -53,13 +73,14 @@ public static class DeckValidator
     private static void ValidateElement(List<string> errors, string at, Element e)
     {
         if (!Ids.IsValid(e.Id)) errors.Add($"{at}: id must be {Ids.Rule}.");
+        if (e.Group is not null && !Ids.IsValid(e.Group)) errors.Add($"{at}: group must be {Ids.Rule}.");
         // Elements may hang off the edge, but not be placed far outside the screen.
         if (!(Within(e.X, -100, 200) && Within(e.Y, -100, 200))) errors.Add($"{at}: x and y must be from -100 to 200.");
         if (!(e.W > 0 && e.W <= 300 && e.H > 0 && e.H <= 300)) errors.Add($"{at}: w and h must be above 0 and at most 300.");
 
         switch (e.Type)
         {
-            case "text" when e.Runs is { Count: > 0 } && e.Text is not null:
+            case "text" or "shape" when e.Runs is { Count: > 0 } && e.Text is not null:
                 errors.Add($"{at}: use either text or runs, not both.");
                 break;
             case "text" when e.Runs is { Count: > 0 }:
@@ -70,6 +91,9 @@ public static class DeckValidator
             // Byte capacity of the largest QR code at medium error correction.
             case "qr" when System.Text.Encoding.UTF8.GetByteCount(e.Text!) > 2331:
                 errors.Add($"{at}: text is too long for a QR code.");
+                break;
+            case "shape" when e.Shape is null || !Shapes.Contains(e.Shape):
+                errors.Add($"{at}: shape must be one of {string.Join(", ", Shapes)}.");
                 break;
             case "image" or "video" when e.MediaId is null:
                 errors.Add($"{at}: {e.Type} needs mediaId.");
@@ -85,7 +109,7 @@ public static class DeckValidator
                 break;
         }
 
-        if (e.ItemId is not null && e.Type != "text") errors.Add($"{at}: only text can have an itemId.");
+        if (e.ItemId is not null && e.Type is not ("text" or "shape")) errors.Add($"{at}: only text and shapes can have an itemId.");
         if (e.ItemId is not null && !Ids.IsValidItem(e.ItemId)) errors.Add($"{at}: itemId must be {Ids.ItemRule}.");
         if (e.ItemsFrom is { } source)
         {
@@ -95,6 +119,11 @@ public static class DeckValidator
             OneOf(errors, at, "itemsFrom sort", source.Sort, ItemSorts);
         }
         OneOf(errors, at, "fit", e.Fit, Fits);
+        OneOf(errors, at, "list", e.Style.List, Lists);
+        if (e.Points is < 3 or > 60) errors.Add($"{at}: points must be from 3 to 60.");
+        if (e.Depth is { } depth && !Within(depth, 1, 95)) errors.Add($"{at}: depth must be from 1 to 95.");
+        if (e.Style.BorderWidth is { } border && !Within(border, 0, 20)) errors.Add($"{at}: borderWidth must be from 0 to 20.");
+        if (e.Style.Rotate is { } turn && !Within(turn, -360, 360)) errors.Add($"{at}: rotate must be from -360 to 360.");
         OneOf(errors, at, "align", e.Style.Align, Aligns);
         OneOf(errors, at, "verticalAlign", e.Style.VerticalAlign, VerticalAligns);
         foreach (var size in (e.Runs ?? []).Select(r => r.FontSize).Append(e.Style.FontSize))

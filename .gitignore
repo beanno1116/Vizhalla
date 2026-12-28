@@ -4,3 +4,4 @@ obj/
 node_modules/
 data/
 player-data/
+dist/

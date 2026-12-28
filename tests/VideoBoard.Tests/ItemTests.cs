@@ -123,6 +123,26 @@ public sealed class ItemTests : IDisposable
     }
 
     [Fact]
+    public async Task A_description_line_is_left_out_when_the_item_has_none()
+    {
+        var line = new Element { Id = "e1", Type = "text", W = 10, H = 10, ItemId = "0001", Style = new ElementStyle { Spread = true }, Runs = [new TextRun { Text = "{name}" }, new TextRun { Text = "{price}" }, new TextRun { Text = "{description}", NewLine = true }] };
+        await Save(Burger);
+        await SaveDeck(DeckOf(line));
+        (await Deploy()).EnsureSuccessStatusCode();
+        Assert.Equal("Burger|8.50", await Pieces());
+
+        await Save(Burger with { Description = "With pickles" });
+        (await UpdateScreens()).EnsureSuccessStatusCode();
+        Assert.Equal("Burger|8.50|With pickles", await Pieces());
+
+        // A field that no item has is a typing mistake, not a missing description.
+        await SaveDeck(DeckOf(line with { Runs = [new TextRun { Text = "{name}" }, new TextRun { Text = "{descripton}", NewLine = true }] }));
+        Assert.Equal(HttpStatusCode.BadRequest, (await Deploy()).StatusCode);
+
+        async Task<string> Pieces() => string.Join("|", (await Released()).Deck.Slides[0].Elements[0].Runs!.Select(r => r.Text));
+    }
+
+    [Fact]
     public async Task A_price_that_was_removed_stops_the_update()
     {
         await Save(Burger);

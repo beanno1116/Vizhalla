@@ -62,6 +62,14 @@ export class DeckStore extends EventTarget {
     this.#emit();
   }
 
+  /** These ids plus those of everything they're locked together with. */
+  withLocked(ids) {
+    const wanted = new Set(ids);
+    const elements = this.slide?.elements ?? [];
+    const groups = new Set(elements.filter(e => e.group && wanted.has(e.id)).map(e => e.group));
+    return new Set([...wanted, ...elements.filter(e => groups.has(e.group)).map(e => e.id)]);
+  }
+
   /**
    * Edits the deck through `edit`. Edits with the same key in quick succession undo as one step,
    * so typing a word or dragging a slider isn't dozens of steps.

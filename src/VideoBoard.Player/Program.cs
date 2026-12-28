@@ -21,13 +21,15 @@ builder.Services.AddHttpClient("board", (services, client) =>
 builder.Services.AddSingleton(services => new ReleaseCache(
     BoardPaths.DataDirectory(services.GetRequiredService<IOptions<PlayerOptions>>().Value.DataDirectory, builder.Environment.ContentRootPath, "Player"),
     services.GetRequiredService<ILogger<ReleaseCache>>()));
+builder.Services.AddSingleton<StoreClock>();
 builder.Services.AddHostedService<SyncWorker>();
 
 var app = builder.Build();
 
-app.MapGet("/local/release", (ReleaseCache cache, IOptions<PlayerOptions> options, HttpContext context) =>
+app.MapGet("/local/release", (ReleaseCache cache, StoreClock clock, IOptions<PlayerOptions> options, HttpContext context) =>
 {
     context.Response.Headers.CacheControl = "no-store";
+    context.Response.Headers["X-Clock-Ahead"] = clock.AheadMs.ToString(System.Globalization.CultureInfo.InvariantCulture);
     context.Response.Headers["X-Screen-Id"] = options.Value.ScreenId;
     if (cache.Active is not { } release) return Results.NoContent();
     return context.Request.Query["have"] == release.Id ? Results.StatusCode(304) : Results.Bytes(release.Json, "application/json");

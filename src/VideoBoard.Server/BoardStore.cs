@@ -19,8 +19,12 @@ public sealed class BoardStore
     private readonly JsonSerializerOptions _json;
     private readonly SemaphoreSlim _writes = new(1, 1);
 
-    public BoardStore(string root, JsonSerializerOptions json)
+    private readonly string _timeZone;
+
+    /// <param name="timeZone">The store's time zone, such as "America/New_York". Schedules follow it.</param>
+    public BoardStore(string root, JsonSerializerOptions json, string timeZone)
     {
+        _timeZone = timeZone;
         _root = root;
         _json = json;
         foreach (var folder in new[] { "decks", "screens", "releases", "media", "media-info" })
@@ -67,8 +71,8 @@ public sealed class BoardStore
         RequireId(id);
         await LockedAsync(async () =>
         {
-            var users = (await ListScreensAsync()).Where(s => s.DeckId == id).Select(s => s.Name).ToList();
-            if (users.Count > 0) throw new BoardException(409, $"This deck is assigned to {string.Join(", ", users)}.");
+            var users = (await ListScreensAsync()).Where(s => s.DeckIds().Contains(id)).Select(s => s.Name).ToList();
+            if (users.Count > 0) throw new BoardException(409, $"This deck is used by {string.Join(", ", users)}.");
             File.Delete(PathFor("decks", id));
         });
     }
@@ -94,10 +98,16 @@ public sealed class BoardStore
     public async Task<Screen> SaveScreenAsync(string id, Screen screen)
     {
         RequireId(id);
-        if (screen.DeckId is not null && await GetDeckAsync(screen.DeckId) is null)
-            throw new BoardException(400, $"Deck '{screen.DeckId}' doesn't exist.");
+        foreach (var deckId in screen.DeckIds())
+            if (await GetDeckAsync(deckId) is null) throw new BoardException(400, $"Deck '{deckId}' doesn't exist.");
+        if (screen.Schedule?.SelectMany(s => DeckValidator.Validate(s.When)).ToArray() is { Length: > 0 } mistakes) throw new BoardException(400, mistakes);
         var saved = screen with { Id = id, Name = string.IsNullOrWhiteSpace(screen.Name) ? id : screen.Name };
-        await LockedAsync(() => WriteAsync(PathFor("screens", id), saved));
+        await LockedAsync(async () =>
+        {
+            // Leaving the schedule out keeps it, so a script that only knows about decks can't wipe it.
+            saved = saved with { Schedule = saved.Schedule ?? (await GetScreenAsync(id))?.Schedule };
+            await WriteAsync(PathFor("screens", id), saved);
+        });
         return saved;
     }
 
@@ -134,10 +144,14 @@ public sealed class BoardStore
             foreach (var screenId in targets)
             {
                 if (await GetScreenAsync(screenId) is not { } screen) { errors.Add($"Screen '{screenId}' doesn't exist."); continue; }
-                if (screen.DeckId is null || await GetDeckAsync(screen.DeckId) is not { } deck) { errors.Add($"Screen '{screenId}' has no deck."); continue; }
-                if (deck.Slides.Count == 0) { errors.Add($"Deck '{screen.DeckId}' has no slides."); continue; }
+                if (screen.DeckId is null || await GetDeckAsync(screen.DeckId) is null) { errors.Add($"Screen '{screenId}' has no deck."); continue; }
 
-                releases.Add(await BuildReleaseAsync(screenId, deck, items, errors));
+                var decks = new Dictionary<string, Deck>();
+                foreach (var deckId in screen.DeckIds())
+                    if (await GetDeckAsync(deckId) is { } deck) decks[deckId] = deck;
+                    else errors.Add($"Deck '{deckId}' in the schedule of '{screenId}' doesn't exist.");
+                foreach (var (deckId, _) in decks.Where(d => d.Value.Slides.Count == 0)) errors.Add($"Deck '{deckId}' has no slides.");
+                releases.Add(await BuildReleaseAsync(screenId, decks, screen.DeckId, screen.Schedule, items, errors));
             }
 
             if (errors.Count > 0) throw new BoardException(400, [.. errors.Distinct()]);
@@ -146,13 +160,17 @@ public sealed class BoardStore
         return releases;
     }
 
-    private async Task<Release> BuildReleaseAsync(string screenId, Deck deck, List<Item> items, List<string> errors)
+    private async Task<Release> BuildReleaseAsync(string screenId, Dictionary<string, Deck> decks, string deckId, List<ScheduledDeck>? schedule, List<Item> items, List<string> errors)
     {
         var media = new List<MediaItem>();
-        foreach (var mediaId in DeckValidator.MediaIds(deck))
+        foreach (var deck in decks.Values)
         {
-            if (FindMedia(mediaId) is { } item) media.Add(item);
-            else errors.Add($"Deck '{deck.Name}' uses media '{mediaId}', which isn't uploaded.");
+            foreach (var mediaId in DeckValidator.MediaIds(deck).Except(media.Select(m => m.Id)).ToList())
+            {
+                if (FindMedia(mediaId) is { } item) media.Add(item);
+                else errors.Add($"Deck '{deck.Name}' uses media '{mediaId}', which isn't uploaded.");
+            }
+            ItemFiller.Fill(deck, items, errors);
         }
         return new Release
         {
@@ -160,11 +178,20 @@ public sealed class BoardStore
             Version = ((await GetReleaseAsync(screenId))?.Version ?? 0) + 1,
             ScreenId = screenId,
             CreatedAt = DateTimeOffset.UtcNow,
-            Deck = ItemFiller.Fill(deck, items, errors),
-            Source = ItemFiller.HasLinks(deck) ? deck : null,
+            Deck = ItemFiller.Fill(decks[deckId], items, []),
+            Decks = decks,
+            DeckId = deckId,
+            Schedule = schedule,
+            Items = [.. decks.Values.SelectMany(d => ItemFiller.ItemsIn(d, items)).DistinctBy(i => i.Id)],
+            ItemFields = [.. ItemFields.Custom(items).Values],
+            TimeZone = _timeZone,
             Media = media,
         };
     }
+
+    /// <summary>The decks of a release with their links to items, also if it's from before there were schedules.</summary>
+    private static Dictionary<string, Deck> DecksIn(Release release) => release.Decks ?? new() { [OldDeckId] = release.Source ?? release.Deck };
+    private const string OldDeckId = "deck";
 
     public async Task<List<Item>> ListItemsAsync()
     {
@@ -216,7 +243,7 @@ public sealed class BoardStore
             if (await GetDeckAsync(deckId) is { } deck && ItemFiller.ItemIds(deck).Any(i => SameItem(i, id))) users.Add($"the deck {deck.Name}");
         // Without the item, prices on these screens could no longer be updated.
         foreach (var screen in await ListScreensAsync())
-            if (await GetReleaseAsync(screen.Id) is { Source: { } source } && ItemFiller.ItemIds(source).Any(i => SameItem(i, id))) users.Add($"what's playing on {screen.Name}");
+            if (await GetReleaseAsync(screen.Id) is { } release && DecksIn(release).Values.SelectMany(ItemFiller.ItemIds).Any(i => SameItem(i, id))) users.Add($"what's playing on {screen.Name}");
         if (users.Count > 0) throw new BoardException(409, $"This item is used in {string.Join(", ", users)}.");
         await WriteAsync(ItemsPath, items);
     });
@@ -227,7 +254,11 @@ public sealed class BoardStore
         var items = await ListItemsAsync();
         var old = new List<Screen>();
         foreach (var screen in await ListScreensAsync())
-            if (await GetReleaseAsync(screen.Id) is { Source: { } source } release && !Same(release.Deck, ItemFiller.Fill(source, items, []))) old.Add(screen);
+        {
+            if (await GetReleaseAsync(screen.Id) is not { } release) continue;
+            Deck Shown(Deck deck) => release.Decks is null ? release.Deck : ItemFiller.Fill(deck, release.Items ?? [], [], release.ItemFields);
+            if (DecksIn(release).Values.Any(deck => ItemFiller.HasLinks(deck) && !Same(Shown(deck), ItemFiller.Fill(deck, items, [])))) old.Add(screen);
+        }
         return old;
     }
 
@@ -243,7 +274,10 @@ public sealed class BoardStore
             var errors = new List<string>();
             var items = await ListItemsAsync();
             foreach (var screen in await ScreensWithOldItemsAsync())
-                releases.Add(await BuildReleaseAsync(screen.Id, (await GetReleaseAsync(screen.Id))!.Source!, items, errors));
+            {
+                var shown = (await GetReleaseAsync(screen.Id))!;
+                releases.Add(await BuildReleaseAsync(screen.Id, DecksIn(shown), shown.DeckId ?? OldDeckId, shown.Schedule, items, errors));
+            }
             if (errors.Count > 0) throw new BoardException(400, [.. errors.Distinct()]);
             foreach (var release in releases) await WriteAsync(PathFor("releases", release.ScreenId), release);
         });
