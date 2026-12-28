@@ -44,13 +44,14 @@ const status = h('span', { id: 'status', role: 'status' });
 const undoButton = h('button', { title: 'Undo (Ctrl+Z)', onclick: () => store.undo() }, 'Undo');
 const redoButton = h('button', { title: 'Redo (Ctrl+Y)', onclick: () => store.redo() }, 'Redo');
 const shape = h('select', { 'aria-label': 'Screen shape', title: 'Only changes how you view it here', onchange: () => setShape(shape.value) }, SCREEN_SHAPES.map(([value, name]) => h('option', { value }, name)));
+const backupButton = h('button', { onclick: guard(openBackup) });
 $('bar').append(deckPicker, deckName,
   h('button', { onclick: guard(newDeck) }, 'New'),
   h('button', { onclick: guard(copyDeck) }, 'Copy'),
   h('button', { class: 'danger', onclick: guard(deleteDeck) }, 'Delete'),
   h('button', { title: 'Your items and their prices', onclick: guard(async () => { await store.save(); await showItems(redraw); }) }, 'Items'),
   h('button', { title: 'Daily specials and their prices', onclick: guard(openSpecials) }, 'Specials'),
-  h('button', { title: 'Save everything to a file, or bring it back', onclick: guard(openBackup) }, 'Backup'),
+  backupButton,
   undoButton, redoButton, status, h('span', { class: 'space' }), shape,
   h('button', { onclick: guard(preview) }, 'Preview'),
   h('button', { class: 'primary', onclick: guard(showScreens) }, 'Deploy'));
@@ -120,10 +121,23 @@ function redraw() {
   renderSlides(true);
 }
 
+/** The button itself says so when the nightly backup fails. Nobody opens the window to look for that. */
+function showBackupProblem({ problem }) {
+  backupButton.className = problem ? 'danger' : '';
+  backupButton.textContent = problem ? 'Backup failed' : 'Backup';
+  backupButton.title = problem ?? 'Save everything to a file, or bring it back';
+}
+showBackupProblem({});
+async function watchBackup() {
+  // Without a server there are other signs of that.
+  try { showBackupProblem((await api('GET', 'nightly-backup')).data); } catch { /* the next try may work */ }
+  setTimeout(watchBackup, 5 * 60000);
+}
+
 async function openBackup() {
   await store.save();
   const before = JSON.stringify((await api('GET', 'backup')).data.canUndo);
-  await showBackup();
+  await showBackup(showBackupProblem);
   // The window can also be closed with Esc, so ask the server whether something was restored.
   if (JSON.stringify((await api('GET', 'backup')).data.canUndo) !== before) location.reload();
 }
@@ -766,4 +780,4 @@ store.addEventListener('conflict', guard(async () => {
 window.addEventListener('beforeunload', event => { if (store.dirty) event.preventDefault(); });
 
 setShape(SCREEN_SHAPES[0][0]);
-guard(openFirst)();
+guard(openFirst)().then(watchBackup);

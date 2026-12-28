@@ -64,7 +64,7 @@ Open <http://localhost:5210> for the front menu and <http://localhost:5211> for 
 - The menus above the slide hold everything you can add: **Text**, **List**, **Media**, **Layout**, **Shapes** and **QR code**.
 - In a list, every line you type is an entry. **List** under **Lettering** turns any plain text into one.
 - Shapes are drawn as vectors, so they stay sharp at any size. Set the fill, border and turn, and for some the number of points, their depth or the length of an arrow's head. **Shape** swaps one for another.
-- **Shadow**, under **Look** in the settings of a box, puts a shadow behind it.
+- **Shadow**, under **Look** in the settings of a box, puts a shadow behind it. Set its color, distance, softness and angle.
 - A shape can have text inside, which can also be linked to an item. A price tag starts with a price.
 - **Menu item** adds a name, a price at the right edge and a description below. **Description size** changes only the description.
 - **Price at right** does the same for any line with a price: the name stays left, the price stays right, and widening the item widens the gap.
@@ -158,7 +158,15 @@ Times are the store's own, in the time zone of the board server's computer. Set 
 
 **Backup**, in the top row, saves the whole store as one zip file: decks, schedules, items, specials, screens, pictures, videos and fonts. Keep it on another computer or a USB stick. The edit key is not in it.
 
-To restore, choose the file. It shows what would change, and nothing happens until you pick one:
+**Every night** the server also makes one by itself. This is on from the start, at 02:00, and it keeps the last 7. Change the time, the number and the folder in the same window.
+
+- The files go to `backups` in the data folder until you choose another one. That helps against mistakes, but not when the disk breaks, so choose a USB drive or a shared folder on another computer.
+- If the server is off at that time, it makes the backup once it's on again.
+- If it fails, the **Backup** button turns into a red **Backup failed**. The window says why, and it tries again every hour.
+- The server deletes only its own older files, which start with `video-board-nightly-` and the computer's name. Several stores can share a folder.
+- The service runs with its own account, without a password. It can use drives in the computer. A shared folder must allow the server's computer (`DOMAIN\COMPUTER$`), so that works in a Windows domain. Drive letters of shared folders don't work, so enter `\\computer\folder`.
+
+To restore, choose the file, or pick one of the nightly backups from the list. It shows what would change, and nothing happens until you pick one:
 
 - **Replace everything** makes this server like the backup, for a new or broken computer.
 - **Add what isn't here yet** brings decks, items and specials to another store. Nothing that is there changes: an item with the same code keeps its own price, and a deck that differs comes in as "Lunch (2)". Screens are left alone.
@@ -202,7 +210,7 @@ Invoke-RestMethod "$board/deploy" -Method Post -Headers $key -ContentType "appli
 - A piece in `runs` with `newLine` starts a new line. `spread` in the style puts the last piece of each line at the right edge.
 - `glow` and `outline` make neon-style headings. `backgroundGradient` blends two colors behind a slide.
 - `textShadow` in the style has a `color`, and a `distance` and `blur` in percent of the letter size. Its `angle` is clockwise from straight up. `gradient` (`from`, `to`, `angle`) blends two colors across the letters, and `inset` presses them in, that many percent of the letter size deep. Hollow letters (`outline`) ignore those last two.
-- `boxShadow` in the style of a `section` has the same fields, but its `distance` and `blur` are percentages of the screen's shorter side.
+- `boxShadow` in the style of a `section` has the same fields, but its `distance` and `blur` are percentages of the screen's shorter side, from 0 to 20.
 - `letterDelayMs` in `animation.enter` of a `text` or `shape` brings the letters in one by one, that long after each other. `letterOrder`, `right-to-left`, starts with the last letter.
 - `animation.enter` plays once and `animation.loop` repeats. A piece in `runs` can have its own `loop`.
 - Oswald is built in, and uploaded fonts are sent to the screens. Any other font must be installed on the screen's computer.

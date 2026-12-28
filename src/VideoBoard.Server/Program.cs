@@ -29,6 +29,8 @@ builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true)
 
 var dataDirectory = BoardPaths.DataDirectory(builder.Configuration["Board:DataDirectory"], builder.Environment.ContentRootPath, "Server");
 builder.Services.AddSingleton(sp => new BoardStore(dataDirectory, sp.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions, StoreTimeZone(builder.Configuration["Board:TimeZone"])));
+builder.Services.AddSingleton<NightlyBackup>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<NightlyBackup>());
 
 var app = builder.Build();
 app.Services.GetRequiredService<BoardStore>();
@@ -175,6 +177,12 @@ edit.MapGet("/item-updates", (BoardStore store) => store.ScreensWithOldItemsAsyn
 edit.MapPost("/item-updates", async (BoardStore store) => (await store.UpdateItemsOnScreensAsync()).Select(r => new { r.ScreenId, r.Version, r.Id }));
 edit.MapGet("/backup", (BoardStore store) => store.BackupStatus());
 edit.MapPost("/backup", (BoardStore store) => store.MakeBackupAsync());
+edit.MapGet("/nightly-backup", (NightlyBackup nightly) => nightly.Status());
+edit.MapPut("/nightly-backup", (NightlySettings settings, NightlyBackup nightly) => nightly.ChangeAsync(settings, DateTimeOffset.UtcNow));
+edit.MapPost("/nightly-backup", (NightlyBackup nightly) => nightly.RunAsync(DateTimeOffset.UtcNow));
+edit.MapGet("/nightly-backup/files", (NightlyBackup nightly) => nightly.ListAsync());
+// Like sending a file to /restore: it only tells what would change.
+edit.MapPost("/nightly-backup/files/{name}", (string name, NightlyBackup nightly, HttpContext context) => nightly.OpenAsync(name, context.RequestAborted));
 // Restoring takes two steps: send the file to see what it would do, and then choose. Nothing changes in the first.
 edit.MapPost("/restore", async (HttpContext context, BoardStore store) =>
 {

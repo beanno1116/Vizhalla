@@ -86,7 +86,7 @@ Make new packages and run the same steps again. The setup program sees that the 
 
 ## Backup, and moving to another computer
 
-Press **Backup** in the editor now and then, and keep the file somewhere else than on the board server.
+The board server makes a backup every night. Press **Backup** in the editor and choose a USB drive for it under **Every night**, because at first the files are on the server's own disk.
 
 When the board server is broken or replaced:
 

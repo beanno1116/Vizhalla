@@ -6,8 +6,8 @@ const size = bytes => bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB`
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const listed = names => names.slice(0, 8).join(', ') + (names.length > 8 ? ` and ${names.length - 8} more` : '');
 
-/** Makes and restores backups. */
-export function showBackup() {
+/** Makes and restores backups. @param onNightly gets the state of the nightly backup whenever it was read */
+export function showBackup(onNightly = () => {}) {
   return openDialog('Backup and restore', close => {
     const note = h('p', { role: 'status' });
     const say = (text, bad = false) => { note.textContent = text; note.className = bad ? 'bad' : ''; };
@@ -40,6 +40,65 @@ export function showBackup() {
       await refresh();
       say(`${text} The screens keep what they show until you deploy.`);
     };
+
+    // ---- Every night
+
+    const on = h('input', { type: 'checkbox', onchange: () => { options.hidden = !on.checked; } });
+    const time = h('input', { type: 'time', required: true });
+    const keep = h('input', { type: 'number', min: 1, max: 60, required: true });
+    const folder = h('input', { type: 'text', spellcheck: false });
+    const field = (label, input) => h('label', { class: 'field' }, h('span', {}, label), input);
+    const nightlyState = h('p', { class: 'quiet' });
+    const sameDisk = h('p', { class: 'quiet' }, "These files are on the board server's own disk. If that breaks, they are gone too. A USB drive or another computer is safer.");
+    const nightlyFiles = h('select', { 'aria-label': 'Nightly backup' });
+    const nightlyRow = h('div', { class: 'row', hidden: true }, nightlyFiles, h('button', { onclick: busy('Checking\u2026', async () => {
+      found.replaceChildren();
+      choose((await api('POST', `nightly-backup/files/${encodeURIComponent(nightlyFiles.value)}`)).data);
+    }) }, 'Look at this one'));
+    const showNightly = ({ settings, defaultFolder, sameDisk: same, last: made, problem, problemAt }) => {
+      on.checked = settings.on;
+      options.hidden = !settings.on;
+      time.value = settings.time;
+      keep.value = settings.keep;
+      folder.value = settings.folder ?? defaultFolder;
+      sameDisk.hidden = !same;
+      nightlyState.className = problem ? 'bad' : 'quiet';
+      nightlyState.textContent = [
+        problem && `${date(problemAt)}: ${problem}`,
+        made ? `The last nightly backup was made on ${date(made)}.` : 'No nightly backup has been made yet.',
+      ].filter(Boolean).join(' ');
+      onNightly({ problem });
+    };
+    const listNightly = async () => {
+      // A folder on a computer that is off can take a while. The rest of the window doesn't wait for it.
+      const files = await api('GET', 'nightly-backup/files').then(r => r.data, () => []);
+      nightlyFiles.replaceChildren(...files.map(f => h('option', { value: f.name }, `${date(f.createdAt)} (${size(f.size)})`)));
+      nightlyRow.hidden = !files.length;
+    };
+    const saveNightly = async () => {
+      if (on.checked && ![time, keep].every(input => input.reportValidity())) return false;
+      showNightly((await api('PUT', 'nightly-backup', { on: on.checked, time: time.value || '02:00', keep: Number(keep.value) || 7, folder: folder.value })).data);
+      listNightly();
+      return true;
+    };
+    const options = h('div', {},
+      h('div', { class: 'nightly' }, field('Time', time), field('Keep the last', keep)),
+      field('Folder', folder), sameDisk);
+    const nightly = [
+      h('h2', {}, 'Every night'),
+      h('label', { class: 'row' }, on, 'Make a backup every night by itself'),
+      options,
+      h('div', { class: 'row' },
+        h('button', { onclick: busy('Saving\u2026', async () => { if (await saveNightly()) say(on.checked ? 'Saved. The board server can use this folder.' : 'Saved. There are no more nightly backups.'); }) }, 'Save'),
+        h('button', { onclick: busy('Making the backup\u2026', async () => {
+          if (!await saveNightly()) return;
+          try { await api('POST', 'nightly-backup'); }
+          finally { showNightly((await api('GET', 'nightly-backup')).data); }
+          await listNightly();
+          say(`The backup is in ${folder.value}.`);
+        }) }, 'Save and make one now')),
+      nightlyState,
+    ];
 
     const make = h('button', { class: 'primary', onclick: busy('Making the backup\u2026', async () => {
       const { data } = await api('POST', 'backup');
@@ -83,13 +142,16 @@ export function showBackup() {
     } });
 
     refresh().catch(error => say(error.message, true));
+    api('GET', 'nightly-backup').then(({ data }) => showNightly(data)).catch(error => say(error.message, true));
+    listNightly();
     return [
       h('h2', {}, 'Backup'),
       h('p', {}, 'One file with all decks, schedules, items, specials, screens, pictures, videos and fonts. The edit key is not in it.'),
       h('div', { class: 'row' }, make), last,
+      ...nightly,
       h('h2', {}, 'Restore'),
       h('p', {}, 'Choose a backup. You see what it would do before anything changes.'),
-      picker, found, undoRow, note,
+      nightlyRow, picker, found, undoRow, note,
       h('div', { class: 'actions' }, h('button', { onclick: () => close() }, 'Close')),
     ];
   });

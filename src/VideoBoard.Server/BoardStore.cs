@@ -261,6 +261,8 @@ public sealed partial class BoardStore
 
     private string SpecialsPath => Path.Combine(_root, "specials.json");
     public string TimeZone => _timeZone;
+    /// <summary>The data folder.</summary>
+    public string Root => _root;
 
     /// <summary>The decks of a release with their links to items, also if it's from before there were schedules.</summary>
     private static Dictionary<string, Deck> DecksIn(Release release) => release.Decks ?? new() { [OldDeckId] = release.Source ?? release.Deck };

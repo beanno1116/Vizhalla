@@ -44,12 +44,21 @@ public sealed partial class BoardStore
         ClearWork(TimeSpan.FromHours(1));
         var id = Guid.NewGuid().ToString("N");
         var path = Path.Combine(WorkFolder, $"{id}.zip");
-        Documents documents = null!;
-        await LockedAsync(async () => documents = await ReadAllAsync());
-        await WriteBackupAsync(path, documents, withMedia: true);
+        await SaveBackupAsync(path);
         await File.WriteAllTextAsync(LastBackupPath, "The time of this file is when the last backup was made.");
         return new BackupFile(id, BackupName(DateTimeOffset.Now), new FileInfo(path).Length);
     }
+
+    /// <summary>Saves a backup as this file. It only appears there once it's complete.</summary>
+    public async Task SaveBackupAsync(string path, CancellationToken ct = default)
+    {
+        Documents documents = null!;
+        await LockedAsync(async () => documents = await ReadAllAsync());
+        await WriteBackupAsync(path, documents, withMedia: true, ct);
+    }
+
+    /// <summary>All pictures, videos and fonts together. A backup is about this large.</summary>
+    public long MediaSize() => new DirectoryInfo(Path.Combine(_root, "media")).EnumerateFiles().Sum(f => f.Length);
 
     /// <summary>A file in the work folder, by the id it was given.</summary>
     public string? FindWork(string id)
@@ -80,7 +89,7 @@ public sealed partial class BoardStore
         return new Documents(await All<Deck>("decks"), await ListItemsAsync(), await ListSpecialsAsync(), await All<Screen>("screens"), await All<Release>("releases"));
     }
 
-    private async Task WriteBackupAsync(string path, Documents documents, bool withMedia)
+    private async Task WriteBackupAsync(string path, Documents documents, bool withMedia, CancellationToken ct = default)
     {
         var temp = $"{path}.{Guid.NewGuid():N}.tmp";
         try
@@ -103,7 +112,7 @@ public sealed partial class BoardStore
                     // Pictures and videos are already compressed.
                     await using (var stream = zip.CreateEntry($"media/{item.Id}", CompressionLevel.NoCompression).Open())
                     await using (var source = OpenShared(MediaPath(item.Id)))
-                        await source.CopyToAsync(stream);
+                        await source.CopyToAsync(stream, ct);
                     if (item.Name is not null) await Add($"media-info/{item.Id}.json", new MediaInfo(item.Name));
                 }
             }

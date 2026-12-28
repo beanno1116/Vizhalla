@@ -10,12 +10,14 @@ Find what you see, and try the steps in order. Steps on the server need a Window
 - [Schedules, sales or specials change at the wrong time](#schedules-sales-or-specials-change-at-the-wrong-time)
 - [A slide, sale or special doesn't show](#a-slide-sale-or-special-doesnt-show)
 - [A heading looks plain on the TV](#a-heading-looks-plain-on-the-tv)
+- [The shadow of a box doesn't show](#the-shadow-of-a-box-doesnt-show)
 - [A video doesn't play or stutters](#a-video-doesnt-play-or-stutters)
 
 **The editor**
 - [The editor doesn't open](#the-editor-doesnt-open)
 - [The edit key is lost or doesn't work](#the-edit-key-is-lost-or-doesnt-work)
 - [The edit key must change](#the-edit-key-must-change)
+- [Backup failed](#backup-failed)
 - [Messages in the editor](#messages-in-the-editor)
 
 **Installing and network**
@@ -96,7 +98,18 @@ The editor shows a shadow, blended colors, an inset look or letters that come in
 1. Press **Deploy**. The TV may still have the slide from before you changed it.
 2. Look at the player's version below the screen's status in the **Deploy** window. A player from before these effects shows the text without them. See [Updating](Install-Guide.md#updating).
 
-The same goes for the shadow of a box.
+### The shadow of a box doesn't show
+
+If you don't see it in the editor either:
+
+1. Select the box and look under **Look** at the right. **Shadow** must be checked.
+2. Give it a lighter **Shadow color**. A dark shadow hardly shows on a dark background.
+3. Make **Distance** or **Softness** higher. With both at 0 the shadow is hidden behind the box.
+
+If only the TV doesn't show it:
+
+1. Press **Deploy**. The TV may still have the slide from before you changed it.
+2. Look at the player's version below the screen's status in the **Deploy** window. Box shadows need version 1.0.2 or newer. An older player shows the box without its shadow, and the window doesn't warn about that. See [Updating](Install-Guide.md#updating).
 
 ### A video doesn't play or stutters
 
@@ -130,6 +143,18 @@ The same goes for the shadow of a box.
 ### The edit key must change
 
 For example, because someone who knew it left. On the server, run the setup program again and choose **Use my own key**. Decks and prices are kept. Every browser asks for the new key once, and the screens keep playing.
+
+### Backup failed
+
+The button says this when the last nightly backup didn't work. Press it to see the reason. The board server tries again every hour, and older backups stay. After you fix it, press **Save and make one now** to check.
+
+| What it says | What to do |
+| --- | --- |
+| It can't find the folder | Is the USB drive connected, and does it still have the same letter? A drive letter that stands for a folder on another computer doesn't work. Enter `\\computer\folder` instead. |
+| It isn't allowed to save there | On a drive in the server's computer: in the folder's Properties, Security, give `NT SERVICE\GldsVideoBoardServer` the right to **Modify**. |
+| It can't use a folder on another computer | Is that computer on? The board server has no user name or password, so this only works when both computers are in the same Windows domain. Give the server's computer, such as `STORE\BOARDSERVER$`, the right to change files, both under Sharing and under Security. Without a domain, use a USB drive. |
+| There isn't enough room | Lower **Keep the last**, delete old files there, or use a larger drive. Each backup has all your pictures and videos in it. On its own disk the server always leaves 1 GB free. |
+| Older ones can't be deleted | Delete the oldest `video-board-nightly` files there yourself, and check the rights as above. |
 
 ### Messages in the editor
 
@@ -203,7 +228,7 @@ This happens when the address isn't reserved in the router. The TVs keep playing
 
 ### The server's computer is broken
 
-The TVs keep playing what they have, so there is time. Follow [Moving to another computer](Install-Guide.md#moving-to-another-computer) in the install guide. You need a backup file for it.
+The TVs keep playing what they have, so there is time. Follow [Moving to another computer](Install-Guide.md#moving-to-another-computer) in the install guide. You need a backup file for it, such as a nightly one from the USB drive.
 
 ---
 
