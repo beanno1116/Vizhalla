@@ -436,6 +436,7 @@ public sealed partial class BoardStore
                 }
             }
 
+            if (MediaTypes.IsPhonePhoto(header.ToArray())) throw new BoardException(415, "This photo is in the HEIC or AVIF format, which screens can't show. Save it as a JPEG first. On an iPhone, Settings, Camera, Formats, Most Compatible makes new photos JPEG.");
             var extension = MediaTypes.Detect(header.ToArray())
                 ?? throw new BoardException(415, "Upload a PNG, JPEG, GIF, WebP, MP4 or WebM file, or a WOFF, WOFF2, TTF or OTF font.");
             var id = $"{Convert.ToHexStringLower(hash.GetHashAndReset())}.{extension}";

@@ -21,7 +21,8 @@ async function checkForRelease() {
       waiting.hidden = true;
       wake(); // a deploy shows right away, not after the current slide
     } else if (response.status === 204 && !release) {
-      waiting.textContent = `Waiting for content. This is screen "${response.headers.get('X-Screen-Id')}".`;
+      const version = Object.assign(document.createElement('small'), { textContent: `Player ${response.headers.get('X-Player-Version')}` });
+      waiting.replaceChildren(`Waiting for content. This is screen "${response.headers.get('X-Screen-Id')}".`, version);
       waiting.hidden = false;
     }
   } catch {

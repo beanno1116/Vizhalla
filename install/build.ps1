@@ -1,9 +1,11 @@
 # Makes what to bring to a store, in the dist folder. Needs the .NET 10 SDK and internet access, and Inno Setup for the setup program.
 #   powershell -ExecutionPolicy Bypass -File install\build.ps1
-param([ValidateSet('All', 'Server', 'Pi')][string]$Only = 'All')
+param([ValidateSet('All', 'Server', 'Player', 'Pi')][string]$Only = 'All')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $dist = Join-Path $root 'dist'
+# The same number that the programs get.
+$version = ([xml][IO.File]::ReadAllText((Join-Path $root 'Directory.Build.props'))).SelectSingleNode('//Version').InnerText
 
 function Publish($project, $runtime, $target) {
     # Self-contained: the computers in the store don't need .NET.
@@ -19,6 +21,13 @@ function Find-InnoSetup {
         }
     }
 }
+function New-SetupProgram($name) {
+    $compiler = Find-InnoSetup
+    if (-not $compiler) { Write-Warning "dist\${name}Setup.exe was not made, because Inno Setup is not on this computer. Install it once with: winget install JRSoftware.InnoSetup"; return }
+    & $compiler /Qp "/DAppVersion=$version" (Join-Path $PSScriptRoot "setup\$name.iss")
+    if ($LASTEXITCODE -ne 0) { throw 'Making the setup program failed.' }
+    "Made dist\${name}Setup.exe, version $version."
+}
 function New-Folder($name) {
     $folder = Join-Path $dist $name
     if (Test-Path $folder) { Remove-Item $folder -Recurse -Force }
@@ -26,23 +35,20 @@ function New-Folder($name) {
     $folder
 }
 
-if ($Only -ne 'Pi') {
+if ($Only -in 'All', 'Server') {
     $server = New-Folder 'VideoBoardServer'
     Publish 'VideoBoard.Server' 'win-x64' $server
     Copy-Item (Join-Path $PSScriptRoot 'server/*') $server
     Compress-Archive (Join-Path $server '*') (Join-Path $dist 'VideoBoardServer.zip') -Force
     'Made dist\VideoBoardServer.zip, to install the board server from a command window.'
 
-    if ($compiler = Find-InnoSetup) {
-        # The date and time, so a newer one always has a higher version.
-        $now = Get-Date
-        & $compiler /Qp "/DAppVersion=$($now.ToString('yyyy.M.d')).$([int]$now.ToString('HHmm'))" (Join-Path $PSScriptRoot 'setup\VideoBoardServer.iss')
-        if ($LASTEXITCODE -ne 0) { throw 'Making the setup program failed.' }
-        'Made dist\VideoBoardServerSetup.exe, the setup program for the board server.'
-    }
-    else { Write-Warning 'The setup program was not made, because Inno Setup is not on this computer. Install it once with: winget install JRSoftware.InnoSetup' }
+    New-SetupProgram 'VideoBoardServer'
 }
-if ($Only -ne 'Server') {
+if ($Only -in 'All', 'Player') {
+    Publish 'VideoBoard.Player' 'win-x64' (New-Folder 'VideoBoardPlayer')
+    New-SetupProgram 'VideoBoardPlayer'
+}
+if ($Only -in 'All', 'Pi') {
     $pi = New-Folder 'videoboard-player'
     Publish 'VideoBoard.Player' 'linux-arm64' $pi
     foreach ($file in Get-ChildItem (Join-Path $PSScriptRoot 'pi') -File) {

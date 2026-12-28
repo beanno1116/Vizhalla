@@ -148,6 +148,8 @@ dialog .actions .space { flex: 1; }
 #preview .caption { position: fixed; bottom: 6px; right: 12px; display: flex; gap: 12px; align-items: center; padding: 3px 10px; border-radius: 6px; background: #000a; }
 #preview .caption b { color: var(--text); }
 .special.over { opacity: .55; }
+.player-version { margin-top: 3px; }
+dialog .actions .version { flex: 1; align-self: center; }
 .to-check { font-size: 12px; margin-top: 3px; }
 .plan .bar { display: flex; gap: 2px; }
 .plan section > div { min-width: 0; }

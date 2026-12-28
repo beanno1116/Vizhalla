@@ -216,6 +216,22 @@ try {
   await button('Done').waitFor();
   check('the deploy button says when the screen has it', (await edit('GET', '/api/screens'))[0].upToDate);
   await until('screen reports back', () => page.locator('[data-screen=front-counter] .state').getByText('Up to date').isVisible());
+  const { version } = await edit('GET', '/api/version');
+  const [major, minor, fix] = version.split('.').map(Number);
+  const playerSays = async text => { await until(text, () => page.locator('[data-screen=front-counter] .state').getByText(text, { exact: true }).isVisible()); };
+  await playerSays(`Player ${version}`);
+  check('it shows the version of the server and the player', await page.getByText(`Board server ${version}`, { exact: true }).isVisible());
+  // Another player that says it's this screen. The real one checks in again within a second.
+  const beatAs = async (other, text) => {
+    const timer = setInterval(() => fetch(`${server}/api/screens/front-counter/heartbeat`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(other ? { 'X-Player-Version': other } : {}) }, body: '{}' }), 50);
+    try { await playerSays(text); } finally { clearInterval(timer); }
+  };
+  await beatAs(`${major}.${minor + 1}.0`, `Player ${major}.${minor + 1}.0 is newer than the board server. Update the server.`);
+  await beatAs(`${major - 1}.9.0`, `Player ${major - 1}.9.0. Update it to ${version}.`);
+  await beatAs(null, 'Older player. Update it.');
+  await beatAs(`${major}.${minor}.${fix + 1}`, `Player ${major}.${minor}.${fix + 1}`);
+  check('it says when one of them needs an update, but not for a small fix', true);
+  await playerSays(`Player ${version}`);
   await page.screenshot({ path: shot('editor-deploy.png') });
   await page.locator('[data-screen=front-counter] input').click();
   await page.locator('[data-screen=front-counter] input').click();

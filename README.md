@@ -11,10 +11,15 @@ Menu, sale and announcement slides for store screens. One board server runs in t
 | `src/VideoBoard.Core` | The slide format and its checks. |
 | `src/web` | Draws slides. The editor and the players share it, so what you see while editing is what the screen shows. |
 | `samples` | Example decks. |
-| `install` | Installers for the board server and for Raspberry Pi players. |
+| `install` | Installers for the board server, and for Windows and Raspberry Pi players. |
+| `Documentation` | Guides for technicians and store staff. |
 | `tests` | Automated tests, and browser tests of the editor and of two screens. |
 
-To set up a store, see [install/README.md](install/README.md).
+- [Install guide](Documentation/Install-Guide.md): setting up the server and the players in a store
+- [User guide](Documentation/User-Guide.md): making slides, prices, specials and schedules
+- [Troubleshooting](Documentation/Troubleshooting.md): when something doesn't work
+- [install/README.md](install/README.md): building the packages that go to a store
+- [Project plan](Vizhalla_Video_board_project.md): what's done, what's next, and the plan for licensing
 
 ## Try it with two screens
 
@@ -195,7 +200,7 @@ Invoke-RestMethod "$board/deploy" -Method Post -Headers $key -ContentType "appli
 - `glow` and `outline` make neon-style headings. `backgroundGradient` blends two colors behind a slide.
 - `animation.enter` plays once and `animation.loop` repeats. A piece in `runs` can have its own `loop`.
 - Oswald is built in, and uploaded fonts are sent to the screens. Any other font must be installed on the screen's computer.
-- `itemId` links a `text` element to an item, or makes an `image` show the item's picture. `itemsFrom` fills a `table` with a category, instead of `rows`. The server replaces both with plain text when it deploys, so players never see them.
+- `itemId` links a `text` element to an item, or makes an `image` show the item's picture. `itemsFrom` fills a `table` with a category, instead of `rows`. A deploy sends the items along, and the players fill in the values. That way sales and specials change on time by themselves.
 - `when` on a slide limits when it shows: `days` (`mon` to `sun`), `from`, `to` (`18:30`), `startDate` and `endDate` (`2026-12-31`). A screen's `schedule` is a list of `deckId` and `when`.
 - Element types: `text`, `image`, `video`, `table`, `qr`, `section`, `shape`.
 - `shape` is one of `square`, `circle`, `triangle`, `diamond`, `polygon`, `star`, `burst`, `heart`, `tag`, `arrow`, `bubble`, `ribbon`. `points` and `depth` adjust it. `borderColor`, `borderWidth` and `rotate` go in its style.
@@ -204,11 +209,27 @@ Invoke-RestMethod "$board/deploy" -Method Post -Headers $key -ContentType "appli
 - `list` in the style of a `text` element, `bullet` or `number`, makes every line an entry.
 - Transitions: `none`, `fade`, `slide-left`, `slide-up`, `zoom`.
 
+## Versions
+
+The server, the players and their setup programs share one version number. It's set in one place, `<Version>` in `Directory.Build.props`. Change it before you build the packages for a release:
+
+| Change | When | What stores see |
+| --- | --- | --- |
+| `1.0.0` to `1.0.1` | A small fix | Players and servers with different last numbers work together, so nothing |
+| `1.0.0` to `1.1.0` | Something new that the players need too | The **Deploy** window says which players to update |
+| `1.0.0` to `2.0.0` | A big change | The same |
+
+- **Deploy** in the editor shows the version of the server and of each player that is on.
+- A script can ask the server at `/api/version`. A player tells its version in the `X-Player-Version` header each time it checks in.
+- The setup programs, Windows' list of apps and the start of the log show it too.
+
 ## Settings
 
 Set these in `appsettings.json` or on the command line.
 
 - **`Board:EditKey`**: needed to change anything. If it's empty, the server makes one and saves it as `edit-key.txt` in its data folder.
+- **`Board:TimeZone`**: the store's time zone, such as `America/New_York`. If it's empty, that of the server's computer.
+- **`Board:MaxUploadMegabytes`**: the largest picture or video that can be uploaded. 500, if left out.
 - **`DataDirectory`** (both programs): defaults to `C:\ProgramData\GLDS\VideoBoard` on Windows.
 - **`Player:ServerUrl`** and **`Player:ScreenId`**: which server to follow, and which screen this is.
 

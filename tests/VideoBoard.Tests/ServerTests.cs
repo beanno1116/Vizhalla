@@ -183,6 +183,47 @@ public sealed class ServerTests : IDisposable
     public async Task Unsafe_ids_are_refused(string id) =>
         Assert.Equal(HttpStatusCode.BadRequest, (await _editor.PutAsJsonAsync($"/api/decks/{id}", TextDeck("x"))).StatusCode);
 
+    [Theory]
+    [InlineData("heic")]
+    [InlineData("mif1")]
+    [InlineData("avif")]
+    public async Task Phone_photos_are_refused_with_a_reason(string brand)
+    {
+        var response = await _editor.PostAsync("/api/media", new ByteArrayContent([0, 0, 0, 24, .. "ftyp"u8, .. System.Text.Encoding.ASCII.GetBytes(brand), 0, 0, 0, 0]));
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
+        Assert.Contains("Save it as a JPEG", await response.Content.ReadAsStringAsync());
+    }
+
+    [Theory]
+    [InlineData("1.2.3", "1.2.3")]
+    [InlineData("<b>1.2.3</b>", null)]
+    [InlineData(null, null)]
+    public async Task The_editor_sees_which_version_a_player_is(string? sent, string? shown)
+    {
+        await _editor.PutAsJsonAsync("/api/screens/front", new Screen { Name = "Front" });
+        using var beat = new HttpRequestMessage(HttpMethod.Post, "/api/screens/front/heartbeat") { Content = JsonContent.Create(new Heartbeat(null, null)) };
+        if (sent is not null) beat.Headers.TryAddWithoutValidation(ProductVersion.PlayerHeader, sent);
+        (await _anyone.SendAsync(beat)).EnsureSuccessStatusCode();
+
+        var screen = (await _editor.GetFromJsonAsync<JsonElement>("/api/screens"))[0];
+        Assert.True(screen.GetProperty("online").GetBoolean());
+        Assert.Equal(shown, screen.TryGetProperty("playerVersion", out var version) ? version.GetString() : null);
+    }
+
+    [Fact]
+    public async Task The_server_tells_its_version()
+    {
+        Assert.Equal(ProductVersion.Current, ProductVersion.Read(ProductVersion.Current));
+        Assert.Equal($"{{\"version\":\"{ProductVersion.Current}\"}}", await _anyone.GetStringAsync("/api/version"));
+    }
+
+    [Fact]
+    public async Task A_player_setup_can_list_the_screens_without_the_key()
+    {
+        await _editor.PutAsJsonAsync("/api/screens/front", new Screen { Name = "Front counter" });
+        Assert.Equal("[{\"id\":\"front\",\"name\":\"Front counter\"}]", await _anyone.GetStringAsync("/api/screen-list"));
+    }
+
     [Fact]
     public async Task Uploads_can_be_deleted_only_when_nothing_uses_them()
     {

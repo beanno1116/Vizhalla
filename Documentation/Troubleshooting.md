@@ -1,0 +1,251 @@
+# Troubleshooting
+
+Find what you see, and try the steps in order. Steps on the server need a Windows administrator.
+
+**The TVs**
+- [The TV says "Waiting for content"](#the-tv-says-waiting-for-content)
+- [The TV is black](#the-tv-is-black)
+- [The TV shows old slides or prices](#the-tv-shows-old-slides-or-prices)
+- [A screen is "Offline" in the editor](#a-screen-is-offline-in-the-editor)
+- [Schedules, sales or specials change at the wrong time](#schedules-sales-or-specials-change-at-the-wrong-time)
+- [A slide, sale or special doesn't show](#a-slide-sale-or-special-doesnt-show)
+- [A video doesn't play or stutters](#a-video-doesnt-play-or-stutters)
+
+**The editor**
+- [The editor doesn't open](#the-editor-doesnt-open)
+- [The edit key is lost or doesn't work](#the-edit-key-is-lost-or-doesnt-work)
+- [The edit key must change](#the-edit-key-must-change)
+- [Messages in the editor](#messages-in-the-editor)
+
+**Installing and network**
+- [The setup program stops or gives an error](#the-setup-program-stops-or-gives-an-error)
+- [A Windows player doesn't start the slides by itself](#a-windows-player-doesnt-start-the-slides-by-itself)
+- [A player can't reach the board server](#a-player-cant-reach-the-board-server)
+- [The server's address changed](#the-servers-address-changed)
+- [The server's computer is broken](#the-servers-computer-is-broken)
+
+**For technicians**
+- [Getting to the player's desktop](#getting-to-the-players-desktop)
+- [Where to look for details](#where-to-look-for-details)
+- [Before you call for help](#before-you-call-for-help)
+
+---
+
+## The TVs
+
+### The TV says "Waiting for content"
+
+![A TV that waits for its first slides](images/screen-waiting.png)
+
+The player works, but nothing was deployed to it yet. The name in quotes is its **ScreenId**.
+
+1. In the editor, press **Deploy** and look for a screen with exactly that ScreenId.
+2. Is it there? Choose a deck for it and deploy.
+3. Is it not there? Add the screen. The ScreenId is made from the name you type: `Front counter` becomes `front-counter`.
+4. Still waiting after a minute? Look at the screen's status in the **Deploy** window. If it isn't online, see [A player can't reach the board server](#a-player-cant-reach-the-board-server).
+
+### The TV is black
+
+1. Check that the TV is on and set to the right HDMI input.
+2. Check that the player behind the TV is on. Turn it off and on, and wait two minutes.
+3. Is only the picture black, at certain times? Then nothing is scheduled for that time. In the editor press **Deploy**, then **Week** next to that screen. It warns about times when the screen is empty.
+4. If you see a desktop instead of slides, wait a minute. If it stays, see [A Windows player doesn't start the slides by itself](#a-windows-player-doesnt-start-the-slides-by-itself), or for a Pi [Where to look for details](#where-to-look-for-details).
+
+### The TV shows old slides or prices
+
+1. Press **Deploy** in the editor. Changes only reach the TVs after that. For prices alone, press **Items** and then **Update prices on screens**.
+2. Look at the screen's status in the **Deploy** window:
+   - **Updating…** means that it's still downloading. Large videos can take several minutes.
+   - **Offline** means that the player can't reach the server. See the next item.
+   - **Up to date** means that the TV shows what was last deployed. Check that this screen has the right deck.
+3. Is only one price wrong? It may have been typed on the slide by hand. Select the line and press **Link to an item**.
+
+### A screen is "Offline" in the editor
+
+The TV keeps showing its last slides, and updates by itself when it's back.
+
+1. Check that the player has power, and that its network cable is in or the Wi-Fi works.
+2. Turn the player off and on, and wait two minutes.
+3. Are **all** screens offline? Then the cause is the server or the network, not the players. See [A player can't reach the board server](#a-player-cant-reach-the-board-server).
+
+### Schedules, sales or specials change at the wrong time
+
+All screens follow the clock and the time zone of the server's computer.
+
+1. On the server, check the date, the time and the time zone in the Windows settings.
+2. Did you change the time zone? Restart the server's computer, and deploy to all screens.
+3. After a power cut, a Raspberry Pi can be behind until the server is back on.
+
+### A slide, sale or special doesn't show
+
+In the editor press **Deploy**, then **Week** next to the screen. It shows what plays when, and says why a slide never shows. Then check:
+
+| What's missing | Usual cause |
+| --- | --- |
+| A slide | **Only at certain times** is on, or **Skip the slide without a special** is on and there is no special |
+| A sale | The item has a sale price but no dates, or the dates are over |
+| A special | It wasn't sent yet. Press **Update prices on screens**. Also check its day and hours, and that **Which** on the slide has the right kind. |
+| The picture of a special | The item on special has no picture |
+| A menu line's description | The item has no description |
+
+### A video doesn't play or stutters
+
+1. Use an MP4 file with H.264 video. That works most reliably on every player.
+2. Use 1920 × 1080 or smaller, and keep the file as small as you can.
+3. Videos always play without sound. That's normal.
+
+---
+
+## The editor
+
+### The editor doesn't open
+
+**On the server's own computer:**
+
+1. Open `http://localhost:5200` in a browser. Use your own number instead of 5200 if the server was installed with another port.
+2. If that doesn't work, press the Windows key, type `services` and open **Services**. Find **GLDS Video Board Server**. If it isn't running, right-click it and choose **Start**.
+3. If it doesn't start, look in [Where to look for details](#where-to-look-for-details).
+
+**On another computer, while it does work on the server:**
+
+1. Open **Video Board Details** on the server and use the address under **On other computers**. `localhost` only works on the server itself.
+2. Check that this computer is on the store's own network, and not on guest Wi-Fi.
+3. On the server, open Settings, Network, choose the network and check that it's set to **Private**.
+
+### The edit key is lost or doesn't work
+
+- On the server, open **Video Board Details** in the Start menu. It shows the current key and needs an administrator.
+- Capital letters matter. A key that the setup program made has no letter I or O, and no digit 0 or 1.
+
+### The edit key must change
+
+For example, because someone who knew it left. On the server, run the setup program again and choose **Use my own key**. Decks and prices are kept. Every browser asks for the new key once, and the screens keep playing.
+
+### Messages in the editor
+
+| Message | What to do |
+| --- | --- |
+| **Can't reach the board server.** | The server is off, or your computer has no network. Leave the page open: it saves your changes when the server is back. |
+| **Someone else changed this deck** | Two people or two windows have the same deck open. **Load their version** drops your last changes. **Keep mine** drops theirs. |
+| **Player … Update it to …**, or **Older player. Update it.** | The player is from before the board server's version. It keeps playing, but may not show the newest things. See [Updating](Install-Guide.md#updating). |
+| **Player … is newer than the board server** | Update the server too |
+| **This deck is used by …** | A deck that a screen plays or has in its schedule can't be deleted. Give that screen another deck first. |
+| **This item is used in …** | An item on a slide, on a screen or in the specials can't be deleted. Remove it there first. If a screen still plays it, deploy after that. |
+| **This file is used in …** | The same, for a picture, video or font |
+| **… has no price** or **… has no picture**, when you deploy | A slide shows something that the item doesn't have. Add it to the item, or remove it from the slide. Nothing is deployed until it's fixed. |
+| **… there are no items in the category …**, when you deploy | A table shows a category that is empty or was renamed. Choose another under **Rows**. |
+| **Upload a PNG, JPEG, GIF, WebP, MP4 or WebM file …** | The file is of another type. Save it as one of these first. |
+| **This photo is in the HEIC or AVIF format …** | Usually a photo from an iPhone. Open it on the computer and save it as JPEG. To make new photos JPEG, on the iPhone open Settings, Camera, Formats and choose **Most Compatible**. |
+| **That file is a different type than what's needed here.** | You chose a video where a picture is needed, or the other way around. |
+| **There isn't enough room on the board server's disk.** | Free up space on the server, or delete videos you no longer use in the editor's video window. |
+| **The code … was shortened by Excel** | Set the code column to Text in Excel, enter the codes again and save the file. |
+
+---
+
+## Installing and network
+
+### The setup program stops or gives an error
+
+| What you see | What to do |
+| --- | --- |
+| **Windows protected your PC** | Choose **More info**, then **Run anyway**. The file isn't signed. |
+| **Port … is already used by …** | Close that program, or choose another port, such as 5300. The address then ends in that number. |
+| **There are already other files in …** | Choose an empty folder, or type the name of a new one |
+| **The files are installed, but the board server did not start** | Press **Try again**. If it keeps failing, copy the text and look at [Where to look for details](#where-to-look-for-details). |
+| **Windows PowerShell could not be started**, or the security settings may not allow scripts | A company policy or a virus scanner blocks it. Ask whoever manages the computer to allow the setup program. |
+
+### A Windows player doesn't start the slides by itself
+
+1. **Windows asks who signs in:** run `VideoBoardPlayerSetup.exe` again and choose **Only for the TV**. If it still asks, a rule of the company that manages the computer may forbid automatic sign-in.
+2. **Windows shows a notice with OK first:** whoever manages the computer has set that notice. Ask them to turn it off for this one.
+3. **It signs in, but no slides come up:** wait two minutes, because the player has to start first. Then check that Microsoft Edge or Google Chrome is installed.
+4. **The TV goes dark after a while:** check the TV's own settings for a sleep or energy saving timer. Setup already turned off sleep in Windows.
+5. **After a power cut the computer stays off:** in its BIOS, set **Restore on AC power loss**, or something named like it, to **On**.
+6. **Setup says that there is already an account named VideoBoard:** that account wasn't made by setup. Rename it in Windows first.
+
+### A player can't reach the board server
+
+1. **Is the server on?** Check that the editor opens on the server's own computer.
+2. **Is the address right?** Open **Video Board Details** on the server, and compare the address under **THE SCREENS** with the one the player uses. On a Windows player, open `VideoBoardPlayerSetup.exe` and look at the **Board server** page. You can press Cancel after that. On a Pi, this shows it:
+
+   ```bash
+   sudo cat /etc/videoboard/player.env
+   ```
+
+3. **Is Windows keeping it out?** On the server, open Settings, Network, choose the network and set it to **Private**. Only do that on the store's own network.
+4. **Are both on the same network?** Guest Wi-Fi usually can't reach other devices in the store.
+5. **Test it from the player,** with the server's own address. On a Windows computer, open that address in a browser: the editor should ask for the edit key. On a Pi:
+
+   ```bash
+   curl -s -o /dev/null -w '%{http_code}\n' http://192.168.1.20:5200
+   ```
+
+   `200` means that the connection works. Anything else means that the network, the address or a firewall is in the way. If the store uses its own virus scanner with a firewall, allow the server's port there too.
+
+**To give a player another address or screen,** run `VideoBoardPlayerSetup.exe` again on a Windows computer. On a Pi, run `sudo bash videoboard-player/install.sh` again in its home folder.
+
+### The server's address changed
+
+This happens when the address isn't reserved in the router. The TVs keep playing, but no longer update.
+
+1. **Best:** in the router, give the server its old address back and reserve it. Restart the server's computer. The players find it again by themselves.
+2. **Otherwise:** reserve the new address, and give that address to each player, as described just above.
+
+### The server's computer is broken
+
+The TVs keep playing what they have, so there is time. Follow [Moving to another computer](Install-Guide.md#moving-to-another-computer) in the install guide. You need a backup file for it.
+
+---
+
+## For technicians
+
+### Getting to the player's desktop
+
+The slides cover the desktop, and come back when you close them.
+
+**On a Windows player,** press Ctrl+Alt+Del, choose **Sign out**, and sign in with another account. If you chose **Also for other work**, Alt+F4 is enough.
+
+**On a Pi,** from another computer with SSH turned on for the Pi:
+
+```bash
+pkill -f kiosk.sh; pkill chromium
+```
+
+In both cases the slides come back after a restart.
+
+### Where to look for details
+
+**On the server**
+
+- **Is it running?** In **Services**, look for **GLDS Video Board Server**.
+- **What went wrong?** In **Event Viewer**, open **Windows Logs**, **Application** and look for the source **GLDS Video Board Server**.
+- **Where are the files?** **Video Board Details** in the Start menu shows both folders.
+
+**On a Windows player**
+
+- **Is it running?** In **Services**, look for **GLDS Video Board Player**.
+- **What went wrong?** In **Event Viewer**, open **Windows Logs**, **Application** and look for the source **GLDS Video Board Player**.
+- **Does it have slides?** Open `http://localhost:5210` in a browser on that computer. The number can be a little higher if another program uses 5210.
+
+**On a Pi**
+
+```bash
+sudo systemctl status videoboard-player     # is the player running?
+journalctl -u videoboard-player -n 50       # the last 50 messages
+sudo systemctl restart videoboard-player    # start it again
+```
+
+In the messages, **Connected to the board server** is good. **Can't sync with the board server** is followed by the reason.
+
+### Before you call for help
+
+Have this ready:
+
+- What you see, with a photo of the TV or a screenshot of the editor
+- Whether it's one screen or all of them
+- When it started, and what changed just before
+- The status of the screen in the **Deploy** window, and the versions of the server and the player that it shows
+- Whether the editor opens on the server's own computer
+- The messages from [Where to look for details](#where-to-look-for-details)
+
+Don't send the edit key along.

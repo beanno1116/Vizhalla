@@ -8,34 +8,165 @@ This will software that can be used to display visuals on a screen at a store fo
 
 
 
+##### Where it stands
+
+Last updated 2026-12-28. The current version is 1.0.0.
+
+The video board works from start to finish: a technician installs the server and the players with setup programs, the store makes slides and prices in the editor, and the TVs follow by themselves. What's left before selling it is mainly licensing.
+
+| Part | Status |
+| --- | --- |
+| Board server and editor | Done |
+| Players that keep playing without the server or network | Done |
+| Items, prices, sales, daily specials and item pictures | Done |
+| Scheduling | Done |
+| Backup and restore | Done, tried on the test PC |
+| Setup program for the server (Windows) | Done, tried on the test PC |
+| Setup program for a Windows player | Done, tried on the test PC |
+| Setup script for a Raspberry Pi player | Built, not tried on a real Pi yet. Waiting for an SD card. |
+| Version numbers | Built, not tried on the test PC yet |
+| Install, user and troubleshooting guides | Done |
+| Automatic build and tests on GitHub | Done |
+| Licensing | Planned, see below |
+
+
+
 ##### Features
 
-- Drag and drop elements in the backend creator
+From the original plan:
 
-- Animate transitions between "slides"/views
+- [x] Drag and drop elements in the backend creator
 
-- Adjustable timing between the "slides"/views
+- [x] Animate transitions between "slides"/views
 
-- ability to add images and videos to the "slides"/views
+- [x] Adjustable timing between the "slides"/views
 
-- ability to add tables, text, sections, qr codes to the "slides"/views
+- [x] ability to add images and videos to the "slides"/views
 
-- elements should be resizable and configurable
+- [x] ability to add tables, text, sections, qr codes to the "slides"/views
 
-- Views should adapt to the display resolution
+- [x] elements should be resizable and configurable
 
-- Connection to a store's server or database to use in the custom "slides"/views
+- [x] Views should adapt to the display resolution
+
+- [ ] Connection to a store's server or database to use in the custom "slides"/views. Partly done: the board has its own item list, which can be filled from a CSV, JSON or XML file, and a script can send that file. There is no direct connection to a store's database.
+
+Added along the way:
+
+- [x] Editor: shapes, lists, GIFs, own fonts, animations for each item, selecting several items and locking them together, side panels that close, undo, and a preview
+
+- [x] Items: one list with codes, names, prices and the store's own fields. Slides link to it, so a price is changed in one place.
+
+- [x] Menu items: price at the right, a description below, and the item's picture at the left
+
+- [x] Item pictures, also for whatever is on special
+
+- [x] Sales with dates, with the regular price crossed out
+
+- [x] Daily specials with days, hours and kinds such as Lunch or Dessert. The special price shows everywhere the item appears.
+
+- [x] Schedules for slides and for whole decks, with a week view that warns about slides that never show and empty screens
+
+- [x] Deploy window that says when every screen has the new version, and which are offline
+
+- [x] Backup of a whole store in one file. Restoring replaces everything or adds what's missing, and can be undone.
+
+- [x] One version number for the server, players and setup programs. The editor says which player needs an update.
 
 
 
 ##### Architecture
 
-- Not set in stone
+- One Windows computer in the store runs the board server, as a Windows service. The editor is a web page on it, protected with an edit key.
 
-- light weight and extensible
+- Each TV has a small computer with the player: Windows or a Raspberry Pi. The player keeps its own copy of the slides and shows them in a full-screen browser.
+
+- Players fetch from the server, never the other way around. They fill in prices, specials and schedules themselves, so those change on time without the server too.
+
+- Built with .NET 10 and plain JavaScript. Everything is stored as files in one folder, so there is no database to install.
+
+- Still light weight and extensible
 
 
 
+##### Next steps
+
+1. Create the app and license in the license server and verify the endpoint, then build the licensing
+
+2. Try the Raspberry Pi player when the SD card arrives
+
+3. Look at a certificate to sign the setup programs, so Windows no longer warns about them
 
 
 
+##### Ideas for later
+
+- A web address for each screen, for signage displays that have their own browser and need no extra device
+
+- A direct connection to a store's server or database, to keep items and prices up to date
+
+- Updating the players automatically, now that each one reports its version
+
+- Touch-screen forms, for version 3 or 4
+
+
+
+##### Licensing (planned, not built yet)
+
+The license
+
+- One license per store, with the number of screens included in it
+
+- The number of screens is an entitlement in the existing license server, the way it already works for the number of users or stores
+
+
+
+Checking it
+
+- The server installer gets a license key step. The technician enters the key and the installer validates it with the license server.
+
+- The video board server acts as the license server for the screens. Screens check with it, and don't contact the main license server themselves.
+
+- The player setup needs no license key step
+
+
+
+Grace period
+
+- Only for when the license server can't be reached, not for a key that is refused
+
+- Lasts a set number of days
+
+
+
+When the grace period runs out
+
+- The editor is blocked
+
+- The screens keep playing, with a small banner in the bottom right corner that says the license is invalid
+
+
+
+To do first, in the license server
+
+- Create the video board app and its license, with the entitlement for the number of screens
+
+- Verify the endpoint that provides the application license
+
+
+
+Still to decide
+
+- How many days the grace period is
+
+- What happens with a key that is refused: during installing, and later when a license that worked is expired or withdrawn. The same as when the grace period runs out?
+
+- What happens when a store adds more screens than the license includes: refuse the extra screen, or let it play with the banner
+
+- What counts as a screen: every screen in the editor, or only those with a player that connects
+
+- How often the video board server checks the license again
+
+- Whether a technician can finish installing without internet, with the grace period starting then
+
+- How a license moves to a replacement computer

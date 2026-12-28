@@ -51,7 +51,7 @@ RestartIfNeededByRun=no
 
 [Messages]
 WelcomeLabel1=Video Board Server
-WelcomeLabel2=This sets up the server for the store's video boards on this computer. It takes a few minutes.%n%nUse a computer that stays on, and that is connected to the store's own network.%n%nAt the end you get the addresses and the edit key to write down.
+WelcomeLabel2=This sets up the server for the store's video boards on this computer. It takes a few minutes.%n%nUse a computer that stays on, and that is connected to the store's own network.%n%nAt the end you get the addresses and the edit key to write down.%n%nVersion {#AppVersion}
 WizardSelectDir=Program folder
 SelectDirDesc=Where should the program be installed?
 SelectDirLabel3=The program will be installed in this folder. The one that is filled in is fine for most stores.
