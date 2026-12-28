@@ -47,6 +47,18 @@ For an upright TV, turn the picture under Preferences, Screen Configuration.
 
 Make new packages and run the same steps again. Slides, items, settings and the edit key are kept. Update the server and the Pis together, because new kinds of items on a slide need a player that knows them.
 
+## Backup, and moving to another computer
+
+Press **Backup** in the editor now and then, and keep the file somewhere else than on the board server.
+
+When the board server is broken or replaced:
+
+1. Install the server on the new computer, as in step 2. It gets a new edit key.
+2. In the editor press **Backup**, choose the file and pick **Replace everything**.
+3. Give the new computer the old one's address in the router, and the screens find it by themselves. With another address, run `install.sh` again on each Pi.
+
+For another store, use **Add what isn't here yet** instead.
+
 ## When something is wrong
 
 | What you see | What to do |
@@ -62,5 +74,3 @@ Make new packages and run the same steps again. Slides, items, settings and the 
 
 - **Server:** `C:\Program Files\GLDS\VideoBoardServer\Uninstall.cmd`. Add `-RemoveData` to delete the decks and media too.
 - **Pi:** `sudo bash /opt/videoboard/uninstall.sh`
-
-To back up a store, copy `C:\ProgramData\GLDS\VideoBoard\Server`.

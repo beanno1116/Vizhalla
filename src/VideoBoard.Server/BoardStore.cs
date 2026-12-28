@@ -13,7 +13,7 @@ public sealed class BoardException(int status, params string[] errors) : Excepti
 public sealed record DeckSummary(string Id, string Name, int Slides);
 
 /// <summary>Keeps decks, screens, media and releases as plain files in one folder.</summary>
-public sealed class BoardStore
+public sealed partial class BoardStore
 {
     private readonly string _root;
     private readonly JsonSerializerOptions _json;
@@ -31,6 +31,7 @@ public sealed class BoardStore
             Directory.CreateDirectory(Path.Combine(root, folder));
         foreach (var leftover in Directory.GetFiles(Path.Combine(root, "media"), "*.upload"))
             File.Delete(leftover);
+        ClearWork(TimeSpan.Zero);
     }
 
     public Task<Deck?> GetDeckAsync(string id) => ReadAsync<Deck>("decks", id);
