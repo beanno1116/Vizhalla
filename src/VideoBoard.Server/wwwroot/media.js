@@ -44,7 +44,9 @@ export async function chooseMedia(name = 'any') {
         h('button', { 'aria-label': `Use ${label}`, onclick: () => close(item) }, sampleOf(item)),
         h('div', { class: 'tile-row' }, h('span', { title: label }, label),
           h('button', { class: 'small danger', 'aria-label': `Delete ${label}`, onclick: async () => {
-            if (!await confirmDialog('Delete this file?', `${label} will be gone from the board server.`, 'Delete')) return;
+            // A file that's still in use can't be deleted at all. The server says so afterwards.
+            const lost = await api('GET', `media/${item.id}/lost`).then(r => r.data, () => []);
+            if (!await confirmDialog('Delete this file?', `${label} will be gone from the board server.${lost.length ? ` It's also in ${lost.join(', ')}, which you can't fully bring back without it.` : ''}`, 'Delete')) return;
             try { await api('DELETE', `media/${item.id}`); node.remove(); say(`${label} is deleted.`); }
             catch (error) { say(error.message, true); }
           } }, 'Delete')));
