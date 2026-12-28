@@ -123,6 +123,7 @@ dialog input[type=search] { min-width: 280px; }
 .import-report { width: min(640px, 84vw); max-height: 45vh; overflow-y: auto; margin-top: 12px; }
 .import-report ul { margin: 0; padding-left: 18px; }
 .import-report h2.bad { color: var(--bad); }
+.nightly { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
 .days { display: flex; gap: 4px; margin-bottom: 8px; }
 .day { flex: 1; position: relative; text-align: center; cursor: pointer; }
 .day input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }

@@ -1,6 +1,6 @@
 // Makes a backup in one store's editor, restores it in another's, and watches a real player there.
 // Usage: node tests/e2e/backup.mjs [screenshot folder]   (same needs as two-screens.mjs)
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { check, setUp, until } from './harness.mjs';
 
@@ -48,6 +48,46 @@ try {
   await said(old, 'is downloading');
   check('a backup is downloaded as one file', /^video-board-\d{4}-\d\d-\d\d\.zip$/.test(download.suggestedFilename()) && readFileSync(file).length > 1000);
   check('the time of the last backup is shown', await old.getByText('The last backup was made on').isVisible());
+
+  // ---- Every night
+  const dialog = old.getByRole('dialog');
+  check('nightly backups are on by themselves', await dialog.getByLabel('Make a backup every night').isChecked() && await dialog.getByLabel('Time').inputValue() === '02:00' && await dialog.getByLabel('Keep the last').inputValue() === '7');
+  check('it warns that they are on the same disk', await dialog.getByText("on the board server's own disk").isVisible());
+  await old.screenshot({ path: shot('backup-0-nightly.png') });
+  const nights = join(work, 'usb');
+  await dialog.getByLabel('Folder').fill('usb');
+  await button(old, 'Save').click();
+  await said(old, 'Enter the whole folder');
+  await dialog.getByLabel('Folder').fill(nights);
+  await dialog.getByLabel('Time').fill('03:30');
+  await button(old, 'Save').click();
+  await said(old, 'Saved. The board server can use this folder.');
+  await button(old, 'Save and make one now').click();
+  await said(old, `The backup is in ${nights}.`);
+  check('a nightly backup is in the chosen folder', readdirSync(nights).length === 1 && /^video-board-nightly-.+\.zip$/.test(readdirSync(nights)[0]));
+
+  // The drive is gone: a file in its place can't be used as a folder.
+  const saved = readFileSync(join(nights, readdirSync(nights)[0]));
+  const name = readdirSync(nights)[0];
+  rmSync(nights, { recursive: true });
+  writeFileSync(nights, '');
+  const failed = await fetch(`${server}/api/nightly-backup`, { method: 'POST', headers: { 'X-Edit-Key': 'e2e' } });
+  check('a backup that fails says so', failed.status === 400 && (await failed.json()).errors[0].includes(nights));
+  await old.reload();
+  await button(old, 'Backup failed').click();
+  await until('the reason', async () => await dialog.getByText("The board server can't").isVisible());
+  await old.screenshot({ path: shot('backup-0-nightly-failed.png') });
+  rmSync(nights);
+  mkdirSync(nights);
+  writeFileSync(join(nights, name), saved);
+  await dialog.getByLabel('Keep the last').fill('3');
+  await button(old, 'Save and make one now').click();
+  await said(old, 'The backup is in');
+  await until('the button is back', async () => await old.locator('#bar').getByText('Backup', { exact: true }).count() === 1);
+  check('the button in the top row shows the failure, until it works again', true);
+  await button(old, 'Look at this one').click();
+  await old.getByRole('region', { name: 'Replace everything' }).getByText('Nothing would change.').waitFor();
+  check('a nightly backup can be restored from the list', true);
 
   // ---- The new store
   const page = await open(other, 'other');

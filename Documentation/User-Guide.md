@@ -120,6 +120,8 @@ These are under **Lettering**. You can combine them.
 
 ## Give a box a shadow
 
+![Boxes without a shadow, with the standard one, and with a soft, a sharp, an all-around and a light one](images/box-shadows.png)
+
 A shadow lifts a box off the background, so what's on it stands out.
 
 1. Choose **Shapes**, **Box**, or select a box that is already on the slide.
@@ -133,6 +135,20 @@ A shadow lifts a box off the background, so what's on it stands out.
    | **Softness** | How blurry its edge is. With 0 it's sharp. |
    | **Shadow angle** | Which way it falls: 135 to the bottom right, 180 straight down |
 
+![The settings of a box](images/box-settings.png)
+
+To get the looks in the picture above:
+
+| Look | Shadow color | Distance | Softness | Shadow angle |
+| --- | --- | --- | --- | --- |
+| **Standard**, what you start with | Black, 100 | 1 | 2 | 135 |
+| **Soft** | Black, 60 | 3 | 6 | 180 |
+| **Sharp** | Dark brown, 100 | 2 | 0 | 135 |
+| **All around** | Black, 100 | 0 | 5 | Doesn't matter |
+| **Light** | Light yellow, 100 | 0 | 5 | Doesn't matter |
+
+- To change several boxes at once, Ctrl+click them first.
+- It works for a **Line** too, but not for the other shapes, such as stars. For a shadow behind letters, see [Dress up a heading](#dress-up-a-heading).
 - Distance and softness are percentages of the screen, like **Rounding**, so the shadow looks the same on every TV.
 - A dark shadow hardly shows on a dark background. Give it a lighter color there.
 
@@ -253,11 +269,19 @@ A backup is one file with everything: decks, schedules, items, specials, picture
 1. Press **Backup**, then **Download a backup**.
 2. Keep the file on another computer or a USB stick. If the server's computer breaks, a file on that same computer is gone too.
 
-Make one regularly, and always before big changes.
+Make one before big changes.
+
+**Every night** the board server also makes a backup by itself, at 2 AM, and keeps the last 7. You can change that under **Every night** in the same window:
+
+1. Choose the time and how many to keep.
+2. Under **Folder**, enter where the files go. At first that's on the server's own disk. A USB drive that stays in the server, such as `E:\Backups`, is safer: if the disk breaks, you still have your slides.
+3. Press **Save and make one now**. It says right away whether that folder works.
+
+If the computer is off at that time, the backup is made once it's on again. If it doesn't work, the button in the top row turns into a red **Backup failed**. Press it to see why, or see [Troubleshooting](Troubleshooting.md#backup-failed).
 
 ![The Backup window](images/backup.png)
 
-**To restore,** choose the file in the same window. You see what would change before anything happens. **Undo it** goes back to how things were before the last restore.
+**To restore,** choose the file in the same window, or pick a nightly backup from the list and press **Look at this one**. You see what would change before anything happens. **Undo it** goes back to how things were before the last restore.
 
 ## Keyboard shortcuts
 

@@ -10,7 +10,7 @@ This will software that can be used to display visuals on a screen at a store fo
 
 ##### Where it stands
 
-Last updated 2026-12-28. The current version is 1.0.0.
+Last updated 2026-12-28. The current version is 1.0.3.
 
 The video board works from start to finish: a technician installs the server and the players with setup programs, the store makes slides and prices in the editor, and the TVs follow by themselves. What's left before selling it is mainly licensing.
 
@@ -21,6 +21,7 @@ The video board works from start to finish: a technician installs the server and
 | Items, prices, sales, daily specials and item pictures | Done |
 | Scheduling | Done |
 | Backup and restore | Done, tried on the test PC |
+| Automatic nightly backup | Built, not tried on the test PC yet |
 | Setup program for the server (Windows) | Done, tried on the test PC |
 | Setup program for a Windows player | Done, tried on the test PC |
 | Setup script for a Raspberry Pi player | Built, not tried on a real Pi yet. Waiting for an SD card. |
@@ -74,6 +75,8 @@ Added along the way:
 - [x] Deploy window that says when every screen has the new version, and which are offline
 
 - [x] Backup of a whole store in one file. Restoring replaces everything or adds what's missing, and can be undone.
+
+- [x] A backup every night by itself, with a choice of time, folder and how many to keep. The editor shows it when one fails.
 
 - [x] One version number for the server, players and setup programs. The editor says which player needs an update.
 
