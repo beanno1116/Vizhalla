@@ -17,7 +17,7 @@ export const customFields = items => [...new Map(items.flatMap(i => Object.keys(
 export function valueOf(item, field) {
   const key = keyOf(field);
   if (key === 'code' || key === 'upc') return item.id;
-  const own = Object.keys(item).find(name => name !== 'fields' && name !== 'mediaId' && keyOf(name) === key);
+  const own = Object.keys(item).find(name => name !== 'fields' && name !== 'mediaId' && name !== 'soldOut' && keyOf(name) === key);
   const value = own ? item[own] : Object.entries(item.fields ?? {}).find(([name]) => keyOf(name) === key)?.[1];
   return typeof value === 'number' ? value.toFixed(2) : value;
 }
@@ -34,9 +34,11 @@ function offerFor(item, { specials = [], now }) {
 }
 
 const isKind = (special, kind) => !kind || same(special.kind, kind);
+/** True if screens leave this item out for now. */
+const isHidden = (item, context) => !!item?.soldOut && !!context.hideSoldOut && !context.sample;
 /** Specials that have started and not ended, as { item, offer, kind, own }: what it costs, and what this special asked for. @param kind such as "Dessert", or leave it out for all */
 export const specialsNow = (context, kind) => !context.now ? [] : (context.specials ?? []).filter(s => isKind(s, kind) && isActive(s.when, context.now))
-  .map(s => ({ item: context.items.find(i => same(i.id, s.itemId)), own: s.price, kind: s.kind })).filter(({ item }) => item)
+  .map(s => ({ item: context.items.find(i => same(i.id, s.itemId)), own: s.price, kind: s.kind })).filter(({ item }) => item && !isHidden(item, context))
   .map(({ item, own, kind }) => ({ item, offer: offerFor(item, context), kind, own: own ?? item.salePrice ?? null }));
 
 /** Something to look at while editing on a day without a special. */
@@ -77,6 +79,38 @@ function fillText(text, item, offer, { onlySale, asWritten }) {
   return { text: parts.map(p => p.was ? `${p.was} ` : p.text).join(''), parts: parts.filter(p => p.was || p.text) };
 }
 
+const SOLD_OUT = 'Sold out';
+const PRICE = /[$\u20ac\u00a3]?\s?\{(?:sale[ _-]?)?price\}/iu;
+const namesIn = text => [...text.matchAll(FIELD)].map(([, name]) => keyOf(name));
+const isPrice = name => name === 'price' || name === 'saleprice';
+
+/**
+ * Fills in the texts of one item. When it's sold out, "Sold out" takes the place of its price, and other prices go: those
+ * are null. Without a price to replace, the texts are struck through. `soldOut` says how to draw them, "faded" or "struck".
+ */
+function fillTexts(texts, item, offer, options) {
+  if (!item.soldOut) return texts.map(text => fillText(text, item, offer, options));
+  const fill = text => fillText(text, item, null, options).text;
+  const at = texts.findIndex(text => namesIn(text).some(isPrice));
+  return texts.map((text, i) => {
+    const names = namesIn(text);
+    if (!names.some(isPrice)) return { text: fill(text), soldOut: at < 0 ? 'struck' : 'faded' };
+    if (i !== at) return null;
+    let before = '', after = '';
+    // "2 for ${price}" is all about the price. In "{name} ${price}" the name has to stay.
+    if (names.every(isPrice)) [before] = /^\s*/.exec(text);
+    else [before, after] = [text.slice(0, text.search(PRICE)), text.replace(PRICE, '\0').split('\0')[1].replace(new RegExp(PRICE, 'giu'), '')].map(fill);
+    if (/\S$/.test(before)) before += ' ';
+    return { text: before + SOLD_OUT + after, parts: [{ text: before }, { label: SOLD_OUT }, { text: after }].filter(p => p.text || p.label), soldOut: 'faded' };
+  });
+}
+
+/** The same for pieces that each have their own look. */
+const fillRuns = (runs, item, offer, options) => fillTexts(runs.map(run => run.text), item, offer, options).map((filled, i) => filled && { ...runs[i], ...filled }).filter(Boolean);
+
+/** The items as if everything is in stock, for what lasts longer than running out of something. */
+export const inStock = items => items.map(({ soldOut, ...item }) => item);
+
 /**
  * An element as it should look now, with item values instead of links. Null for a special on a day without one,
  * or for its picture if it has none.
@@ -84,7 +118,8 @@ function fillText(text, item, offer, { onlySale, asWritten }) {
  *   items, specials,
  *   fields: names of all custom fields, to tell a value that's missing from a name that's mistyped,
  *   now: from storeTime, or leave it out for regular prices,
- *   sample: show an example when there is no special now
+ *   sample: show an example when there is no special now,
+ *   hideSoldOut: leave out items that are sold out instead of marking them
  * }
  */
 export function fillElement(element, context) {
@@ -92,33 +127,34 @@ export function fillElement(element, context) {
   const { itemId, itemsFrom, special, specialKind, ...rest } = element;
   if (!itemId && !itemsFrom && !special) return element;
 
+  const linked = itemId && items.find(i => same(i.id, itemId));
+  if (isHidden(linked, context)) return null;
+  const mark = item => item?.soldOut ? { soldOut: SOLD_OUT } : {};
   if (element.type === 'image') {
-    if (!special) return { ...rest, mediaId: items.find(i => same(i.id, itemId))?.mediaId };
+    if (!special) return { ...rest, mediaId: linked?.mediaId, ...mark(linked) };
     // With several specials at once, the first that has a picture.
-    const pictured = list => list.find(({ item }) => item?.mediaId)?.item.mediaId;
-    const mediaId = pictured(specialsNow(context, specialKind)) ?? (sample ? pictured((context.specials ?? []).filter(s => isKind(s, specialKind)).map(s => ({ item: items.find(i => same(i.id, s.itemId)) }))) : undefined);
-    return mediaId || sample ? { ...rest, mediaId } : null;
+    const pictured = list => list.find(({ item }) => item?.mediaId)?.item;
+    const item = pictured(specialsNow(context, specialKind)) ?? (sample ? pictured((context.specials ?? []).filter(s => isKind(s, specialKind)).map(s => ({ item: items.find(i => same(i.id, s.itemId)) }))) : undefined);
+    return item || sample ? { ...rest, mediaId: item?.mediaId, ...mark(item) } : null;
   }
 
   const known = new Set([...OTHER_FIELDS, ...FIELDS.map(([name]) => name), ...fields].map(keyOf));
   const texts = itemsFrom?.cells ?? rest.runs?.map(r => r.text) ?? [rest.text ?? ''];
-  const names = text => [...text.matchAll(FIELD)].map(([, name]) => keyOf(name));
-  const isMissing = (text, item, offer) => names(text).every(name => known.has(name)) && names(text).some(name => valueOf(item, name) == null && !(offer != null && ['price', 'saleprice'].includes(name)));
+  const isMissing = (text, item, offer) => namesIn(text).every(name => known.has(name)) && namesIn(text).some(name => valueOf(item, name) == null && !((offer != null || item.soldOut) && isPrice(name)));
   const options = {
     // Entries in a list can't have a part that's crossed out.
     onlySale: rest.style?.sale === 'only' || !!rest.style?.list && !rest.runs,
     // "Was {price}, now {salePrice}" already says it.
-    asWritten: texts.some(text => names(text).includes('saleprice')),
+    asWritten: texts.some(text => namesIn(text).includes('saleprice')),
   };
 
   if (itemsFrom) {
-    const found = items.filter(i => i.category && same(i.category, itemsFrom.category)).map(item => ({ item, offer: offerFor(item, context) })).sort((a, b) => byName(a.item, b.item));
+    const found = items.filter(i => i.category && same(i.category, itemsFrom.category) && !isHidden(i, context)).map(item => ({ item, offer: offerFor(item, context) })).sort((a, b) => byName(a.item, b.item));
     const price = ({ item, offer }) => offer ?? item.price ?? Infinity;
     if (itemsFrom.sort === 'price') found.sort((a, b) => price(a) - price(b));
-    return { ...rest, rows: found.map(({ item, offer }) => itemsFrom.cells.map(cell => {
-      if (isMissing(cell, item, offer)) return '';
-      const filled = fillText(cell, item, offer, options);
-      return filled.parts ? filled : filled.text;
+    return { ...rest, rows: found.map(({ item, offer }) => fillTexts(itemsFrom.cells, item, offer, options).map((filled, i) => {
+      if (!filled || isMissing(itemsFrom.cells[i], item, offer)) return '';
+      return filled.parts || filled.soldOut ? filled : filled.text;
     })) };
   }
 
@@ -132,25 +168,27 @@ export function fillElement(element, context) {
     const shown = now.length ? now : [sampleSpecial(context, specialKind)];
     // With several, each has its own picture, beside its own lines.
     if (pictured) look.mediaId = shown.length === 1 ? shown[0].item.mediaId : undefined;
-    const runs = shown.flatMap(({ item, offer, kind }, n) => (rest.runs ?? [{ text: text ?? '' }])
+    const runs = shown.flatMap(({ item, offer, kind }, n) => fillRuns((rest.runs ?? [{ text: text ?? '' }])
       // {special} is its kind.
       .map(run => ({ ...run, text: run.text.replace(FIELD, (field, name) => keyOf(name) === 'special' ? kind ?? 'Special' : field) }))
-      .filter(run => !isMissing(run.text, item, offer))
-      .map((run, i) => ({ ...run, ...fillText(run.text, item, offer, options), ...(n > 0 && i === 0 ? { newLine: true, gap: true } : {}), ...(pictured && shown.length > 1 && i === 0 ? { mediaId: item.mediaId } : {}) })));
+      .filter(run => !isMissing(run.text, item, offer)), item, offer, options)
+      .map((run, i) => ({ ...run, ...(n > 0 && i === 0 ? { newLine: true, gap: true } : {}), ...(pictured && shown.length > 1 && i === 0 ? { mediaId: item.mediaId } : {}) })));
     return { ...look, runs };
   }
 
-  const item = items.find(i => same(i.id, itemId));
+  const item = linked;
   if (!item) return element;
   if (pictured) rest.mediaId = item.mediaId;
   const offer = offerFor(item, context);
   if (rest.runs) {
     // A line below, such as the description, is left out when the item has nothing for it.
-    rest.runs = rest.runs.filter((run, i) => i === 0 || !run.newLine || !isMissing(run.text, item, offer)).map(run => ({ ...run, ...fillText(run.text, item, offer, options) }));
+    rest.runs = fillRuns(rest.runs.filter((run, i) => i === 0 || !run.newLine || !isMissing(run.text, item, offer)), item, offer, options);
     return rest;
   }
-  const filled = fillText(rest.text, item, offer, options);
-  if (!filled.parts) return { ...rest, text: filled.text };
+  const [filled] = fillTexts([rest.text ?? ''], item, offer, options);
+  // An entry in a list is plain text, so it has to say it in words.
+  if (rest.style?.list) return { ...rest, text: filled.soldOut === 'struck' ? `${filled.text} (${SOLD_OUT.toLowerCase()})` : filled.text };
+  if (!filled.parts && !filled.soldOut) return { ...rest, text: filled.text };
   const { text, ...look } = rest;
   return { ...look, runs: [filled] };
 }

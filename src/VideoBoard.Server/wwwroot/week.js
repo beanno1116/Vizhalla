@@ -1,17 +1,18 @@
 import { api } from './api.js';
 import { h, openDialog } from './dom.js';
 import { allItems, loadItems, specials, storeNow, storeZone } from './items.js';
+import { inStock } from './fill.js';
 import { dayPlan } from './program.js';
 import { addDays, describeDate, describeTime, describeWhen } from './schedule.js';
 
 const LOOK_AHEAD_DAYS = 366;
 
-/** What the screen would get if it were deployed now. */
+/** What the screen would get if it were deployed now, with everything in stock: this looks ahead for days. */
 export async function sourceOf(screen) {
   await loadItems();
   const ids = [...new Set([screen.deckId, ...(screen.schedule ?? []).map(rule => rule.deckId)])];
   const decks = Object.fromEntries(await Promise.all(ids.map(async id => [id, (await api('GET', `decks/${id}`)).data])));
-  return { decks, deckId: screen.deckId, schedule: screen.schedule, items: allItems(), specials: specials() };
+  return { decks, deckId: screen.deckId, schedule: screen.schedule, items: inStock(allItems()), specials: specials() };
 }
 
 /** What probably isn't meant: slides and decks that never show, and times with an empty screen. */

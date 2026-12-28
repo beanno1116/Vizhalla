@@ -28,7 +28,7 @@ public sealed partial class BoardStore
     private const long LargestDocument = 100 * 1024 * 1024;
 
     /// <summary>All documents of a store.</summary>
-    private sealed record Documents(Dictionary<string, Deck> Decks, List<Item> Items, List<Special> Specials, Dictionary<string, Screen> Screens, Dictionary<string, Release> Releases);
+    private sealed record Documents(Dictionary<string, Deck> Decks, List<Item> Items, List<Special> Specials, Dictionary<string, Screen> Screens, Dictionary<string, Release> Releases, SoldOutSettings? SoldOut);
 
     private string WorkFolder => Path.Combine(_root, "work");
     private string UndoPath => Path.Combine(_root, "before-restore.zip");
@@ -86,7 +86,7 @@ public sealed partial class BoardStore
             foreach (var id in ListIds(folder).ToList()) if (await ReadAsync<T>(folder, id) is { } one) all[id] = one;
             return all;
         }
-        return new Documents(await All<Deck>("decks"), await ListItemsAsync(), await ListSpecialsAsync(), await All<Screen>("screens"), await All<Release>("releases"));
+        return new Documents(await All<Deck>("decks"), await ListItemsAsync(), await ListSpecialsAsync(), await All<Screen>("screens"), await All<Release>("releases"), await ReadSoldOutSettingsAsync());
     }
 
     private async Task WriteBackupAsync(string path, Documents documents, bool withMedia, CancellationToken ct = default)
@@ -107,6 +107,7 @@ public sealed partial class BoardStore
                 foreach (var (id, release) in documents.Releases) await Add($"releases/{id}.json", release);
                 await Add("items.json", documents.Items);
                 await Add("specials.json", documents.Specials);
+                if (documents.SoldOut is not null) await Add("sold-out.json", documents.SoldOut);
                 foreach (var item in withMedia ? await ListMediaAsync() : [])
                 {
                     // Pictures and videos are already compressed.
@@ -176,6 +177,7 @@ public sealed partial class BoardStore
             foreach (var (id, deck) in next.Decks) await WriteAsync(PathFor("decks", id), deck);
             await WriteAsync(ItemsPath, next.Items);
             await WriteAsync(SpecialsPath, next.Specials);
+            if (next.SoldOut is not null) await WriteAsync(SoldOutPath, next.SoldOut);
             foreach (var (id, screen) in next.Screens) await WriteAsync(PathFor("screens", id), screen);
             foreach (var (id, release) in next.Releases) await WriteAsync(PathFor("releases", id), release);
             foreach (var id in here.Releases.Keys.Except(next.Releases.Keys)) File.Delete(PathFor("releases", id));
@@ -192,7 +194,7 @@ public sealed partial class BoardStore
         var releases = new Dictionary<string, Release>();
         foreach (var id in backup.Screens.Keys)
             if ((here.Releases.GetValueOrDefault(id) ?? backup.Releases.GetValueOrDefault(id)) is { } release) releases[id] = release;
-        return backup with { Releases = releases };
+        return backup with { Releases = releases, SoldOut = backup.SoldOut ?? here.SoldOut };
     }
 
     /// <summary>
@@ -215,7 +217,8 @@ public sealed partial class BoardStore
                 break;
             }
         }
-        var items = here.Items.Concat(backup.Items.Where(i => !here.Items.Exists(h => SameItem(h.Id, i.Id)))).ToList();
+        // What another store ran out of is still here.
+        var items = here.Items.Concat(backup.Items.Where(i => !here.Items.Exists(h => SameItem(h.Id, i.Id))).Select(i => i with { SoldOut = null })).ToList();
 
         var specials = here.Specials.ToList();
         foreach (var special in backup.Specials)
@@ -286,7 +289,7 @@ public sealed partial class BoardStore
             var info = await Read<BackupInfo>(zip.GetEntry("backup.json")) ?? throw new BoardException(400, "This isn't a backup of a video board.");
             if (info.Format > BackupFormat) throw new BoardException(400, "This backup is from a newer version. Update this server first.");
             var documents = new Documents(await All<Deck>("decks"), await Read<List<Item>>(zip.GetEntry("items.json")) ?? [], await Read<List<Special>>(zip.GetEntry("specials.json")) ?? [],
-                await All<Screen>("screens"), await All<Release>("releases"));
+                await All<Screen>("screens"), await All<Release>("releases"), await Read<SoldOutSettings>(zip.GetEntry("sold-out.json")));
 
             var errors = documents.Decks.Values.SelectMany(d => DeckValidator.Validate(d).Select(e => $"{d.Name}: {e}"))
                 .Concat(documents.Items.SelectMany(i => ItemFields.Validate(i).Select(e => $"{i.Name}: {e}")))

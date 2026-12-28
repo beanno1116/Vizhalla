@@ -48,3 +48,11 @@
 
 /* The regular price, next to a sale price. */
 .element s { margin-right: 0.35em; font-size: 0.72em; opacity: 0.65; text-decoration-thickness: 0.09em; }
+
+
+/* What is sold out steps back. The words take about as much room as the price they replace. */
+.sold-out { opacity: 0.6; }
+.sold-out-label { font-size: 0.7em; white-space: nowrap; }
+.struck { text-decoration: line-through; text-decoration-thickness: 0.09em; }
+.image-element:has(> .sold-out-band) > img { opacity: 0.45; }
+.sold-out-band { position: absolute; left: -10%; right: -10%; top: 50%; padding: 0.25em 0; translate: 0 -50%; rotate: -8deg; text-align: center; font-weight: 700; line-height: 1.2; color: #fff; background: #b91c1c; }

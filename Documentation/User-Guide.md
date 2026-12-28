@@ -10,6 +10,7 @@ For the people in the store who make the slides and keep the prices up to date.
 - [Give a box a shadow](#give-a-box-a-shadow)
 - [Put it on the screens](#put-it-on-the-screens)
 - [Items and prices](#items-and-prices)
+- [Sold out](#sold-out)
 - [Sales](#sales)
 - [Daily specials](#daily-specials)
 - [Pictures and videos](#pictures-and-videos)
@@ -194,6 +195,34 @@ That button only sends prices and other item information. Slides you're still wo
 - **Many items at once:** **Import a file** reads a CSV, JSON or XML file. It shows what would change before it saves anything. **Download list** gives you a CSV file in the right layout to start from.
 
 > **Excel tip:** Excel removes the zeros at the start of codes. Set the code column to Text before you type or paste codes.
+
+## Sold out
+
+![A menu on a TV with two items sold out](images/sold-out-screen.jpg)
+
+When you run out of something, one click tells every TV. You don't change any slides, and you don't press **Deploy**.
+
+1. Press **Items**.
+2. Turn on the switch under **Sold out** next to the item. The TVs that are on change within a few seconds.
+3. Turn it off when you have it again. **Only sold out** lists everything that is off the menu now.
+
+![The item list with the switches](images/sold-out-items.png)
+
+**It stays sold out until you turn it off.** It doesn't come back by itself the next morning, so look at **Only sold out** when you open.
+
+Choose what the TVs do under **On screens, when sold out**. It counts for the whole store:
+
+| Choice | What customers see |
+| --- | --- |
+| **Say "Sold out"**, what you start with | The item goes pale and says "Sold out" instead of its price. A picture gets a red band. A name without a price is struck through. |
+| **Hide the item** | The item is gone, also from tables. A slide with nothing else from your item list is skipped, unless the screen would then be empty. |
+
+- It works everywhere an item is linked, also as today's special. Text that you typed yourself doesn't change. Use **Link to an item** for that.
+- Changed prices still wait for **Update prices on screens**. The switch doesn't send them along.
+- Importing a price file, changing the item or deploying leaves it sold out.
+- In the editor and in **Preview** you always see it marked, also when the TVs hide it. **Week** looks ahead, so it shows everything as in stock.
+
+> **The board only changes the TVs.** The register still sells the item.
 
 ## Sales
 

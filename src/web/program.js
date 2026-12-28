@@ -1,24 +1,32 @@
 // What a screen shows at a given moment. The players run on it, and the editor uses it to look ahead.
 //
-// A "source" is what a release holds: { decks, deckId, schedule, items, itemFields, specials }.
+// A "source" is what a release holds: { decks, deckId, schedule, items, itemFields, specials, soldOut }.
 import { fillElement, specialsNow } from './fill.js';
 import { deckAt, isActive, momentOn } from './schedule.js';
 
 /** The deck and those of its slides whose time it is. @param now from storeTime or momentOn */
 export function programAt(source, now) {
   // Releases from before there were schedules have one deck, already filled in.
-  const { decks = { deck: source.deck }, deckId: usual = 'deck', schedule, items = [], itemFields = [], specials } = source;
-  const context = { items, fields: itemFields, specials, now };
+  const { decks = { deck: source.deck }, deckId: usual = 'deck', schedule, items = [], itemFields = [], specials, soldOut } = source;
+  const context = { items, fields: itemFields, specials, now, hideSoldOut: soldOut === 'hide' };
   // A slide about desserts isn't helped by a lunch special.
   const hasSpecial = slide => {
     const wanted = slide.elements.filter(e => e.special);
     return wanted.length ? wanted.some(e => specialsNow(context, e.specialKind).length) : specialsNow(context).length > 0;
   };
-  const program = deckId => ({ deckId, all: decks[deckId].slides, slides: decks[deckId].slides.filter(slide => isActive(slide.when, now) && (!slide.needsSpecial || hasSpecial(slide))), context });
+  // With everything on it sold out and hidden, only a heading would be left.
+  const isGone = slide => {
+    const links = context.hideSoldOut ? slide.elements.filter(e => e.itemId || e.itemsFrom || e.special) : [];
+    return links.some(e => !e.special) && links.every(e => { const filled = fillElement(e, context); return !filled || e.itemsFrom && !filled.rows.length; });
+  };
+  const program = (deckId, skipGone = true) => ({ deckId, all: decks[deckId].slides, slides: decks[deckId].slides.filter(slide => isActive(slide.when, now) && (!slide.needsSpecial || hasSpecial(slide)) && !(skipGone && isGone(slide))), context });
   const deckId = deckAt(schedule, usual, now);
-  const scheduled = program(deckId);
-  // The usual deck is better than an empty screen.
-  return scheduled.slides.length || deckId === usual ? scheduled : program(usual);
+  // The usual deck is better than an empty screen, and so are headings without items.
+  for (const [id, skipGone] of [[deckId, true], [usual, true], [deckId, false]]) {
+    const found = program(id, skipGone);
+    if (found.slides.length) return found;
+  }
+  return program(usual, false);
 }
 
 /** The next slide in the deck's order, also if the last one isn't among them anymore. */
