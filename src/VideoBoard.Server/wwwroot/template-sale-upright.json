@@ -1,0 +1,418 @@
+{
+  "schemaVersion": 1,
+  "name": "Sale",
+  "screenShape": "9:16",
+  "slides": [
+    {
+      "id": "opener",
+      "name": "Sale",
+      "durationSeconds": 7,
+      "transition": { "type": "zoom", "durationMs": 600 },
+      "backgroundColor": "#ffd21f",
+      "elements": [
+        {
+          "id": "shape-1",
+          "type": "shape",
+          "x": -45,
+          "y": -30,
+          "w": 190,
+          "h": 150,
+          "shape": "burst",
+          "points": 18,
+          "depth": 88,
+          "style": { "backgroundColor": "#ffe269" }
+        },
+        {
+          "id": "shape-2",
+          "type": "shape",
+          "x": 6,
+          "y": 12,
+          "w": 88,
+          "h": 11,
+          "shape": "ribbon",
+          "text": "THIS WEEK ONLY",
+          "animation": {
+            "enter": { "type": "from-top", "durationMs": 600, "delayMs": 0 }
+          },
+          "style": {
+            "backgroundColor": "#17130a",
+            "fontFamily": "Oswald, sans-serif",
+            "fontSize": 10.5,
+            "fontWeight": 700,
+            "align": "center",
+            "verticalAlign": "middle",
+            "color": "#ffffff"
+          }
+        },
+        {
+          "id": "text-1",
+          "type": "text",
+          "x": 2,
+          "y": 28,
+          "w": 96,
+          "h": 36,
+          "text": "SALE",
+          "animation": {
+            "enter": { "type": "bounce", "durationMs": 600, "delayMs": 300, "letterDelayMs": 150 }
+          },
+          "style": {
+            "fontFamily": "Oswald, sans-serif",
+            "fontSize": 44,
+            "verticalAlign": "middle",
+            "fontWeight": 700,
+            "color": "#d9161c",
+            "align": "center",
+            "textShadow": { "color": "#17130a", "distance": 3, "angle": 135, "blur": 0 }
+          }
+        },
+        {
+          "id": "text-2",
+          "type": "text",
+          "x": 5,
+          "y": 69,
+          "w": 90,
+          "h": 19,
+          "text": "Look for\nthe yellow tags",
+          "animation": {
+            "enter": { "type": "fade", "durationMs": 600, "delayMs": 1300 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 12, "verticalAlign": "middle", "fontWeight": 700, "color": "#17130a", "align": "center" }
+        }
+      ]
+    },
+    {
+      "id": "deals",
+      "name": "Three deals",
+      "durationSeconds": 12,
+      "transition": { "type": "fade", "durationMs": 600 },
+      "backgroundColor": "#ffd21f",
+      "elements": [
+        {
+          "id": "section-1",
+          "type": "section",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 14,
+          "style": { "backgroundColor": "#d9161c" }
+        },
+        {
+          "id": "text-1",
+          "type": "text",
+          "x": 3,
+          "y": 0,
+          "w": 94,
+          "h": 14,
+          "text": "THIS WEEK'S DEALS",
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 11, "verticalAlign": "middle", "fontWeight": 700, "color": "#ffffff", "align": "center" }
+        },
+        {
+          "id": "section-2",
+          "type": "section",
+          "x": 6,
+          "y": 18,
+          "w": 88,
+          "h": 24,
+          "group": "deal-1",
+          "animation": {
+            "enter": { "type": "from-bottom", "durationMs": 600, "delayMs": 200 }
+          },
+          "style": {
+            "backgroundColor": "#ffffff",
+            "radius": 2.5,
+            "boxShadow": { "color": "#17130a59", "distance": 0.8, "angle": 180, "blur": 2.4 }
+          }
+        },
+        {
+          "id": "text-2",
+          "type": "text",
+          "x": 11,
+          "y": 20.5,
+          "w": 78,
+          "h": 6,
+          "text": "Ground Beef",
+          "group": "deal-1",
+          "animation": {
+            "enter": { "type": "from-bottom", "durationMs": 600, "delayMs": 200 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 7.6, "verticalAlign": "middle", "fontWeight": 700, "color": "#17130a" }
+        },
+        {
+          "id": "text-3",
+          "type": "text",
+          "x": 11,
+          "y": 28,
+          "w": 30,
+          "h": 4.5,
+          "text": "per lb",
+          "group": "deal-1",
+          "animation": {
+            "enter": { "type": "from-bottom", "durationMs": 600, "delayMs": 200 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 5, "verticalAlign": "middle", "color": "#17130a" }
+        },
+        {
+          "id": "text-4",
+          "type": "text",
+          "x": 11,
+          "y": 33,
+          "w": 34,
+          "h": 5,
+          "text": "Regular $5.49",
+          "group": "deal-1",
+          "animation": {
+            "enter": { "type": "from-bottom", "durationMs": 600, "delayMs": 200 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 4.6, "verticalAlign": "middle", "color": "#5c5340" }
+        },
+        {
+          "id": "text-5",
+          "type": "text",
+          "x": 41,
+          "y": 25,
+          "w": 49,
+          "h": 16,
+          "runs": [
+            { "text": "$3.99" }
+          ],
+          "group": "deal-1",
+          "animation": {
+            "enter": { "type": "from-bottom", "durationMs": 600, "delayMs": 200 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 21, "verticalAlign": "middle", "fontWeight": 700, "color": "#d9161c", "align": "right" }
+        },
+        {
+          "id": "section-3",
+          "type": "section",
+          "x": 6,
+          "y": 44.5,
+          "w": 88,
+          "h": 24,
+          "group": "deal-2",
+          "animation": {
+            "enter": { "type": "from-bottom", "durationMs": 600, "delayMs": 400 }
+          },
+          "style": {
+            "backgroundColor": "#ffffff",
+            "radius": 2.5,
+            "boxShadow": { "color": "#17130a59", "distance": 0.8, "angle": 180, "blur": 2.4 }
+          }
+        },
+        {
+          "id": "text-6",
+          "type": "text",
+          "x": 11,
+          "y": 47,
+          "w": 78,
+          "h": 6,
+          "text": "Strawberries",
+          "group": "deal-2",
+          "animation": {
+            "enter": { "type": "from-bottom", "durationMs": 600, "delayMs": 400 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 7.6, "verticalAlign": "middle", "fontWeight": 700, "color": "#17130a" }
+        },
+        {
+          "id": "text-7",
+          "type": "text",
+          "x": 11,
+          "y": 54.5,
+          "w": 30,
+          "h": 4.5,
+          "text": "1 lb pack",
+          "group": "deal-2",
+          "animation": {
+            "enter": { "type": "from-bottom", "durationMs": 600, "delayMs": 400 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 5, "verticalAlign": "middle", "color": "#17130a" }
+        },
+        {
+          "id": "text-8",
+          "type": "text",
+          "x": 11,
+          "y": 59.5,
+          "w": 34,
+          "h": 5,
+          "text": "Regular $3.99",
+          "group": "deal-2",
+          "animation": {
+            "enter": { "type": "from-bottom", "durationMs": 600, "delayMs": 400 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 4.6, "verticalAlign": "middle", "color": "#5c5340" }
+        },
+        {
+          "id": "text-9",
+          "type": "text",
+          "x": 41,
+          "y": 51.5,
+          "w": 49,
+          "h": 16,
+          "runs": [
+            { "text": "$2.50" }
+          ],
+          "group": "deal-2",
+          "animation": {
+            "enter": { "type": "from-bottom", "durationMs": 600, "delayMs": 400 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 21, "verticalAlign": "middle", "fontWeight": 700, "color": "#d9161c", "align": "right" }
+        },
+        {
+          "id": "section-4",
+          "type": "section",
+          "x": 6,
+          "y": 71,
+          "w": 88,
+          "h": 24,
+          "group": "deal-3",
+          "animation": {
+            "enter": { "type": "from-bottom", "durationMs": 600, "delayMs": 600 }
+          },
+          "style": {
+            "backgroundColor": "#ffffff",
+            "radius": 2.5,
+            "boxShadow": { "color": "#17130a59", "distance": 0.8, "angle": 180, "blur": 2.4 }
+          }
+        },
+        {
+          "id": "text-10",
+          "type": "text",
+          "x": 11,
+          "y": 73.5,
+          "w": 78,
+          "h": 6,
+          "text": "Orange Juice",
+          "group": "deal-3",
+          "animation": {
+            "enter": { "type": "from-bottom", "durationMs": 600, "delayMs": 600 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 7.6, "verticalAlign": "middle", "fontWeight": 700, "color": "#17130a" }
+        },
+        {
+          "id": "text-11",
+          "type": "text",
+          "x": 11,
+          "y": 81,
+          "w": 30,
+          "h": 4.5,
+          "text": "52 oz",
+          "group": "deal-3",
+          "animation": {
+            "enter": { "type": "from-bottom", "durationMs": 600, "delayMs": 600 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 5, "verticalAlign": "middle", "color": "#17130a" }
+        },
+        {
+          "id": "text-12",
+          "type": "text",
+          "x": 11,
+          "y": 86,
+          "w": 34,
+          "h": 5,
+          "text": "Regular $4.79",
+          "group": "deal-3",
+          "animation": {
+            "enter": { "type": "from-bottom", "durationMs": 600, "delayMs": 600 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 4.6, "verticalAlign": "middle", "color": "#5c5340" }
+        },
+        {
+          "id": "text-13",
+          "type": "text",
+          "x": 41,
+          "y": 78,
+          "w": 49,
+          "h": 16,
+          "runs": [
+            { "text": "$3.49" }
+          ],
+          "group": "deal-3",
+          "animation": {
+            "enter": { "type": "from-bottom", "durationMs": 600, "delayMs": 600 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 21, "verticalAlign": "middle", "fontWeight": 700, "color": "#d9161c", "align": "right" }
+        }
+      ]
+    },
+    {
+      "id": "one-deal",
+      "name": "One big deal",
+      "durationSeconds": 8,
+      "transition": { "type": "slide-left", "durationMs": 600 },
+      "backgroundColor": "#d9161c",
+      "elements": [
+        {
+          "id": "text-1",
+          "type": "text",
+          "x": 7,
+          "y": 5,
+          "w": 86,
+          "h": 8,
+          "text": "STOCK UP",
+          "animation": {
+            "enter": { "type": "from-left", "durationMs": 600, "delayMs": 0 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 11, "verticalAlign": "middle", "fontWeight": 700, "color": "#ffd21f", "align": "center" }
+        },
+        {
+          "id": "text-2",
+          "type": "text",
+          "x": 4,
+          "y": 13,
+          "w": 92,
+          "h": 24,
+          "text": "2 FOR",
+          "animation": {
+            "enter": { "type": "from-left", "durationMs": 600, "delayMs": 150 }
+          },
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 35, "verticalAlign": "middle", "fontWeight": 700, "color": "#ffffff", "align": "center" }
+        },
+        {
+          "id": "shape-1",
+          "type": "shape",
+          "x": 11,
+          "y": 38,
+          "w": 78,
+          "h": 43.9,
+          "shape": "burst",
+          "runs": [
+            { "text": "$5" }
+          ],
+          "points": 20,
+          "depth": 14,
+          "animation": {
+            "enter": { "type": "bounce", "durationMs": 700, "delayMs": 700 },
+            "loop": { "type": "pulse", "durationMs": 2600 }
+          },
+          "style": {
+            "backgroundColor": "#ffd21f",
+            "fontFamily": "Oswald, sans-serif",
+            "fontSize": 38,
+            "fontWeight": 700,
+            "align": "center",
+            "verticalAlign": "middle",
+            "color": "#d9161c"
+          }
+        },
+        {
+          "id": "section-1",
+          "type": "section",
+          "x": 0,
+          "y": 84,
+          "w": 100,
+          "h": 16,
+          "style": { "backgroundColor": "#17130a" }
+        },
+        {
+          "id": "text-3",
+          "type": "text",
+          "x": 5,
+          "y": 84,
+          "w": 90,
+          "h": 16,
+          "text": "Potato chips, all flavors\n8 oz bag",
+          "style": { "fontFamily": "Oswald, sans-serif", "fontSize": 7.4, "verticalAlign": "middle", "color": "#ffffff", "align": "center" }
+        }
+      ]
+    }
+  ]
+}

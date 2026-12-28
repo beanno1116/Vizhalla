@@ -88,13 +88,13 @@ Open <http://localhost:5210> for the front menu and <http://localhost:5211> for 
 
 ### Starter templates
 
-**New** offers a blank deck and four templates: **Menu**, **Deli**, **Sale** and **Announcements**, with three slides each. A store without decks gets that window when the editor opens.
+**New** offers a blank deck and four templates: **Menu**, **Deli**, **Sale** and **Announcements**, with three slides each. **Made for** chooses between wide (16:9) and upright (9:16) screens, and each template has its own layout for both. A store without decks gets that window when the editor opens.
 
 - What they say is an example, typed in. A line keeps its look when it's linked to an item.
 - They use only the built-in font and drawn shapes, so there are no licenses for pictures to arrange. Players don't need an update for them.
-- They are made for wide screens (16:9).
+- A deck remembers its shape in `screenShape`: `9:16` or `4:3`, and wide without it. The menu at the top right of the editor changes it, for how you see the deck. Nothing on the slides moves, and a player ignores it: it always fills its screen.
 
-A template is an ordinary deck in `src/VideoBoard.Server/wwwroot/template-{name}.json`, listed in `templates.js`. To make or change one, design it in the editor without uploads and links to items, and save what `GET /api/decks/{deck}` returns as that file. Then build the server again.
+A template is an ordinary deck in `src/VideoBoard.Server/wwwroot/template-{name}.json`, with `template-{name}-upright.json` for upright screens, listed in `templates.js`. To make or change one, design it in the editor without uploads and links to items, and save what `GET /api/decks/{deck}` returns as that file. Then build the server again.
 
 ### Items and prices
 
@@ -274,6 +274,7 @@ V1.0.1 - Added heading features animate letter, shadow, inset, gradient
 v1.0.2 - Add shadow option for the box element
 v1.1.0 - Add a sold out switch for items. Players need this version to show "Sold out".
 v1.1.1 - Add starter templates for new decks. Only the server changes.
+v1.1.2 - Add templates for upright screens. A deck remembers the shape of its screens. Only the server changes.
 
 ## Tests
 

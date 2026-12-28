@@ -52,6 +52,10 @@ public sealed class ServerTests : IDisposable
     [InlineData("deli")]
     [InlineData("sale")]
     [InlineData("announcements")]
+    [InlineData("menu-upright")]
+    [InlineData("deli-upright")]
+    [InlineData("sale-upright")]
+    [InlineData("announcements-upright")]
     public async Task A_starter_template_can_be_saved_and_deployed_in_a_new_store(string name)
     {
         var response = await _anyone.GetAsync($"/template-{name}.json");
@@ -63,9 +67,18 @@ public sealed class ServerTests : IDisposable
 
         var release = (await Released("front"))!;
         Assert.Equal(3, release.Deck.Slides.Count);
+        Assert.Equal(name.EndsWith("-upright") ? "9:16" : null, (await _editor.GetFromJsonAsync<Deck>("/api/decks/new"))!.ScreenShape);
         // A new store has no items, and there is nothing to upload.
         Assert.Empty(release.Items ?? []);
         Assert.Empty(release.Media);
+    }
+
+    [Fact]
+    public async Task A_deck_is_made_for_a_known_screen_shape()
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, (await _editor.PutAsJsonAsync("/api/decks/odd", TextDeck("Odd") with { ScreenShape = "3:1" })).StatusCode);
+        (await _editor.PutAsJsonAsync("/api/decks/tall", TextDeck("Tall") with { ScreenShape = "9:16" })).EnsureSuccessStatusCode();
+        Assert.Contains("\"screenShape\":\"9:16\"", await _editor.GetStringAsync("/api/decks"));
     }
 
     [Fact]

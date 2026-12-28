@@ -68,8 +68,9 @@ A template is a deck that is already designed. You only change what it says.
 | **Announcements** | Store hours, a closed day, a slide to find new staff |
 
 1. Press **New** in the top row. In a new store this window opens by itself.
-2. Choose a template under **Start with**, or **Blank** for one empty slide. You see all its slides below.
-3. Change the name if you like, and press **Create**.
+2. Choose under **Made for** whether your TV hangs wide or upright.
+3. Choose a template under **Start with**, or **Blank** for one empty slide. You see all its slides below.
+4. Change the name if you like, and press **Create**.
 
 ![The window for a new deck](images/new-deck.png)
 
@@ -83,7 +84,17 @@ A template is a deck that is already designed. You only change what it says.
 
 > **Everything on a template is an example.** Check the items, prices, hours, dates and the QR code before you press **Deploy**. Prices that you don't link or change stay as they are.
 
-The templates are made for wide screens. On an upright or an older, squarer screen, texts overlap until you move them and make them smaller.
+### Upright TVs
+
+Every template also comes in an upright version, with the same slides in a layout of their own.
+
+![The templates for upright TVs](images/templates-upright.jpg)
+
+- A deck remembers the shape of the screens it's made for. You see it at the top right, and can change it there. In the lists of decks an upright one has **(upright)** behind its name.
+- Changing the shape doesn't move anything on the slides. For a TV that hangs the other way, start a new deck from the template for that shape.
+- A TV always fills its whole screen, so a wide deck looks wrong on an upright TV. Under **Deploy**, choose a deck that fits each TV.
+- There are no templates for older, squarer screens. Texts overlap there until you move them and make them smaller.
+- If the slides lie on their side, the TV's computer still has to turn its picture. See [Troubleshooting](Troubleshooting.md#an-upright-tv-shows-the-slides-on-their-side).
 
 ## Make a slide
 

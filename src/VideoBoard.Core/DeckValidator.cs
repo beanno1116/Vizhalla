@@ -12,6 +12,7 @@ public static class DeckValidator
     public static readonly string[] TransitionTypes = ["none", "fade", "slide-left", "slide-up", "zoom"];
     public static readonly string[] EnterTypes = ["fade", "from-left", "from-right", "from-top", "from-bottom", "zoom", "bounce", "wipe", "spin"];
     public static readonly string[] LoopTypes = ["pulse", "float", "sway", "flicker", "blink", "shake", "spin"];
+    private static readonly string[] ScreenShapes = ["16:9", "9:16", "4:3"];
     private static readonly string[] ItemSorts = ["name", "price"];
     private static readonly string[] Fits = ["contain", "cover", "fill"];
     private static readonly string[] Aligns = ["left", "center", "right"];
@@ -23,6 +24,8 @@ public static class DeckValidator
         var errors = new List<string>();
         if (deck.SchemaVersion != Deck.CurrentSchemaVersion)
             errors.Add($"schemaVersion {deck.SchemaVersion} is not supported; expected {Deck.CurrentSchemaVersion}.");
+
+        if (deck.ScreenShape is not null && !ScreenShapes.Contains(deck.ScreenShape)) errors.Add($"screenShape must be one of {string.Join(", ", ScreenShapes)}.");
 
         AddDuplicateIds(errors, "slide", deck.Slides.Select(s => s.Id));
 

@@ -10,6 +10,7 @@ Find what you see, and try the steps in order. Steps on the server need a Window
 - [Schedules, sales or specials change at the wrong time](#schedules-sales-or-specials-change-at-the-wrong-time)
 - [A slide, sale or special doesn't show](#a-slide-sale-or-special-doesnt-show)
 - [Something is wrongly sold out, or isn't](#something-is-wrongly-sold-out-or-isnt)
+- [An upright TV shows the slides on their side](#an-upright-tv-shows-the-slides-on-their-side)
 - [A heading looks plain on the TV](#a-heading-looks-plain-on-the-tv)
 - [The shadow of a box doesn't show](#the-shadow-of-a-box-doesnt-show)
 - [A video doesn't play or stutters](#a-video-doesnt-play-or-stutters)
@@ -106,6 +107,17 @@ Press **Items** and look at the switch under **Sold out**. **Only sold out** lis
 | Only one TV didn't change | Look at its status in the **Deploy** window. It may be offline. |
 | It's wrong after restoring a backup | The switches are as they were in the backup. Correct them, then press **Update prices on screens**. |
 
+### An upright TV shows the slides on their side
+
+The player's computer has to turn its picture. The editor can't do that.
+
+1. Get to the desktop of the player's computer. See [Getting to the player's desktop](#getting-to-the-players-desktop).
+2. **On Windows:** open Settings, System, Display and set **Display orientation** to **Portrait**. If it's upside down, choose **Portrait (flipped)**.
+3. **On a Raspberry Pi:** open **Preferences**, **Screen Configuration**, and turn the screen there.
+4. Restart the computer. The slides come up by themselves.
+
+If the slides stand up straight but texts overlap or are cut off, the deck is made for a wide screen. Press **Deploy** and choose one with **(upright)** behind its name, or make one with **New**.
+
 ### A heading looks plain on the TV
 
 The editor shows a shadow, blended colors, an inset look or letters that come in one by one, but the TV shows plain text.
@@ -163,7 +175,7 @@ For example, because someone who knew it left. On the server, run the setup prog
 
 | What you see | What to do |
 | --- | --- |
-| Texts overlap or break off | The templates are made for wide screens (16:9). Choose the shape of your screen at the top right, then move the texts and lower their **Size**. |
+| Texts overlap or break off | The deck is made for another shape of screen, which you see at the top right. Press **New**, and choose the shape of your TV under **Made for**. On an older, squarer screen, move the texts and lower their **Size**. |
 | A long name runs into the line below | Make the text smaller, or shorten the name in **Items** |
 | A price didn't change with the item list | The line isn't linked. Click it and press **Link to an item**. |
 | The TV shows example prices or an example web address | Change them in the editor, and deploy again |

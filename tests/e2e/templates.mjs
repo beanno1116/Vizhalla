@@ -82,17 +82,55 @@ try {
   await screen.screenshot({ path: shot('templates-4-screen.png') });
   check('a real player shows it', true);
 
+  // ---- An upright TV
+  const frameShape = () => page.locator('#frame').boundingBox().then(box => box.width / box.height);
+  const upright = async () => Math.abs(await frameShape() - 9 / 16) < 0.01;
+  check('a deck is made for wide screens at first', Math.abs(await frameShape() - 16 / 9) < 0.01);
+  await button('New').click();
+  await template('Deli').check();
+  await page.getByLabel('Made for').selectOption('upright');
+  check('the choice stays when the shape changes', await template('Deli').isChecked() && await name.inputValue() === 'Deli 2');
+  await page.screenshot({ path: shot('templates-5-upright.png') });
+  await button('Create').click();
+  await until('the upright deli', async () => await deckName() === 'Deli 2' && await upright());
+  await page.reload();
+  await until('it opens upright again', async () => await deckName() === 'Deli 2' && await upright());
+  check('the editor remembers that a deck is upright', true);
+  await page.screenshot({ path: shot('templates-6-upright-editor.png') });
+  await page.getByLabel('Screen shape').selectOption('4:3');
+  await until('squarer', async () => Math.abs(await frameShape() - 4 / 3) < 0.01);
+  await button('Undo').click();
+  await until('upright after undo', upright);
+  await saved();
+  check('its shape can be changed and undone', (await edit('GET', '/api/decks/deli-2')).screenShape === '9:16');
+  await page.getByRole('combobox', { name: 'Deck', exact: true }).selectOption('menu');
+  await until('wide again', async () => Math.abs(await frameShape() - 16 / 9) < 0.01);
+  await button('Deploy').click();
+  await page.getByRole('dialog').getByRole('combobox').first().selectOption({ label: 'Deli 2 (upright)' });
+  check('Deploy says which decks are upright', true);
+  await until('chosen', async () => (await edit('GET', '/api/screens'))[0].deckId === 'deli-2');
+  await button('Close').click();
+  await edit('POST', '/api/deploy', {});
+  await until('player has the upright deck', async () => (await (await fetch('http://127.0.0.1:6502/local/release')).json()).deck.name === 'Deli 2');
+  await screen.setViewportSize({ width: 1080, height: 1920 });
+  await screen.getByText('SLICED FRESH FOR YOU').waitFor();
+  await until('the old deck is gone', async () => await screen.locator('.slide').count() === 1);
+  await screen.screenshot({ path: shot('templates-7-upright-screen.png') });
+  check('an upright screen is filled from edge to edge', await screen.locator('.slide').evaluate(slide => { const box = slide.getBoundingClientRect(); return box.width === 1080 && box.height === 1920; }));
+
   // Every text must fit its box, on a stage of the size of a TV.
   const decks = [];
-  for (const id of ['menu', 'deli', 'sale', 'announcements']) decks.push(await (await fetch(`${server}/template-${id}.json`)).json());
+  for (const id of ['menu', 'deli', 'sale', 'announcements'].flatMap(id => [id, `${id}-upright`])) decks.push(await (await fetch(`${server}/template-${id}.json`)).json());
   const tooLarge = await page.evaluate(async decks => {
     const { renderSlide, whenReady } = await import('/renderer.js');
     const stage = document.createElement('div');
     stage.className = 'stage';
-    Object.assign(stage.style, { position: 'fixed', inset: '0', width: '1920px', height: '1080px' });
+    Object.assign(stage.style, { position: 'fixed', left: '0', top: '0' });
     document.body.append(stage);
     const found = [];
     for (const deck of decks) for (const slide of deck.slides) {
+      const size = ['1920px', '1080px'];
+      [stage.style.width, stage.style.height] = deck.screenShape ? size.reverse() : size;
       const root = renderSlide(slide, id => id);
       stage.replaceChildren(root);
       await whenReady(root);
@@ -100,7 +138,7 @@ try {
         const box = content.closest('.element');
         // Lines of large letters are higher than the letters, so allow some.
         const room = Math.max(4, parseFloat(getComputedStyle(content).fontSize) * 0.15);
-        if (content.offsetHeight > box.clientHeight + room || content.scrollWidth > box.clientWidth + 4) found.push(`${deck.name}, ${slide.name}: ${content.textContent}`);
+        if (content.offsetHeight > box.clientHeight + room || content.scrollWidth > box.clientWidth + 4) found.push(`${deck.name} ${deck.screenShape ?? ''}, ${slide.name}: ${content.textContent}`);
       }
     }
     stage.remove();

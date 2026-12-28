@@ -3,7 +3,8 @@ import { h, openDialog } from './dom.js';
 import { renderSlide } from './renderer.js';
 
 /**
- * Decks to start from. Each one is an ordinary deck in template-{id}.json, so a new one can be made in the editor. See "Starter templates" in README.md.
+ * Decks to start from. Each one is an ordinary deck in template-{id}.json, with another for upright screens in template-{id}-upright.json.
+ * A new one can be made in the editor. See "Starter templates" in README.md.
  * They can't use pictures, videos or uploaded fonts, because a new store doesn't have those.
  */
 const TEMPLATES = [
@@ -26,19 +27,21 @@ function freeName(name, taken) {
   return free;
 }
 
-const picture = slide => {
-  const stage = h('div', { class: 'stage', 'aria-hidden': 'true' }, renderSlide(slide, mediaUrl));
-  stage.style.aspectRatio = '16/9';
-  return stage;
-};
+const picture = slide => h('div', { class: 'stage', 'aria-hidden': 'true' }, renderSlide(slide, mediaUrl));
 
 /**
  * Asks for a name and what to start with. Resolves with the new deck, or null.
  * @param blank makes an empty deck  @param taken the names of the other decks
+ * @param upright starts with decks for upright screens
  */
-export async function chooseNewDeck({ title = 'New deck', message, name = '', blank, taken }) {
-  const templates = await Promise.all(TEMPLATES.map(async ([id, label, about]) => ({ id, label, about, deck: await load(id) })));
-  const choices = [{ id: 'blank', label: 'Blank', about: 'One empty slide, to make your own', deck: blank('') }, ...templates];
+export async function chooseNewDeck({ title = 'New deck', message, name = '', blank, taken, upright = false }) {
+  const choices = [
+    { label: 'Blank', about: 'One empty slide, to make your own', wide: blank(''), tall: { ...blank(''), screenShape: '9:16' } },
+    ...await Promise.all(TEMPLATES.map(async ([id, label, about]) => {
+      const [wide, tall] = await Promise.all([load(id), load(`${id}-upright`)]);
+      return { label, about, wide, tall };
+    })),
+  ];
   return openDialog(title, close => {
     let chosen = choices[0];
     const input = h('input', { value: name, required: true, autofocus: true });
@@ -46,27 +49,36 @@ export async function chooseNewDeck({ title = 'New deck', message, name = '', bl
     let suggested = name;
     const about = h('p', { role: 'status' });
     const slides = h('div', { class: 'template-slides' });
+    const cards = h('div', { class: 'templates', role: 'radiogroup', 'aria-label': 'Start with' });
+    const deckOf = choice => upright ? choice.tall : choice.wide;
     const show = choice => {
       chosen = choice;
       if (input.value === suggested) input.value = suggested = choice === choices[0] ? name : freeName(choice.label, taken);
       about.textContent = choice === choices[0] ? `${choice.about}.` : `${choice.about}. What's on it is an example, so change the items, prices, dates and links before you deploy.`;
-      slides.replaceChildren(...choice.deck.slides.map(slide => h('div', {}, picture(slide), h('span', { class: 'quiet' }, slide.name ?? 'Slide 1'))));
+      slides.replaceChildren(...deckOf(choice).slides.map(slide => h('div', {}, picture(slide), h('span', { class: 'quiet' }, slide.name ?? 'Slide 1'))));
     };
-    show(chosen);
-    return h('form', { class: 'new-deck', onsubmit: event => {
+    const draw = () => {
+      form.classList.toggle('upright', upright);
+      cards.replaceChildren(...choices.map(choice => h('label', { class: 'template' },
+        h('input', { type: 'radio', name: 'template', checked: choice === chosen, 'aria-label': choice.label, onchange: () => show(choice) }),
+        picture(deckOf(choice).slides[0]),
+        h('span', {}, choice.label))));
+      show(chosen);
+    };
+    const form = h('form', { class: 'new-deck', onsubmit: event => {
       event.preventDefault();
-      if (input.value.trim()) close({ ...chosen.deck, name: input.value.trim() });
+      if (input.value.trim()) close({ ...deckOf(chosen), name: input.value.trim() });
     } },
       h('p', {}, message ?? 'A deck is a set of slides that plays in a loop.'),
       h('label', { class: 'field wide' }, h('span', {}, 'Name'), input),
+      h('label', { class: 'field wide' }, h('span', {}, 'Made for'), h('select', { onchange: event => { upright = event.target.value === 'upright'; draw(); } },
+        [['wide', 'Wide screens (16:9)'], ['upright', 'Upright screens (9:16)']].map(([value, text]) => h('option', { value, selected: upright === (value === 'upright') }, text)))),
       h('h2', {}, 'Start with'),
-      h('div', { class: 'templates', role: 'radiogroup', 'aria-label': 'Start with' }, choices.map(choice => h('label', { class: 'template' },
-        h('input', { type: 'radio', name: 'template', checked: choice === chosen, 'aria-label': choice.label, onchange: () => show(choice) }),
-        picture(choice.deck.slides[0]),
-        h('span', {}, choice.label)))),
+      cards,
       about,
       slides,
-      h('p', { class: 'quiet' }, 'The templates are made for wide screens (16:9).'),
       h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => close() }, 'Cancel'), h('button', { class: 'primary' }, 'Create')));
+    draw();
+    return form;
   });
 }

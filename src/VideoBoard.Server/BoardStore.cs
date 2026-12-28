@@ -10,7 +10,7 @@ public sealed class BoardException(int status, params string[] errors) : Excepti
     public string[] Errors { get; } = errors;
 }
 
-public sealed record DeckSummary(string Id, string Name, int Slides);
+public sealed record DeckSummary(string Id, string Name, int Slides, string? ScreenShape = null);
 
 /// <summary>Keeps decks, screens, media and releases as plain files in one folder.</summary>
 public sealed partial class BoardStore
@@ -82,7 +82,7 @@ public sealed partial class BoardStore
     {
         var decks = new List<DeckSummary>();
         foreach (var id in ListIds("decks").ToList())
-            if (await GetDeckAsync(id) is { } deck) decks.Add(new DeckSummary(id, string.IsNullOrWhiteSpace(deck.Name) ? id : deck.Name, deck.Slides.Count));
+            if (await GetDeckAsync(id) is { } deck) decks.Add(new DeckSummary(id, string.IsNullOrWhiteSpace(deck.Name) ? id : deck.Name, deck.Slides.Count, deck.ScreenShape));
         return decks;
     }
 

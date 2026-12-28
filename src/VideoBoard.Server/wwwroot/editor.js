@@ -16,7 +16,11 @@ import { chooseKind, showSpecials } from './specials.js';
 import { chooseNewDeck } from './templates.js';
 import { editSchedule } from './when.js';
 
-const SCREEN_SHAPES = [['16/9', 'Wide screen (16:9)'], ['9/16', 'Upright screen (9:16)'], ['4/3', 'Older screen (4:3)']];
+// The first is what a deck has when it doesn't say.
+const SCREEN_SHAPES = [['16:9', 'Wide screen (16:9)'], ['9:16', 'Upright screen (9:16)'], ['4:3', 'Older screen (4:3)']];
+const shapeOf = deck => deck?.screenShape ?? SCREEN_SHAPES[0][0];
+const aspectOf = deck => { const [width, height] = shapeOf(deck).split(':'); return width / height; };
+const deckLabel = deck => shapeOf(deck) === '9:16' ? `${deck.name} (upright)` : deck.name;
 const $ = id => document.getElementById(id);
 const store = new DeckStore();
 const canvas = new Canvas($('viewport'), store);
@@ -44,7 +48,7 @@ const deckName = h('input', { id: 'deck-name', 'aria-label': 'Deck name', oninpu
 const status = h('span', { id: 'status', role: 'status' });
 const undoButton = h('button', { title: 'Undo (Ctrl+Z)', onclick: () => store.undo() }, 'Undo');
 const redoButton = h('button', { title: 'Redo (Ctrl+Y)', onclick: () => store.redo() }, 'Redo');
-const shape = h('select', { 'aria-label': 'Screen shape', title: 'Only changes how you view it here', onchange: () => setShape(shape.value) }, SCREEN_SHAPES.map(([value, name]) => h('option', { value }, name)));
+const shape = h('select', { 'aria-label': 'Screen shape', title: 'The screens this deck is made for', onchange: () => store.change(deck => { if (shape.value === SCREEN_SHAPES[0][0]) delete deck.screenShape; else deck.screenShape = shape.value; }) }, SCREEN_SHAPES.map(([value, name]) => h('option', { value }, name)));
 const backupButton = h('button', { onclick: guard(openBackup) });
 $('bar').append(deckPicker, deckName,
   h('button', { onclick: guard(newDeck) }, 'New'),
@@ -57,16 +61,16 @@ $('bar').append(deckPicker, deckName,
   h('button', { onclick: guard(preview) }, 'Preview'),
   h('button', { class: 'primary', onclick: guard(showScreens) }, 'Deploy'));
 
-function setShape(value) {
-  const [width, height] = value.split('/');
-  canvas.aspect = width / height;
-  document.documentElement.style.setProperty('--shape', value);
-  renderSlides(true);
+/** Shows the deck in the shape of its screens. */
+function showShape() {
+  shape.value = shapeOf(store.deck);
+  canvas.aspect = aspectOf(store.deck);
+  document.documentElement.style.setProperty('--shape', canvas.aspect);
 }
 
 async function refreshDecks() {
   decks = (await api('GET', 'decks')).data;
-  deckPicker.replaceChildren(...decks.map(d => h('option', { value: d.id, selected: d.id === store.deckId }, d.name)));
+  deckPicker.replaceChildren(...decks.map(d => h('option', { value: d.id, selected: d.id === store.deckId }, deckLabel(d))));
 }
 
 async function openDeck(id) {
@@ -87,7 +91,7 @@ async function addDeck(name, deck) {
 }
 
 async function newDeck() {
-  const deck = await chooseNewDeck({ blank: blankDeck, taken: decks.map(d => d.name) });
+  const deck = await chooseNewDeck({ blank: blankDeck, taken: decks.map(d => d.name), upright: shapeOf(store.deck) === '9:16' });
   if (deck) await addDeck(deck.name, deck);
 }
 
@@ -492,14 +496,15 @@ function deleteSlide(index) {
 
 // ---- Preview and deploy
 
-/** Shows something full screen until someone closes it. @param play gets { stage, isOpen(), rest(ms) } */
+/** Shows something full screen until someone closes it. @param play gets { stage, setAspect(value), isOpen(), rest(ms) } */
 async function fullScreen(play, caption = []) {
+  let { aspect } = canvas;
   const stage = h('div', { class: 'stage' });
   const view = h('div', { class: 'view' }, stage, h('div', { class: 'caption quiet', onclick: event => event.stopPropagation() }, caption, h('span', {}, 'Press Esc to go back')));
   const dialog = h('dialog', { id: 'preview', 'aria-label': 'Preview' }, view);
   const fit = () => {
-    const width = Math.min(innerWidth, innerHeight * canvas.aspect);
-    Object.assign(stage.style, { width: `${width}px`, height: `${width / canvas.aspect}px` });
+    const width = Math.min(innerWidth, innerHeight * aspect);
+    Object.assign(stage.style, { width: `${width}px`, height: `${width / aspect}px` });
   };
   let playing = true, wake = () => {};
   const stop = () => {
@@ -523,6 +528,7 @@ async function fullScreen(play, caption = []) {
   view.requestFullscreen?.().catch(() => {});
   await play({
     stage,
+    setAspect: value => { aspect = value; fit(); },
     isOpen: () => playing,
     wake: () => wake(),
     rest: ms => new Promise(done => { const timer = setTimeout(done, ms); wake = () => { clearTimeout(timer); done(); }; if (!playing) wake(); }),
@@ -563,7 +569,7 @@ function previewAt(source, screenName, start) {
     later.disabled = true;
     later.textContent = 'Nothing changes after this';
   } }, 'Next change');
-  return fullScreen(async ({ stage, isOpen, rest, wake }) => {
+  return fullScreen(async ({ stage, setAspect, isOpen, rest, wake }) => {
     let last = null, shown = '';
     let jumped = false;
     jump = () => { jumped = true; last = null; shown = ''; wake(); };
@@ -571,6 +577,7 @@ function previewAt(source, screenName, start) {
       jumped = false;
       const moment = now(), program = programAt(source, moment);
       const slide = nextSlide(last, program);
+      setAspect(aspectOf(source.decks[program.deckId]));
       title.textContent = `${screenName}, ${describeDate(moment.date, undefined, { weekday: 'long', month: 'short', day: 'numeric' })}, ${describeTime(moment.minutes)}: ${source.decks[program.deckId].name}`;
       if (!slide) { stage.replaceChildren(); title.textContent += ' has nothing to show'; await rest(5000); continue; }
       const filled = fillPlayed(slide, program.context), json = JSON.stringify(filled);
@@ -635,9 +642,9 @@ async function showScreens() {
           await api('PUT', `screens/${screen.id}`, { name: screen.name, deckId: event.target.value });
           chosen.add(screen.id);
           await refresh();
-        }) }, !screen.deckId && h('option', { value: '', selected: true, disabled: true }, 'Choose a deck'), decks.map(d => h('option', { value: d.id, selected: d.id === screen.deckId }, d.name))),
+        }) }, !screen.deckId && h('option', { value: '', selected: true, disabled: true }, 'Choose a deck'), decks.map(d => h('option', { value: d.id, selected: d.id === screen.deckId }, deckLabel(d)))),
           h('div', {}, h('button', { class: 'small', disabled: !screen.deckId, 'aria-label': `Schedule for ${screen.name}`, title: 'Show other decks at certain times', onclick: attempt(async () => {
-            const schedule = await editSchedule(screen, decks);
+            const schedule = await editSchedule(screen, decks.map(d => ({ ...d, name: deckLabel(d) })));
             if (!schedule) return;
             await api('PUT', `screens/${screen.id}`, { name: screen.name, deckId: screen.deckId, schedule });
             chosen.add(screen.id);
@@ -757,6 +764,7 @@ store.addEventListener('change', ({ detail }) => {
   if (detail.origin !== 'typing') deckName.value = store.deck?.name ?? '';
   undoButton.disabled = !store.canUndo;
   redoButton.disabled = !store.canRedo;
+  showShape();
   canvas.render();
   inspector.render(detail.origin);
   renderSlides();
@@ -784,5 +792,5 @@ store.addEventListener('conflict', guard(async () => {
 }));
 window.addEventListener('beforeunload', event => { if (store.dirty) event.preventDefault(); });
 
-setShape(SCREEN_SHAPES[0][0]);
+showShape();
 guard(openFirst)().then(watchBackup);

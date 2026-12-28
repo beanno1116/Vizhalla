@@ -104,7 +104,7 @@ Use a network cable if there is one, because it's more reliable than Wi-Fi.
 
 It needs 64-bit Windows 10 or 11, Microsoft Edge or Google Chrome, and an administrator account.
 
-1. Connect it to the TV and to the store's network. Set the TV as its only display.
+1. Connect it to the TV and to the store's network. Set the TV as its only display. If the TV hangs upright, turn the picture now: in Settings, System, Display, set **Display orientation** to **Portrait**.
 2. Open `VideoBoardPlayerSetup.exe`. If Windows says that it protected your PC, choose **More info** and then **Run anyway**.
 3. **Program folder:** leave it as it is.
 4. **Board server:** type the address under **THE SCREENS** on the details page, such as `192.168.1.20`.
@@ -159,7 +159,7 @@ You need a keyboard and mouse on the Pi for this.
 
 The slides now come up by themselves each time the Pi starts.
 
-**For an upright TV:** on the Pi's desktop, turn the picture under **Preferences**, **Screen Configuration**. On a Windows computer it's in Settings, Display.
+**For an upright TV:** before you run the setup, turn the picture on the Pi's desktop under **Preferences**, **Screen Configuration**. In the editor, give the TV a deck that is made for upright screens.
 
 ### Before the first deploy
 

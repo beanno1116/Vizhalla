@@ -7,6 +7,9 @@ public sealed record Deck
 
     public int SchemaVersion { get; init; } = CurrentSchemaVersion;
     public string Name { get; init; } = "";
+
+    /// <summary>The shape of the screens it's made for: "9:16" for upright ones, or "4:3". Wide, 16:9, if left out. Only the editor uses it: a screen always fills itself.</summary>
+    public string? ScreenShape { get; init; }
     public List<Slide> Slides { get; init; } = [];
 
     /// <summary>Uploaded fonts the slides use. Styles refer to them by <see cref="DeckFont.Family"/>.</summary>
