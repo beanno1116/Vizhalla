@@ -110,7 +110,7 @@ const CONTENT = {
     const lines = [];
     for (const run of element.runs) {
       const span = document.createElement('span');
-      span.textContent = run.text;
+      write(span, run);
       Object.assign(span.style, font(run));
       // Inline text can't be scaled or moved, only blocks can.
       if (run.loop) span.style.display = 'inline-block';
@@ -121,6 +121,7 @@ const CONTENT = {
     if (lines.length === 1 && !(spread && lines[0].length > 1)) text.append(...lines[0].map(([span]) => span));
     else for (const pieces of lines) {
       const line = document.createElement('div');
+      if (pieces[0][1].gap) line.style.marginTop = '0.35em';
       const spans = pieces.map(([span]) => span);
       // A line of small text should be as low as that text, not as high as the element's own size.
       if (pieces.every(([, run]) => run.fontSize)) line.style.fontSize = `${Math.max(...pieces.map(([, run]) => run.fontSize))}cqmin`;
@@ -168,10 +169,21 @@ function row(cells, tag) {
   const tr = document.createElement('tr');
   for (const value of cells) {
     const cell = document.createElement(tag);
-    cell.textContent = value;
+    write(cell, typeof value === 'string' ? { text: value } : value);
     tr.append(cell);
   }
   return tr;
+}
+
+/** Puts in a text, with the regular price crossed out if there's an offer. */
+function write(node, { text, parts }) {
+  if (!parts) { node.textContent = text; return; }
+  for (const part of parts) {
+    if (!part.was) { node.append(part.text); continue; }
+    const was = document.createElement('s');
+    was.textContent = part.was;
+    node.append(was);
+  }
 }
 
 function fitted(element, mediaUrl) {

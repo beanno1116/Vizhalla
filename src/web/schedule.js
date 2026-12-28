@@ -14,11 +14,13 @@ export function storeTime(ms, timeZone) {
   // An unknown time zone shouldn't leave a screen empty. The player's own is the best guess then.
   try { format = new Intl.DateTimeFormat('en-US', { ...options, timeZone }); } catch { format = new Intl.DateTimeFormat('en-US', options); }
   const part = Object.fromEntries(format.formatToParts(ms).map(({ type, value }) => [type, value]));
-  return onDate(`${part.year}-${part.month}-${part.day}`, +part.hour * 60 + +part.minute);
+  return momentOn(`${part.year}-${part.month}-${part.day}`, +part.hour * 60 + +part.minute);
 }
-// Counts in UTC, where every day has 24 hours.
-const onDate = (date, minutes) => ({ date, day: DAYS[(new Date(`${date}T00:00Z`).getUTCDay() + 6) % 7][0], minutes });
-const dayBefore = ({ date }) => onDate(new Date(Date.parse(`${date}T00:00Z`) - 86_400_000).toISOString().slice(0, 10), 0);
+/** The same for a date and minutes that are known. Counts in UTC, where every day has 24 hours. */
+export const momentOn = (date, minutes) => ({ date, day: DAYS[(new Date(`${date}T00:00Z`).getUTCDay() + 6) % 7][0], minutes });
+/** Another date, some days later or, below zero, earlier. */
+export const addDays = (date, days) => new Date(Date.parse(`${date}T00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+const dayBefore = ({ date }) => momentOn(addDays(date, -1), 0);
 const minutesOf = time => { const [hours, minutes] = time.split(':'); return hours * 60 + +minutes; };
 
 const allowsDay = (when, { date, day }) =>
@@ -43,10 +45,13 @@ export function deckAt(schedule, usual, moment) {
   return (active.find(hasDates) ?? active[0])?.deckId ?? usual;
 }
 
+/** Minutes since midnight, such as 390, as "6:30 AM". */
+export const describeTime = (minutes, locale) => new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(new Date(minutes * 60_000));
+export const describeDate = (date, locale, options = { month: 'short', day: 'numeric', year: 'numeric' }) => new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(Date.parse(`${date}T00:00Z`));
+
 /** Such as "Mon to Fri, 6:00 AM to 10:30 AM". */
 export function describeWhen(when, locale) {
-  const time = value => new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(minutesOf(value) * 60_000);
-  const date = value => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(Date.parse(`${value}T00:00Z`));
+  const time = value => describeTime(minutesOf(value), locale), date = value => describeDate(value, locale);
   const parts = [];
   const picked = DAYS.map(([id], i) => when?.days?.includes(id) ? i : -1).filter(i => i >= 0);
   if (picked.length && picked.length < 7) {

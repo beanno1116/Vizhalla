@@ -23,6 +23,9 @@ public sealed record Slide
 
     /// <summary>When the slide shows. Always, if left out.</summary>
     public When? When { get; init; }
+
+    /// <summary>Skips the slide while there is no special.</summary>
+    public bool? NeedsSpecial { get; init; }
     public Transition Transition { get; init; } = new();
     public string? BackgroundColor { get; init; }
     public Gradient? BackgroundGradient { get; init; }
@@ -105,6 +108,12 @@ public sealed record Element
     /// <summary>For "text": the item that {name}, {price} and so on in the text stand for.</summary>
     public string? ItemId { get; init; }
 
+    /// <summary>For "text" and "shape": like <see cref="ItemId"/>, but for whatever is the special at that moment. Hidden without one.</summary>
+    public bool? Special { get; init; }
+
+    /// <summary>With <see cref="Special"/>: only specials of this kind, such as "Dessert". All of them, if left out.</summary>
+    public string? SpecialKind { get; init; }
+
     /// <summary>For "table": fills the rows with a category of items. Used instead of <see cref="Rows"/>.</summary>
     public ItemSource? ItemsFrom { get; init; }
 
@@ -121,11 +130,29 @@ public sealed record Item
     public string? Category { get; init; }
     public decimal? Price { get; init; }
     public decimal? SalePrice { get; init; }
+
+    /// <summary>The first and last day of the sale. Without dates, the sale price is only used for specials.</summary>
+    public string? SaleStart { get; init; }
+    public string? SaleEnd { get; init; }
     public string? Size { get; init; }
     public string? Description { get; init; }
 
     /// <summary>The store's own fields, such as "Calories". See <see cref="ItemFields"/>.</summary>
     public Dictionary<string, string>? Fields { get; init; }
+}
+
+/// <summary>An item with a lower price at certain times, such as every Tuesday from 11 to 2.</summary>
+public sealed record Special
+{
+    public string Id { get; init; } = "";
+    public string ItemId { get; init; } = "";
+
+    /// <summary>What it's a special of, such as "Lunch" or "Dessert", so slides can show one kind.</summary>
+    public string? Kind { get; init; }
+
+    /// <summary>The item's sale price, if left out.</summary>
+    public decimal? Price { get; init; }
+    public When When { get; init; } = new();
 }
 
 /// <param name="Cells">What goes in each column, such as "{name}" and "${price}".</param>
@@ -192,6 +219,9 @@ public sealed record ElementStyle
     /// <summary>For "text" without runs: "bullet" or "number" makes every line an entry in a list.</summary>
     public string? List { get; init; }
 
+    /// <summary>"only" shows just the sale price during a sale, without the regular one crossed out.</summary>
+    public string? Sale { get; init; }
+
     /// <summary>For "shape": the line around it. Its width is a percentage of the screen's shorter side.</summary>
     public string? BorderColor { get; init; }
     public double? BorderWidth { get; init; }
@@ -240,6 +270,9 @@ public sealed record Release
 
     /// <summary>The items those decks use, as they were when deployed. Prices can so be updated without publishing unfinished edits.</summary>
     public List<Item>? Items { get; init; }
+
+    /// <summary>The specials that matter to this screen, so its prices change on time by themselves.</summary>
+    public List<Special>? Specials { get; init; }
 
     /// <summary>The names of all custom fields in the store, so a player can tell that an item lacks one.</summary>
     public List<string>? ItemFields { get; init; }

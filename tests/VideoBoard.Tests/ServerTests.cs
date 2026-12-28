@@ -109,6 +109,9 @@ public sealed class ServerTests : IDisposable
     [InlineData("DELETE", "/api/items/x")]
     [InlineData("GET", "/api/item-updates")]
     [InlineData("POST", "/api/item-import")]
+    [InlineData("GET", "/api/specials")]
+    [InlineData("PUT", "/api/specials/x")]
+    [InlineData("DELETE", "/api/specials/x")]
     [InlineData("POST", "/api/item-updates")]
     public async Task Editing_needs_the_key(string method, string path)
     {

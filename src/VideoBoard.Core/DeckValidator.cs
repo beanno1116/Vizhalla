@@ -111,6 +111,8 @@ public static class DeckValidator
 
         if (e.ItemId is not null && e.Type is not ("text" or "shape")) errors.Add($"{at}: only text and shapes can have an itemId.");
         if (e.ItemId is not null && !Ids.IsValidItem(e.ItemId)) errors.Add($"{at}: itemId must be {Ids.ItemRule}.");
+        if (e.Special == true && (e.Type is not ("text" or "shape") || e.ItemId is not null)) errors.Add($"{at}: special is for text and shapes without an itemId.");
+        if (e.SpecialKind is not null && e.Special != true) errors.Add($"{at}: specialKind needs special.");
         if (e.ItemsFrom is { } source)
         {
             if (e.Type != "table") errors.Add($"{at}: only a table can have itemsFrom.");
@@ -120,6 +122,7 @@ public static class DeckValidator
         }
         OneOf(errors, at, "fit", e.Fit, Fits);
         OneOf(errors, at, "list", e.Style.List, Lists);
+        OneOf(errors, at, "sale", e.Style.Sale, ["only"]);
         if (e.Points is < 3 or > 60) errors.Add($"{at}: points must be from 3 to 60.");
         if (e.Depth is { } depth && !Within(depth, 1, 95)) errors.Add($"{at}: depth must be from 1 to 95.");
         if (e.Style.BorderWidth is { } border && !Within(border, 0, 20)) errors.Add($"{at}: borderWidth must be from 0 to 20.");

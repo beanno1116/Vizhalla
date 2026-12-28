@@ -24,7 +24,7 @@ public static partial class ItemFields
 
     public static string Key(string field) => Separators().Replace(field, "").ToLowerInvariant();
 
-    public static bool IsBuiltIn(string field) => Key(field) is "code" or "id" or "upc" or "name" or "price" or "saleprice" or "category" or "size" or "description";
+    public static bool IsBuiltIn(string field) => Key(field) is "code" or "id" or "upc" or "name" or "price" or "saleprice" or "salestart" or "saleend" or "category" or "size" or "description";
 
     /// <summary>The value as text, or null if the item has none.</summary>
     public static string? Value(Item item, string field) => Key(field) switch
@@ -34,6 +34,8 @@ public static partial class ItemFields
         "category" => item.Category,
         "price" => Money(item.Price),
         "saleprice" => Money(item.SalePrice),
+        "salestart" => item.SaleStart,
+        "saleend" => item.SaleEnd,
         "size" => item.Size,
         "description" => item.Description,
         var key => item.Fields?.FirstOrDefault(f => Key(f.Key) == key).Value,
@@ -54,7 +56,7 @@ public static partial class ItemFields
     {
         static string? Text(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
         var fields = item.Fields?.Where(f => !string.IsNullOrWhiteSpace(f.Value)).ToDictionary(f => f.Key, f => f.Value.Trim());
-        return item with { Name = item.Name.Trim(), Category = Text(item.Category), Size = Text(item.Size), Description = Text(item.Description), Fields = fields is { Count: > 0 } ? fields : null };
+        return item with { Name = item.Name.Trim(), Category = Text(item.Category), SaleStart = Text(item.SaleStart), SaleEnd = Text(item.SaleEnd), Size = Text(item.Size), Description = Text(item.Description), Fields = fields is { Count: > 0 } ? fields : null };
     }
 
     /// <summary>Returns every problem found, or an empty list when the item is valid.</summary>
@@ -65,6 +67,8 @@ public static partial class ItemFields
         if (string.IsNullOrWhiteSpace(item.Name)) errors.Add("The item needs a name.");
         foreach (var (label, price) in new[] { ("price", item.Price), ("sale price", item.SalePrice) })
             if (price is { } p && (p is < 0 or > 999999.99m || decimal.Round(p, 2) != p)) errors.Add($"The {label} must be from 0 to 999999.99, with at most two decimals.");
+        errors.AddRange(DeckValidator.Validate(new When { StartDate = item.SaleStart, EndDate = item.SaleEnd }).Select(e => $"The sale: {e}"));
+        if (item.SalePrice is null && (item.SaleStart ?? item.SaleEnd) is not null) errors.Add("A sale with dates needs a sale price.");
         foreach (var name in item.Fields?.Keys ?? Enumerable.Empty<string>())
             if (NameProblem(name) is { } problem) errors.Add(problem);
         foreach (var twice in (item.Fields?.Keys ?? Enumerable.Empty<string>()).GroupBy(Key).Where(g => g.Count() > 1)) errors.Add($"The field '{twice.First()}' is there more than once.");

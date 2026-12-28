@@ -7,14 +7,17 @@ import { hasLetters, Inspector } from './inspector.js';
 import { enter, renderSlide, whenReady } from './renderer.js';
 import { drawShape, SHAPES } from './shapes.js';
 import { DeckStore, newId } from './store.js';
-import { describeWhen } from './schedule.js';
+import { dayPlan, fillSlide as fillPlayed, nextSlide, programAt } from './program.js';
+import { addDays, describeDate, describeTime, describeWhen, momentOn, storeTime } from './schedule.js';
+import { problemsOf, showWeek, sourceOf } from './week.js';
+import { chooseKind, showSpecials } from './specials.js';
 import { editSchedule } from './when.js';
 
 const SCREEN_SHAPES = [['16/9', 'Wide screen (16:9)'], ['9/16', 'Upright screen (9:16)'], ['4/3', 'Older screen (4:3)']];
 const $ = id => document.getElementById(id);
 const store = new DeckStore();
 const canvas = new Canvas($('viewport'), store);
-const inspector = new Inspector($('inspector'), store, { chooseMedia, chooseItem: pickItem, duplicate, remove, lock, unlock, play: elements => canvas.play(elements) });
+const inspector = new Inspector($('inspector'), store, { chooseMedia, chooseItem: pickItem, openSpecials: () => guard(openSpecials)(), duplicate, remove, lock, unlock, play: elements => canvas.play(elements) });
 let decks = [];
 let clipboard = [];
 
@@ -44,6 +47,7 @@ $('bar').append(deckPicker, deckName,
   h('button', { onclick: guard(copyDeck) }, 'Copy'),
   h('button', { class: 'danger', onclick: guard(deleteDeck) }, 'Delete'),
   h('button', { title: 'Your items and their prices', onclick: guard(async () => { await store.save(); await showItems(redraw); }) }, 'Items'),
+  h('button', { title: 'Daily specials and their prices', onclick: guard(openSpecials) }, 'Specials'),
   undoButton, redoButton, status, h('span', { class: 'space' }), shape,
   h('button', { onclick: guard(preview) }, 'Preview'),
   h('button', { class: 'primary', onclick: guard(showScreens) }, 'Deploy'));
@@ -113,12 +117,24 @@ function redraw() {
   renderSlides(true);
 }
 
+async function openSpecials() {
+  await store.save();
+  await showSpecials(redraw);
+}
+
 async function pickItem() {
   // Save first, so the server knows which items this deck uses.
   await store.save().catch(() => {});
   const item = await chooseItem();
   redraw();
   return item;
+}
+
+async function addSpecial() {
+  await loadItems();
+  const choice = await chooseKind();
+  if (!choice) return;
+  add({ type: 'text', x: 5, y: 25, w: 50, h: 16, special: true, ...(choice.kind ? { specialKind: choice.kind } : {}), runs: [{ text: '{name}' }, { text: '  {price}', color: '#ff3b5c' }, { text: '{description}', newLine: true, fontSize: 3.4 }], style: { fontSize: 7, fontFamily: 'Oswald, sans-serif', spread: true } });
 }
 
 async function addMenuItem() {
@@ -164,6 +180,7 @@ const TOOLS = [
     ['From item list', addMenuItem],
     ['Item + price', () => add({ type: 'text', x: 5, y: 25, w: 40, h: 8, runs: [{ text: 'MENU ITEM' }, { text: '  0.00', color: '#ff3b5c', fontSize: 3.5 }], style: { fontSize: 5, fontFamily: 'Oswald, sans-serif', verticalAlign: 'middle' } })],
     ['Menu item', () => add({ type: 'text', x: 5, y: 25, w: 40, h: 12, runs: [{ text: 'MENU ITEM' }, { text: '  0.00', color: '#ff3b5c' }, { text: 'Description', newLine: true, fontSize: 2.8 }], style: { fontSize: 5, fontFamily: 'Oswald, sans-serif', spread: true } })],
+    ["Today's special", addSpecial],
   ]],
   ['Media', [
     ['Image', () => addMedia('image')],
@@ -384,7 +401,7 @@ function unlock() {
 }
 
 window.addEventListener('keydown', event => {
-  if (document.querySelector('dialog[open], #preview') || !store.slide) return;
+  if (document.querySelector('dialog[open]') || !store.slide) return;
   const typing = event.target.matches('input, textarea, select');
   const command = event.ctrlKey || event.metaKey;
   const key = event.key.toLowerCase();
@@ -475,9 +492,11 @@ function deleteSlide(index) {
 
 // ---- Preview and deploy
 
-async function preview() {
+/** Shows something full screen until someone closes it. @param play gets { stage, isOpen(), rest(ms) } */
+async function fullScreen(play, caption = []) {
   const stage = h('div', { class: 'stage' });
-  const view = h('div', { id: 'preview' }, stage, h('p', { class: 'quiet' }, 'Press Esc to go back'));
+  const view = h('div', { class: 'view' }, stage, h('div', { class: 'caption quiet', onclick: event => event.stopPropagation() }, caption, h('span', {}, 'Press Esc to go back')));
+  const dialog = h('dialog', { id: 'preview', 'aria-label': 'Preview' }, view);
   const fit = () => {
     const width = Math.min(innerWidth, innerHeight * canvas.aspect);
     Object.assign(stage.style, { width: `${width}px`, height: `${width / canvas.aspect}px` });
@@ -487,32 +506,88 @@ async function preview() {
     if (!playing) return;
     playing = false;
     wake();
-    view.remove();
-    window.removeEventListener('keydown', onKey);
     window.removeEventListener('resize', fit);
     document.removeEventListener('fullscreenchange', onFullscreen);
     if (document.fullscreenElement) document.exitFullscreen();
+    dialog.remove();
   };
-  const onKey = event => { if (event.key === 'Escape') stop(); };
   // The browser uses Esc itself to leave full screen, so watch for that too.
   const onFullscreen = () => { if (!document.fullscreenElement) stop(); };
-  document.body.append(view);
+  document.body.append(dialog);
+  dialog.showModal();
   fit();
+  dialog.addEventListener('close', stop);
   view.addEventListener('click', stop);
-  window.addEventListener('keydown', onKey);
   window.addEventListener('resize', fit);
   document.addEventListener('fullscreenchange', onFullscreen);
   view.requestFullscreen?.().catch(() => {});
+  await play({
+    stage,
+    isOpen: () => playing,
+    wake: () => wake(),
+    rest: ms => new Promise(done => { const timer = setTimeout(done, ms); wake = () => { clearTimeout(timer); done(); }; if (!playing) wake(); }),
+  });
+}
 
+/** Every slide of this deck, whatever its schedule. */
+function preview() {
   const slides = store.deck.slides.map(fillSlide);
-  for (let i = Math.max(0, slides.findIndex(s => s.id === store.slideId)); playing; i = (i + 1) % slides.length) {
-    const root = renderSlide(slides[i], mediaUrl);
-    await whenReady(root);
-    if (!playing) break;
-    await enter(stage, root, slides[i].transition);
-    await new Promise(done => { const timer = setTimeout(done, (slides[i].durationSeconds ?? 10) * 1000); wake = () => { clearTimeout(timer); done(); }; if (!playing) wake(); });
-    if (slides.length === 1) await new Promise(done => { wake = done; if (!playing) done(); });
-  }
+  return fullScreen(async ({ stage, isOpen, rest }) => {
+    for (let i = Math.max(0, slides.findIndex(s => s.id === store.slideId)); isOpen(); i = (i + 1) % slides.length) {
+      const root = renderSlide(slides[i], mediaUrl);
+      await whenReady(root);
+      if (!isOpen()) break;
+      await enter(stage, root, slides[i].transition);
+      await rest((slides[i].durationSeconds ?? 10) * 1000);
+      if (slides.length === 1) await rest(2 ** 31 - 1);
+    }
+  });
+}
+
+/** What a screen will show from a date and time on, with the clock running. @param start such as 2026-12-29T11:00 */
+function previewAt(source, screenName, start) {
+  let clock = Date.parse(`${start}Z`), since = Date.now(), jump = () => {};
+  const now = () => storeTime(clock + Date.now() - since, 'UTC');
+  const look = program => JSON.stringify([program.deckId, program.slides.map(slide => fillPlayed(slide, program.context))]);
+  const title = h('b');
+  const later = h('button', { class: 'small', title: 'Goes to the next time that something is different', onclick: () => {
+    const before = now(), was = look(programAt(source, before));
+    for (let day = 0; day < 400; day++) {
+      const date = addDays(before.date, day);
+      const part = dayPlan(source, date).find(({ from }) => (day > 0 || from > before.minutes) && look(programAt(source, momentOn(date, from))) !== was);
+      if (!part) continue;
+      clock = Date.parse(`${date}T00:00Z`) + part.from * 60_000;
+      since = Date.now();
+      return jump();
+    }
+    later.disabled = true;
+    later.textContent = 'Nothing changes after this';
+  } }, 'Next change');
+  return fullScreen(async ({ stage, isOpen, rest, wake }) => {
+    let last = null, shown = '';
+    let jumped = false;
+    jump = () => { jumped = true; last = null; shown = ''; wake(); };
+    while (isOpen()) {
+      jumped = false;
+      const moment = now(), program = programAt(source, moment);
+      const slide = nextSlide(last, program);
+      title.textContent = `${screenName}, ${describeDate(moment.date, undefined, { weekday: 'long', month: 'short', day: 'numeric' })}, ${describeTime(moment.minutes)}: ${source.decks[program.deckId].name}`;
+      if (!slide) { stage.replaceChildren(); title.textContent += ' has nothing to show'; await rest(5000); continue; }
+      const filled = fillPlayed(slide, program.context), json = JSON.stringify(filled);
+      if (json !== shown) {
+        const root = renderSlide(filled, mediaUrl);
+        await whenReady(root);
+        if (!isOpen()) break;
+        await enter(stage, root, slide.transition);
+        shown = json;
+      }
+      if (jumped) continue;
+      last = slide;
+      // Like a real screen: something else can start before the slide is over.
+      const was = look(program);
+      for (let left = (slide.durationSeconds ?? 10) * 1000; left > 0 && isOpen() && !jumped && look(programAt(source, now())) === was; left -= 1000) await rest(Math.min(left, 1000));
+    }
+  }, [title, later]);
 }
 
 const SCREENS_TAKE_MS = 60000;
@@ -552,7 +627,12 @@ async function showScreens() {
             chosen.add(screen.id);
             await refresh();
             note.textContent = 'The schedule is saved. Deploy to put it on the screen.';
-          }) }, screen.schedule?.length ? `Schedule (${screen.schedule.length})` : 'Schedule'))),
+          }) }, screen.schedule?.length ? `Schedule (${screen.schedule.length})` : 'Schedule'), ' ',
+            h('button', { class: 'small', disabled: !screen.deckId, 'aria-label': `Week for ${screen.name}`, title: 'See what it shows this week, and preview any time', onclick: attempt(async () => {
+              const source = await sourceOf(screen);
+              await showWeek(screen, source, start => previewAt(source, screen.name, start));
+            }) }, 'Week')),
+          h('div', { class: 'bad to-check' })),
         h('td', { class: 'quiet state' }, statusOf(screen)),
         h('td', {}, h('button', { class: 'small danger', 'aria-label': `Remove ${screen.name}`, onclick: attempt(async () => {
           if (!await confirmDialog(`Remove ${screen.name}?`, 'It keeps showing its last slides, but you can no longer update it from here.', 'Remove')) return;
@@ -560,6 +640,18 @@ async function showScreens() {
           await refresh();
         }) }, 'Remove')))));
       label();
+      checkSchedules();
+    };
+    // Says it here too, so nobody deploys a slide that never shows without knowing.
+    const counted = new Map();
+    const checkSchedules = async () => {
+      for (const screen of screens.filter(s => s.deckId)) {
+        const key = JSON.stringify([screen.deckId, screen.schedule]);
+        if (!counted.has(key)) counted.set(key, sourceOf(screen).then(source => problemsOf(source).length, () => 0));
+        const count = await counted.get(key);
+        const line = body.querySelector(`[data-screen="${screen.id}"] .to-check`);
+        if (line) line.textContent = count ? `${count === 1 ? '1 thing' : `${count} things`} to check in Week` : '';
+      }
     };
     let deploying = false, done = false;
     const label = () => {

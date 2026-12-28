@@ -3,7 +3,7 @@ import { around, round } from './canvas.js';
 import { fontStyle, uploadedFonts } from './fonts.js';
 import { SHAPES } from './shapes.js';
 import { whenEditor } from './when.js';
-import { categories, fillElement, findItem, linkText, placeholders, unlink } from './items.js';
+import { categories, fillElement, findItem, linkText, linkToSpecial, placeholders, specialKinds, unlink } from './items.js';
 
 const FONTS = [['', 'Standard'], ['Oswald, sans-serif', 'Oswald (narrow)'], ['Impact, sans-serif', 'Impact'], ['Arial, sans-serif', 'Arial'], ['Verdana, sans-serif', 'Verdana'], ['Georgia, serif', 'Georgia']];
 const TRANSITIONS = [['none', 'None'], ['fade', 'Fade'], ['slide-left', 'Slide left'], ['slide-up', 'Slide up'], ['zoom', 'Zoom']];
@@ -22,7 +22,7 @@ export const describe = element => {
 export class Inspector {
   #root; #store; #actions;
 
-  /** @param actions { chooseMedia(kind), chooseItem(), duplicate(), remove(), lock(), unlock(), play(elements) } */
+  /** @param actions { chooseMedia(kind), chooseItem(), openSpecials(), duplicate(), remove(), lock(), unlock(), play(elements) } */
   constructor(root, store, actions) {
     this.#root = root;
     this.#store = store;
@@ -106,7 +106,19 @@ export class Inspector {
       const item = await this.#actions.chooseItem();
       if (item) this.#set('item', e => linkText(e, item.id), false);
     };
-    if (!element.itemId) return [h('div', { class: 'row' }, h('button', { class: 'small', title: 'Shows the name and price from your item list', onclick: pick }, 'Link to an item'))];
+    if (element.special) return [
+      h('p', {}, "Shows today's special"),
+      this.#specialKind(element),
+      h('div', { class: 'row' },
+        h('button', { class: 'small', onclick: this.#actions.openSpecials }, 'Set the specials'),
+        h('button', { class: 'small', onclick: pick }, 'Link to one item'),
+        h('button', { class: 'small', title: 'Keeps the text as it is now', onclick: () => this.#set('item', unlink, false) }, 'Unlink')),
+      h('p', { class: 'quiet' }, `Filled in from the special: ${placeholders()}. {special} is its kind. On a day without one this item is hidden. Here you see an example.`),
+      check('Skip the slide without a special', !!this.#store.slide.needsSpecial, on => this.#setSlide('needsSpecial', s => assign(s, 'needsSpecial', on || undefined), false)),
+    ];
+    if (!element.itemId) return [h('div', { class: 'row' },
+      h('button', { class: 'small', title: 'Shows the name and price from your item list', onclick: pick }, 'Link to an item'),
+      h('button', { class: 'small', title: 'Shows whatever the special is at that moment', onclick: () => this.#set('item', linkToSpecial, false) }, "Link to today's special"))];
     const item = findItem(element.itemId);
     return [
       h('p', { class: item ? null : 'bad' }, item ? `Linked to ${item.name}` : `Item ${element.itemId} doesn't exist anymore`),
@@ -125,6 +137,13 @@ export class Inspector {
       shape.points && number(element.shape === 'polygon' ? 'Sides' : 'Points', element.points ?? shape.points, { min: 3, max: 60, step: 1 }, value => set('points', Math.round(value))),
       shape.depth && number(element.shape === 'arrow' ? 'Head, %' : 'Depth, %', element.depth ?? shape.depth, { min: 1, max: 95, step: 1 }, value => set('depth', value)),
     ];
+  }
+
+  #specialKind({ specialKind = '' }) {
+    const kinds = specialKinds();
+    if (specialKind && !kinds.some(kind => kind.toLowerCase() === specialKind.toLowerCase())) kinds.push(specialKind);
+    const current = kinds.find(kind => kind.toLowerCase() === specialKind.toLowerCase()) ?? '';
+    return select('Which', current, [['', 'All specials'], ...kinds.map(kind => [kind, `${kind} special`])], kind => this.#set('specialKind', e => assign(e, 'specialKind', kind || undefined), false));
   }
 
   #tableSource(element) {
@@ -242,6 +261,7 @@ export class Inspector {
       } }, 'Add your own font')),
       number('Size', style.fontSize ?? 4, { min: 0.5, max: 100, step: 0.1 }, value => this.#resizeText(value)),
       below && number('Description size', below.fontSize ?? style.fontSize ?? 4, { min: 0.5, max: 100, step: 0.1 }, value => this.#set('belowSize', e => { for (const run of linesBelow(e)) run.fontSize = value; })),
+      every.every(e => e.itemId || e.itemsFrom || e.special) && select('During a sale', style.sale ?? '', [['', 'Cross out the regular price'], ['only', 'Only the sale price']], value => this.#style('sale', value || undefined, false)),
       color('Color', style.color, value => this.#style('color', value)),
       check('Bold', style.fontWeight >= 600, on => this.#style('fontWeight', on ? 700 : undefined, false)),
       isText && [
@@ -370,6 +390,7 @@ export class Inspector {
       transition.type !== 'none' && number('Speed, sec', (transition.durationMs ?? 600) / 1000, { min: 0, max: Math.min(10, slide.durationSeconds ?? 10), step: 0.1 }, value => this.#setSlide('speed', s => { s.transition = { type: 'fade', ...s.transition, durationMs: Math.round(value * 1000) }; })),
       h('h2', {}, 'Schedule'),
       check('Only at certain times', !!slide.when, on => this.#setSlide('when', s => { if (on) s.when = {}; else delete s.when; }, false)),
+      (slide.needsSpecial || slide.elements.some(e => e.special)) && check('Skip without a special', !!slide.needsSpecial, on => this.#setSlide('needsSpecial', s => assign(s, 'needsSpecial', on || undefined), false)),
       slide.when && whenEditor(slide.when, value => this.#setSlide('when', s => { s.when = value; })),
       h('h2', {}, 'Slide background'),
       check('Blend two colors', !!gradient, on => this.#setSlide('gradient', s => {

@@ -29,3 +29,6 @@
 .element th, .element td { padding: 0.35em 0.5em; text-align: left; border-bottom: 0.06em solid color-mix(in srgb, currentColor 30%, transparent); }
 .element th { font-weight: 700; }
 .element th:last-child:not(:first-child), .element td:last-child:not(:first-child) { text-align: right; }
+
+/* The regular price, next to a sale price. */
+.element s { margin-right: 0.35em; font-size: 0.72em; opacity: 0.65; text-decoration-thickness: 0.09em; }

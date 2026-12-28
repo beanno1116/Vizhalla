@@ -145,6 +145,9 @@ edit.MapPost("/media", async (HttpContext context, BoardStore store, IConfigurat
 edit.MapGet("/items", (BoardStore store) => store.ListItemsAsync());
 edit.MapPut("/items/{id}", (string id, Item item, BoardStore store, HttpContext context) => store.SaveItemAsync(id, item, context.Request.Headers.IfNoneMatch == "*"));
 edit.MapDelete("/items/{id}", async (string id, BoardStore store) => { await store.DeleteItemAsync(id); return Results.NoContent(); });
+edit.MapGet("/specials", async (BoardStore store) => new { store.TimeZone, Specials = await store.ListSpecialsAsync() });
+edit.MapPut("/specials/{id}", (string id, Special special, BoardStore store) => store.SaveSpecialAsync(id, special));
+edit.MapDelete("/specials/{id}", async (string id, BoardStore store) => { await store.DeleteSpecialAsync(id); return Results.NoContent(); });
 // Reports what an item file would change. With ?save=true it also saves it.
 edit.MapPost("/item-import", async (HttpContext context, BoardStore store, bool save = false) =>
 {
