@@ -18,7 +18,7 @@ public sealed record BackupState(DateTimeOffset? Last, DateTimeOffset? CanUndo);
 /// <param name="Removed">Names of what isn't in the backup, and goes.</param>
 public sealed record RestorePart(List<string> Added, List<string> Changed, List<string> Removed);
 public sealed record RestorePlan(RestorePart Decks, RestorePart Items, RestorePart Specials, RestorePart Screens);
-/// <param name="MissingMedia">Pictures, videos and fonts that decks use but that are neither in the backup nor here.</param>
+/// <param name="MissingMedia">Pictures, videos and fonts that decks and items use but that are neither in the backup nor here.</param>
 public sealed record BackupReport(string Id, BackupInfo Info, int Decks, int Items, int Specials, int Screens, int Media, long MediaSize, int MissingMedia, RestorePlan Replace, RestorePlan Add);
 
 /// <summary>Everything in one zip file: decks, screens with their schedules, items, specials and media. Not the edit key.</summary>
@@ -126,7 +126,7 @@ public sealed partial class BoardStore
             using var zip = ZipFile.OpenRead(path);
             var media = zip.Entries.Where(e => MediaIdOf(e) is not null).ToList();
             var known = media.Select(e => MediaIdOf(e)!).ToHashSet();
-            var missing = backup.Decks.Values.SelectMany(DeckValidator.MediaIds).Distinct().Count(m => !known.Contains(m) && FindMedia(m) is null);
+            var missing = backup.Decks.Values.SelectMany(DeckValidator.MediaIds).Concat(backup.Items.Select(i => i.MediaId).OfType<string>()).Distinct().Count(m => !known.Contains(m) && FindMedia(m) is null);
             var here = await ReadAllAsync();
             keep = true;
             return new BackupReport(id, info, backup.Decks.Count, backup.Items.Count, backup.Specials.Count, backup.Screens.Count, media.Count, media.Sum(e => e.Length), missing,

@@ -1,6 +1,7 @@
-import { api } from './api.js';
+import { api, mediaUrl } from './api.js';
 import { askDialog, confirmDialog, h, openDialog } from './dom.js';
 import { byName, customFields as customFieldsOf, FIELD, FIELDS, fillElement as fill, keyOf, same, valueOf } from './fill.js';
+import { chooseMedia } from './media.js';
 import { describeWhen, storeTime } from './schedule.js';
 
 let items = [], specialList = [], timeZone;
@@ -42,6 +43,8 @@ export function linkText(element, id) {
   delete element.special;
   delete element.specialKind;
   element.itemId = id;
+  // From now on it's the picture of the item.
+  if (element.type === 'text') delete element.mediaId;
   const texts = element.runs?.map(r => r.text) ?? [element.text ?? ''];
   if (texts.some(text => text.match(FIELD))) return;
   if (!element.runs) { element.text = element.type === 'shape' ? '${price}' : '{name}'; return; }
@@ -53,10 +56,31 @@ export function linkText(element, id) {
   if (below) below.text = '{description}';
 }
 
-/** Cuts the link but keeps what the text says now. */
+/** Makes an image show the picture of an item. */
+export function linkPicture(element, id) {
+  unlinkPicture(element);
+  element.itemId = id;
+}
+
+/** Makes an image show the picture of whatever the special is. */
+export function linkPictureToSpecial(element) {
+  unlinkPicture(element);
+  element.special = true;
+}
+
+function unlinkPicture(element) {
+  for (const name of ['mediaId', 'itemId', 'special', 'specialKind']) delete element[name];
+}
+
+export async function setPicture(item, mediaId) {
+  await api('PUT', `items/${encodeURIComponent(item.id)}`, { ...item, mediaId });
+  await loadItems();
+}
+
+/** Cuts the link but keeps what the text says now, or the picture it shows. */
 export function unlink(element) {
-  // With regular prices, because plain text can't change back after a sale.
-  const filled = fill(element, { items, specials: specialList, sample: true });
+  // Text gets regular prices, because it can't change back after a sale.
+  const filled = fill(element, { items, specials: specialList, sample: true, now: element.type === 'image' ? storeNow() : undefined });
   for (const run of filled.runs ?? []) delete run.gap;
   if (element.special) delete element.text;
   delete element.special;
@@ -68,6 +92,8 @@ export function unlink(element) {
 
 // ---- Windows
 
+/** A small picture of an item, or an empty space of that size so names line up. */
+const thumbnail = item => h('span', { class: 'thumbnail' }, item.mediaId && h('img', { src: mediaUrl(item.mediaId), alt: '', loading: 'lazy' }));
 export const money = value => value == null ? '' : value.toFixed(2);
 const matches = (item, words) => words.toLowerCase().split(/\s+/).every(word => [item.id, item.name, item.category, ...Object.values(item.fields ?? {})].some(text => text?.toLowerCase().includes(word)));
 const searchBox = change => h('input', { type: 'search', placeholder: 'Search by name, code or category', 'aria-label': 'Search items', autofocus: true, oninput: change });
@@ -91,6 +117,17 @@ function editItem(item) {
     boxes.saleStart.title = boxes.saleEnd.title = 'The sale price shows on these days, next to the regular price. Without dates it is only used for specials.';
     const note = h('p', { class: 'bad', role: 'status' });
     const own = h('div');
+    let { mediaId } = item ?? {};
+    const picture = h('div', { class: 'row item-picture' });
+    const drawPicture = () => picture.replaceChildren(...[
+      mediaId && thumbnail({ mediaId }),
+      h('button', { type: 'button', class: 'small', onclick: async () => {
+        const chosen = await chooseMedia('image');
+        if (chosen) { mediaId = chosen.id; drawPicture(); }
+      } }, mediaId ? 'Change picture' : 'Choose a picture'),
+      mediaId && h('button', { type: 'button', class: 'small', onclick: () => { mediaId = undefined; drawPicture(); } }, 'Remove it'),
+    ].filter(Boolean));
+    drawPicture();
     const addField = (name, value = '') => own.append(h('label', { class: 'field' }, h('span', {}, name), h('input', { value, 'data-field': name })));
     for (const name of customFields()) addField(name, valueOf(item ?? {}, name));
     const newField = async () => {
@@ -106,6 +143,7 @@ function editItem(item) {
       const saved = Object.fromEntries(values);
       const fields = [...own.querySelectorAll('input')].filter(box => box.value.trim() !== '').map(box => [box.dataset.field, box.value.trim()]);
       if (fields.length) saved.fields = Object.fromEntries(fields);
+      if (mediaId) saved.mediaId = mediaId;
       try {
         const { data } = await api('PUT', `items/${encodeURIComponent(saved.id)}`, saved, item ? {} : { 'If-None-Match': '*' });
         await loadItems();
@@ -113,6 +151,7 @@ function editItem(item) {
       } catch (error) { note.textContent = error.message; }
     } },
       Object.entries(boxes).map(([name, box]) => h('label', { class: 'field' }, h('span', {}, labels[name]), box)),
+      h('div', { class: 'field' }, h('span', {}, 'Picture'), picture),
       own,
       h('div', { class: 'row' }, h('button', { type: 'button', class: 'small', title: 'Your own, such as Calories or Spice level', onclick: newField }, 'Add a field')),
       h('datalist', { id: 'item-categories' }, categories().map(value => h('option', { value }))),
@@ -128,8 +167,8 @@ export async function chooseItem() {
     const list = h('div', { class: 'item-list' });
     const draw = () => {
       const found = shown(search);
-      list.replaceChildren(...found.map(item => h('button', { 'data-item': item.id, onclick: () => close(item) },
-        h('span', {}, item.name, h('small', {}, [item.id, item.category].filter(Boolean).join(', '))), h('span', {}, money(item.price)))));
+      list.replaceChildren(...found.map(item => h('button', { 'data-item': item.id, onclick: () => close(item) }, items.some(i => i.mediaId) && thumbnail(item),
+        h('span', { class: 'name' }, item.name, h('small', {}, [item.id, item.category].filter(Boolean).join(', '))), h('span', {}, money(item.price)))));
       if (!found.length) list.append(h('p', { class: 'quiet' }, items.length ? 'Nothing matches.' : 'There are no items yet. Add your first one below.'));
     };
     const search = searchBox(draw);
@@ -235,7 +274,7 @@ export async function showItems(changed) {
     const draw = () => {
       const found = shown(search);
       body.replaceChildren(...found.map(item => h('tr', { 'data-item': item.id },
-        h('td', { class: 'quiet' }, item.id), h('td', {}, item.name, item.size && h('span', { class: 'quiet' }, ` ${item.size}`)), h('td', {}, item.category ?? ''),
+        h('td', { class: 'quiet' }, item.id), h('td', {}, items.some(i => i.mediaId) && thumbnail(item), item.name, item.size && h('span', { class: 'quiet' }, ` ${item.size}`)), h('td', {}, item.category ?? ''),
         h('td', { class: 'money' }, money(item.price)), h('td', { class: 'money' }, money(item.salePrice), (item.saleStart || item.saleEnd) && h('div', { class: 'quiet' }, describeWhen({ startDate: item.saleStart, endDate: item.saleEnd }))),
         h('td', {}, h('button', { class: 'small', 'aria-label': `Change ${item.name}`, onclick: attempt(async () => { if (await editItem(item)) await refresh(`${item.name} is saved.`); }) }, 'Change'), ' ',
           h('button', { class: 'small danger', 'aria-label': `Delete ${item.name}`, onclick: attempt(async () => {

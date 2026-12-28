@@ -12,7 +12,18 @@ public static class ItemFiller
 
     /// <summary>True if the deck has a place where this special shows.</summary>
     public static bool Shows(Deck deck, Special special) =>
-        deck.Slides.Any(s => s.Elements.Any(e => e.Special == true && (e.SpecialKind is null || string.Equals(e.SpecialKind, special.Kind, StringComparison.OrdinalIgnoreCase))));
+        deck.Slides.Any(s => s.Elements.Any(e => Shows(e, special)));
+
+    private static bool Shows(Element element, Special special) =>
+        element.Special == true && (element.SpecialKind is null || string.Equals(element.SpecialKind, special.Kind, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The item pictures that a deck can show, now or during a later special.</summary>
+    public static IEnumerable<string> PictureIds(Deck deck, IReadOnlyCollection<Item> items, IReadOnlyCollection<Special> specials)
+    {
+        var images = deck.Slides.SelectMany(s => s.Elements).Where(e => e.Type == "image" || e.Style.Picture is not null).ToList();
+        var ids = images.Select(e => e.ItemId).Concat(specials.Where(s => images.Exists(e => Shows(e, s))).Select(s => s.ItemId)).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return items.Where(i => ids.Contains(i.Id)).Select(i => i.MediaId).OfType<string>().Distinct();
+    }
 
     public static IEnumerable<string> ItemIds(Deck deck) => deck.Slides.SelectMany(s => s.Elements).Select(e => e.ItemId).OfType<string>().Distinct();
 
@@ -69,6 +80,12 @@ public static class ItemFiller
             return element;
         }
 
+        if (element.Type == "image")
+        {
+            if (linked.MediaId is null) errors.Add($"{at}: {linked.Name} has no picture.");
+            return element with { ItemId = null, MediaId = linked.MediaId };
+        }
+
         string Text(string text)
         {
             foreach (var name in Fields(text).Where(f => ItemFields.Value(linked, f) is null)) errors.Add(isKnown(name) ? $"{at}: {linked.Name} has no {Label(name)}." : $"{at}: items have no '{name}'.");
@@ -79,6 +96,8 @@ public static class ItemFiller
         return element with
         {
             ItemId = null,
+            // Unlike an image, the text is still worth showing without a picture.
+            MediaId = element.Style.Picture is null ? element.MediaId : linked.MediaId,
             Text = element.Text is null ? null : Text(element.Text),
             Runs = element.Runs is null ? null : [.. element.Runs.Where((r, i) => i == 0 || !IsOptional(r)).Select(r => r with { Text = Text(r.Text) })],
         };

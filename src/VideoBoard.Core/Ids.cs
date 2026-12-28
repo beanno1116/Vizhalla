@@ -29,6 +29,8 @@ public static partial class Ids
 
     public static bool IsValidFont(string? id) => IsValidMedia(id) && Path.GetExtension(id) is (".woff2" or ".woff" or ".ttf" or ".otf");
 
+    public static bool IsValidPicture(string? id) => IsValidMedia(id) && Path.GetExtension(id) is (".png" or ".jpg" or ".gif" or ".webp");
+
     /// <summary>Media ids are the file's SHA-256 plus its extension.</summary>
     public static bool IsValidMedia(string? id) => id is not null && Media().IsMatch(id);
 }

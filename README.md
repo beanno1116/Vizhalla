@@ -1,5 +1,7 @@
 # GLDS Video Board
 
+[![CI](https://github.com/beanno1116/Vizhalla/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/beanno1116/Vizhalla/actions/workflows/ci.yml)
+
 Menu, sale and announcement slides for store screens. One board server runs in the store. Each screen has a small player that keeps its own copy of the slides, so it keeps playing when the network or the server is down.
 
 | Folder | What it is |
@@ -87,6 +89,15 @@ Press **Items** to keep a list of what the store sells: code, name, category, pr
 - Screens keep their prices until you press **Update prices on screens** in the item list. That only changes item values. Slides you're still editing aren't published. **Deploy** sends the current prices too.
 - A line below that shows something an item doesn't have, such as a description, is left out for that item.
 - An item that a slide or screen is linked to can't be deleted.
+
+**Pictures**
+
+- Give an item a picture in its window, under **Picture**.
+- **Item picture** in the **Media** menu puts it on a slide. If you change the item's picture later, it changes on every slide.
+- **Special's picture** shows the picture of whatever is on special. It's hidden when there is no special, or when its item has no picture. With several at once it shows the first that has one.
+- **Left of the text**, under **Picture** in the settings of a text or menu item, puts the picture beside the name, centered on the whole item. A linked item brings its own picture. For other text you choose one. Select several to turn it on for all of them.
+- An image you already have can be linked too, with **Link to an item** or **Link to today's special** in its settings.
+- Screens get new pictures with **Update prices on screens** or **Deploy**, like prices.
 
 ### Sales and daily specials
 
@@ -184,11 +195,12 @@ Invoke-RestMethod "$board/deploy" -Method Post -Headers $key -ContentType "appli
 - `glow` and `outline` make neon-style headings. `backgroundGradient` blends two colors behind a slide.
 - `animation.enter` plays once and `animation.loop` repeats. A piece in `runs` can have its own `loop`.
 - Oswald is built in, and uploaded fonts are sent to the screens. Any other font must be installed on the screen's computer.
-- `itemId` links a `text` element to an item. `itemsFrom` fills a `table` with a category, instead of `rows`. The server replaces both with plain text when it deploys, so players never see them.
+- `itemId` links a `text` element to an item, or makes an `image` show the item's picture. `itemsFrom` fills a `table` with a category, instead of `rows`. The server replaces both with plain text when it deploys, so players never see them.
 - `when` on a slide limits when it shows: `days` (`mon` to `sun`), `from`, `to` (`18:30`), `startDate` and `endDate` (`2026-12-31`). A screen's `schedule` is a list of `deckId` and `when`.
 - Element types: `text`, `image`, `video`, `table`, `qr`, `section`, `shape`.
 - `shape` is one of `square`, `circle`, `triangle`, `diamond`, `polygon`, `star`, `burst`, `heart`, `tag`, `arrow`, `bubble`, `ribbon`. `points` and `depth` adjust it. `borderColor`, `borderWidth` and `rotate` go in its style.
-- `special` on a `text` or `shape` element shows the special of the moment, and `specialKind` limits it to one kind. `needsSpecial` skips a slide without one. `sale` in the style, `only`, leaves out the regular price.
+- `picture` in the style of a `text` element, `left`, puts a picture beside it: the linked item's, or the element's own `mediaId`. `pictureSize` is a percentage of the screen's shorter side.
+- `special` on a `text`, `shape` or `image` element shows the special of the moment, and `specialKind` limits it to one kind. `needsSpecial` skips a slide without one. `sale` in the style, `only`, leaves out the regular price.
 - `list` in the style of a `text` element, `bullet` or `number`, makes every line an entry.
 - Transitions: `none`, `fade`, `slide-left`, `slide-up`, `zoom`.
 
@@ -214,6 +226,17 @@ node tests/e2e/schedule.mjs
 node tests/e2e/specials.mjs
 node tests/e2e/week.mjs
 node tests/e2e/backup.mjs
+node tests/e2e/pictures.mjs
 ```
 
-The last eight need a Debug build, Node, Playwright, ffmpeg and Chrome. Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`.
+The last nine need a Debug build, Node, Playwright, ffmpeg and Chrome. Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`.
+
+GitHub runs all of these on every pull request to `master`, on Linux and the first one also on Windows. After a merge it updates this table:
+
+<!-- coverage -->
+
+The first merge fills this in.
+
+<!-- /coverage -->
+
+It counts what `dotnet test` runs of the C# code. The browser tests, which cover the editor and the slides, aren't counted.

@@ -3,7 +3,7 @@ import { around, round } from './canvas.js';
 import { fontStyle, uploadedFonts } from './fonts.js';
 import { SHAPES } from './shapes.js';
 import { whenEditor } from './when.js';
-import { categories, fillElement, findItem, linkText, linkToSpecial, placeholders, specialKinds, unlink } from './items.js';
+import { categories, fillElement, findItem, linkPicture, linkPictureToSpecial, linkText, linkToSpecial, placeholders, specialKinds, unlink } from './items.js';
 
 const FONTS = [['', 'Standard'], ['Oswald, sans-serif', 'Oswald (narrow)'], ['Impact, sans-serif', 'Impact'], ['Arial, sans-serif', 'Arial'], ['Verdana, sans-serif', 'Verdana'], ['Georgia, serif', 'Georgia']];
 const TRANSITIONS = [['none', 'None'], ['fade', 'Fade'], ['slide-left', 'Slide left'], ['slide-up', 'Slide up'], ['zoom', 'Zoom']];
@@ -13,6 +13,8 @@ export const TYPE_NAMES = { text: 'Text', image: 'Image', video: 'Video', table:
 export const hasLetters = e => ['text', 'table', 'shape'].includes(e.type);
 
 export const describe = element => {
+  if (element.type === 'image' && element.special) return "Image: today's special";
+  if (element.type === 'image' && element.itemId) return `Image: ${findItem(element.itemId)?.name ?? element.itemId}`;
   const e = fillElement(element);
   const text = e.runs?.map(r => (r.newLine ? ' ' : '') + r.text).join('') ?? e.text ?? (e.type === 'table' ? e.rows?.[0]?.join(' ') : '');
   return `${SHAPES[e.shape]?.name ?? TYPE_NAMES[e.type] ?? e.type}${text ? `: ${text.replace(/\s+/g, ' ').slice(0, 40)}` : ''}`;
@@ -22,7 +24,7 @@ export const describe = element => {
 export class Inspector {
   #root; #store; #actions;
 
-  /** @param actions { chooseMedia(kind), chooseItem(), openSpecials(), duplicate(), remove(), lock(), unlock(), play(elements) } */
+  /** @param actions { chooseMedia(kind), chooseItem(), choosePicture(item), openSpecials(), duplicate(), remove(), lock(), unlock(), play(elements) } */
   constructor(root, store, actions) {
     this.#root = root;
     this.#store = store;
@@ -60,6 +62,7 @@ export class Inspector {
         h('button', { class: 'small danger', onclick: this.#actions.remove }, 'Delete')),
       this.#locked(elements),
       single ? this.#content(first) : this.#arrange(),
+      has('text') && this.#pictureBeside(first, single),
       elements.every(hasLetters) && this.#type(first, has('text', 'shape')),
       this.#animation(first, elements),
       this.#box(first, has('image', 'video'), has('shape')),
@@ -91,12 +94,13 @@ export class Inspector {
       case 'qr': return [area('Link or text', element.text, value => this.#set('text', e => { e.text = value; }))];
       case 'table': return [this.#tableSource(element), ...(element.itemsFrom ? this.#itemTable(element) : this.#table(element))];
       case 'image': case 'video': return [
-        h('div', { class: 'row' }, h('button', { onclick: async () => {
+        element.type === 'image' && this.#pictureLink(element),
+        !element.itemId && !element.special && h('div', { class: 'row' }, h('button', { onclick: async () => {
           const item = await this.#actions.chooseMedia(element.type);
           if (item) this.#set('media', e => { e.mediaId = item.id; }, false);
         } }, `Change ${element.type}`)),
         select('Fit', element.fit ?? 'contain', [['contain', 'Show all of it'], ['cover', 'Fill the box, crop edges'], ['fill', 'Stretch']], value => this.#set('fit', e => { e.fit = value; }, false)),
-      ];
+      ].flat();
       default: return [];
     }
   }
@@ -126,6 +130,57 @@ export class Inspector {
         h('button', { class: 'small', onclick: pick }, 'Change item'),
         h('button', { class: 'small', title: 'Keeps the text as it is now', onclick: () => this.#set('item', unlink, false) }, 'Unlink')),
       h('p', { class: 'quiet' }, `Filled in from the item: ${placeholders()}`),
+    ];
+  }
+
+  /** The picture at the left of a menu item. */
+  #pictureBeside(element, single) {
+    const { style = {}, itemId, special } = element;
+    const item = itemId && findItem(itemId);
+    const change = (text, onclick) => h('div', { class: 'row' }, h('button', { class: 'small', onclick }, text));
+    return [
+      h('h2', {}, 'Picture'),
+      check('Left of the text', !!style.picture, on => this.#set('picture', e => {
+        assign(e.style ??= {}, 'picture', on ? 'left' : undefined);
+        if (!on) { delete e.style.pictureSize; delete e.mediaId; }
+      }, false)),
+      style.picture && [
+        number('Picture size', style.pictureSize ?? 12, { min: 1, max: 100, step: 0.5 }, value => this.#style('pictureSize', value)),
+        single && special && h('p', { class: 'quiet' }, "It's the picture of the item that's on special, if it has one."),
+        single && item && [
+          !item.mediaId && h('p', { class: 'bad' }, `${item.name} has no picture yet`),
+          change(item.mediaId ? "Change the item's picture" : 'Choose its picture', () => this.#actions.choosePicture(item)),
+        ],
+        single && !itemId && !special && change(element.mediaId ? 'Change picture' : 'Choose a picture', async () => {
+          const chosen = await this.#actions.chooseMedia('image');
+          if (chosen) this.#set('picture', e => { e.mediaId = chosen.id; }, false);
+        }),
+      ],
+    ].flat(Infinity);
+  }
+
+  #pictureLink(element) {
+    const pick = async () => {
+      const item = await this.#actions.chooseItem();
+      if (item) this.#set('item', e => linkPicture(e, item.id), false);
+    };
+    const button = (text, onclick, title) => h('button', { class: 'small', onclick, title }, text);
+    const unlinkButton = fillElement(element).mediaId && button('Unlink', () => this.#set('item', unlink, false), 'Keeps the picture that shows now');
+    if (element.special) return [
+      h('p', {}, "Shows the picture of today's special"),
+      this.#specialKind(element),
+      h('div', { class: 'row' }, button('Set the specials', this.#actions.openSpecials), button('Link to one item', pick), unlinkButton),
+      h('p', { class: 'quiet' }, 'Without a special, or when its item has no picture, this is hidden. With several at once it shows the first that has a picture.'),
+    ];
+    if (!element.itemId) return [h('div', { class: 'row' },
+      button('Link to an item', pick, 'Shows the picture from your item list'),
+      button("Link to today's special", () => this.#set('item', linkPictureToSpecial, false), 'Shows the picture of whatever the special is at that moment'))];
+    const item = findItem(element.itemId);
+    return [
+      h('p', { class: item?.mediaId ? null : 'bad' }, !item ? `Item ${element.itemId} doesn't exist anymore` : item.mediaId ? `Shows the picture of ${item.name}` : `${item.name} has no picture yet`),
+      h('div', { class: 'row' },
+        item && button(item.mediaId ? "Change the item's picture" : 'Choose its picture', () => this.#actions.choosePicture(item), 'It changes everywhere this item is shown'),
+        button('Change item', pick), unlinkButton),
     ];
   }
 

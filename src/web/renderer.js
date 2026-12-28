@@ -95,16 +95,16 @@ const CONTENT = {
     turn.append(label);
     return turn;
   },
-  text(element) {
+  text(element, mediaUrl) {
     const text = document.createElement('div');
     text.className = 'text';
     if (!element.runs?.length) {
       const kind = { bullet: 'ul', number: 'ol' }[element.style?.list];
-      if (!kind) { text.textContent = element.text; return text; }
+      if (!kind) { text.append(beside(element, element.mediaId, mediaUrl, [element.text])); return text; }
       // Every line is an entry.
       const list = document.createElement(kind);
       for (const entry of element.text.split('\n').filter(line => line.trim())) list.append(Object.assign(document.createElement('li'), { textContent: entry }));
-      text.append(list);
+      text.append(beside(element, element.mediaId, mediaUrl, [list]));
       return text;
     }
     const lines = [];
@@ -118,10 +118,8 @@ const CONTENT = {
       lines.at(-1).push([span, run]);
     }
     const spread = element.style?.spread;
-    if (lines.length === 1 && !(spread && lines[0].length > 1)) text.append(...lines[0].map(([span]) => span));
-    else for (const pieces of lines) {
+    const drawLine = pieces => {
       const line = document.createElement('div');
-      if (pieces[0][1].gap) line.style.marginTop = '0.35em';
       const spans = pieces.map(([span]) => span);
       // A line of small text should be as low as that text, not as high as the element's own size.
       if (pieces.every(([, run]) => run.fontSize)) line.style.fontSize = `${Math.max(...pieces.map(([, run]) => run.fontSize))}cqmin`;
@@ -131,8 +129,26 @@ const CONTENT = {
         start.append(...spans.slice(0, -1));
         line.append(start, spans.at(-1));
       } else line.append(...spans);
-      text.append(line);
+      return line;
+    };
+    if (lines.length === 1 && !(spread && lines[0].length > 1)) {
+      text.append(beside(element, element.mediaId, mediaUrl, lines[0].map(([span]) => span)));
+      return text;
     }
+    // Several specials in one element each start with a gap.
+    const parts = [];
+    for (const pieces of lines) {
+      if (!parts.length || pieces[0][1].gap) parts.push([]);
+      parts.at(-1).push(pieces);
+    }
+    parts.forEach((part, i) => {
+      const drawn = beside(element, parts.length === 1 ? element.mediaId : part[0][0][1].mediaId, mediaUrl, part.map(drawLine));
+      if (i === 0) { text.append(drawn); return; }
+      const below = document.createElement('div');
+      below.style.marginTop = '0.35em';
+      below.append(drawn);
+      text.append(below);
+    });
     return text;
   },
   image: fitted,
@@ -165,6 +181,22 @@ const CONTENT = {
   },
 };
 
+/** The content, with a picture at its left if the element asks for one. The picture is centered on the content. */
+function beside({ style, h }, mediaId, mediaUrl, content) {
+  const all = document.createDocumentFragment();
+  if (!style?.picture || !mediaId) { all.append(...content); return all; }
+  const line = document.createElement('div');
+  line.className = 'pictured';
+  const picture = media(mediaId, mediaUrl);
+  // Never higher than the element itself.
+  line.style.setProperty('--picture', `min(${style.pictureSize ?? 12}cqmin, ${h}cqh - ${2 * (style.padding ?? 0)}cqmin)`);
+  const words = document.createElement('div');
+  words.append(...content);
+  line.append(picture, words);
+  all.append(line);
+  return all;
+}
+
 function row(cells, tag) {
   const tr = document.createElement('tr');
   for (const value of cells) {
@@ -187,6 +219,8 @@ function write(node, { text, parts }) {
 }
 
 function fitted(element, mediaUrl) {
+  // Only while editing. A deck with an item that lacks its picture can't be deployed.
+  if (!element.mediaId) return Object.assign(document.createElement('div'), { className: 'no-picture', textContent: 'No picture yet' });
   const node = media(element.mediaId, mediaUrl);
   node.style.objectFit = element.fit ?? 'contain';
   return node;

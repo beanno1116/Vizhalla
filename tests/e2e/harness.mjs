@@ -71,7 +71,7 @@ export function check(what, ok) {
   console.log(`ok  ${what}`);
 }
 
-const GROUPS = { Text: ['Text', 'Heading', 'Paragraph'], List: ['Unordered list', 'Ordered list', 'From item list', 'Item + price', 'Menu item', "Today's special"], Media: ['Image', 'Video', 'GIF'], Layout: ['Table'] };
+const GROUPS = { Text: ['Text', 'Heading', 'Paragraph'], List: ['Unordered list', 'Ordered list', 'From item list', 'Item + price', 'Menu item', "Today's special"], Media: ['Image', 'Video', 'GIF', 'Item picture', "Special's picture"], Layout: ['Table'] };
 /** Adds something to the slide from the menus above it. */
 export async function insertTool(page, name) {
   const group = Object.keys(GROUPS).find(key => GROUPS[key].includes(name)) ?? 'Shapes';
