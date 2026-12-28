@@ -1,5 +1,6 @@
 import { mediaUrl } from './api.js';
 import { h } from './dom.js';
+import { fillElement } from './items.js';
 import { animate, renderElement, renderSlide } from './renderer.js';
 
 const SNAP_PX = 6;
@@ -56,7 +57,7 @@ export class Canvas {
     // Only redraw what changed, so a video doesn't restart when something else moves.
     const kept = new Map();
     let before = this.#background.node.querySelector(':scope > .backdrop');
-    for (const element of elements) {
+    for (const element of elements.map(fillElement)) {
       const { x, y, w, h: height, ...look } = element;
       const lookJson = JSON.stringify(look);
       let entry = this.#nodes.get(element.id);

@@ -104,6 +104,12 @@ public sealed class ServerTests : IDisposable
     [InlineData("POST", "/api/media")]
     [InlineData("DELETE", "/api/media/x")]
     [InlineData("POST", "/api/deploy")]
+    [InlineData("GET", "/api/items")]
+    [InlineData("PUT", "/api/items/x")]
+    [InlineData("DELETE", "/api/items/x")]
+    [InlineData("GET", "/api/item-updates")]
+    [InlineData("POST", "/api/item-import")]
+    [InlineData("POST", "/api/item-updates")]
     public async Task Editing_needs_the_key(string method, string path)
     {
         var request = new HttpRequestMessage(new HttpMethod(method), path);

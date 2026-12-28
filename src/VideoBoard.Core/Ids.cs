@@ -19,6 +19,14 @@ public static partial class Ids
 
     public static bool IsValid(string? id) => id is not null && Id().IsMatch(id) && !Reserved().IsMatch(id);
 
+    public const string ItemRule = "1 to 64 letters, digits, dots, hyphens or underscores, starting with a letter or digit";
+
+    [GeneratedRegex(@"\A[A-Za-z0-9][A-Za-z0-9._-]{0,63}\z")]
+    private static partial Regex ItemCode();
+
+    /// <summary>Item codes never become file names, so they can be looser than other ids.</summary>
+    public static bool IsValidItem(string? id) => id is not null && ItemCode().IsMatch(id);
+
     public static bool IsValidFont(string? id) => IsValidMedia(id) && Path.GetExtension(id) is (".woff2" or ".woff" or ".ttf" or ".otf");
 
     /// <summary>Media ids are the file's SHA-256 plus its extension.</summary>

@@ -1,6 +1,7 @@
 import { h } from './dom.js';
 import { around, round } from './canvas.js';
 import { fontStyle, uploadedFonts } from './fonts.js';
+import { categories, fillElement, findItem, linkText, placeholders, unlink } from './items.js';
 
 const FONTS = [['', 'Standard'], ['Oswald, sans-serif', 'Oswald (narrow)'], ['Impact, sans-serif', 'Impact'], ['Arial, sans-serif', 'Arial'], ['Verdana, sans-serif', 'Verdana'], ['Georgia, serif', 'Georgia']];
 const TRANSITIONS = [['none', 'None'], ['fade', 'Fade'], ['slide-left', 'Slide left'], ['slide-up', 'Slide up'], ['zoom', 'Zoom']];
@@ -8,8 +9,9 @@ const ENTRANCES = [['', 'None'], ['fade', 'Fade in'], ['from-left', 'Slide from 
 const LOOPS = [['', 'None'], ['pulse', 'Pulse'], ['float', 'Float'], ['sway', 'Sway'], ['flicker', 'Neon flicker'], ['blink', 'Blink'], ['shake', 'Shake'], ['spin', 'Spin']];
 export const TYPE_NAMES = { text: 'Text', image: 'Image', video: 'Video', table: 'Table', qr: 'QR code', section: 'Box' };
 
-export const describe = e => {
-  const text = e.runs?.map(r => r.text).join('') ?? e.text ?? (e.type === 'table' ? e.rows[0]?.join(' ') : '');
+export const describe = element => {
+  const e = fillElement(element);
+  const text = e.runs?.map(r => r.text).join('') ?? e.text ?? (e.type === 'table' ? e.rows?.[0]?.join(' ') : '');
   return `${TYPE_NAMES[e.type] ?? e.type}${text ? `: ${text.replace(/\s+/g, ' ').slice(0, 40)}` : ''}`;
 };
 
@@ -17,7 +19,7 @@ export const describe = e => {
 export class Inspector {
   #root; #store; #actions;
 
-  /** @param actions { chooseMedia(kind), duplicate(), remove(), play(elements) } */
+  /** @param actions { chooseMedia(kind), chooseItem(), duplicate(), remove(), play(elements) } */
   constructor(root, store, actions) {
     this.#root = root;
     this.#store = store;
@@ -63,9 +65,9 @@ export class Inspector {
 
   #content(element) {
     switch (element.type) {
-      case 'text': return this.#text(element);
+      case 'text': return [...this.#link(element), ...this.#text(element)];
       case 'qr': return [area('Link or text', element.text, value => this.#set('text', e => { e.text = value; }))];
-      case 'table': return this.#table(element);
+      case 'table': return [this.#tableSource(element), ...(element.itemsFrom ? this.#itemTable(element) : this.#table(element))];
       case 'image': case 'video': return [
         h('div', { class: 'row' }, h('button', { onclick: async () => {
           const item = await this.#actions.chooseMedia(element.type);
@@ -75,6 +77,57 @@ export class Inspector {
       ];
       default: return [];
     }
+  }
+
+  #link(element) {
+    const pick = async () => {
+      const item = await this.#actions.chooseItem();
+      if (item) this.#set('item', e => linkText(e, item.id), false);
+    };
+    if (!element.itemId) return [h('div', { class: 'row' }, h('button', { class: 'small', title: 'Shows the name and price from your item list', onclick: pick }, 'Link to an item'))];
+    const item = findItem(element.itemId);
+    return [
+      h('p', { class: item ? null : 'bad' }, item ? `Linked to ${item.name}` : `Item ${element.itemId} doesn't exist anymore`),
+      h('div', { class: 'row' },
+        h('button', { class: 'small', onclick: pick }, 'Change item'),
+        h('button', { class: 'small', title: 'Keeps the text as it is now', onclick: () => this.#set('item', unlink, false) }, 'Unlink')),
+      h('p', { class: 'quiet' }, `Filled in from the item: ${placeholders()}`),
+    ];
+  }
+
+  #tableSource(element) {
+    const { itemsFrom } = element;
+    const names = categories();
+    if (itemsFrom && !names.some(name => name.toLowerCase() === itemsFrom.category.toLowerCase())) names.push(itemsFrom.category);
+    const current = names.find(name => name.toLowerCase() === itemsFrom?.category.toLowerCase()) ?? '';
+    return select('Rows', current, [['', 'Typed in here'], ...names.map(name => [name, `All in ${name}`])], category => this.#set('source', e => {
+      if (!category) {
+        unlink(e);
+        if (!e.rows.length) e.rows = [['', '']];
+      } else {
+        e.itemsFrom = { cells: ['{name}', '{price}'], sort: 'name', ...e.itemsFrom, category };
+        delete e.rows;
+        if (e.columns) e.columns.length = Math.min(e.columns.length, e.itemsFrom.cells.length);
+      }
+    }, false));
+  }
+
+  #itemTable(element) {
+    const { cells, sort } = element.itemsFrom;
+    const box = (label, value, edit) => h('input', { value: value ?? '', 'aria-label': label, oninput: event => this.#set(label, e => edit(e, event.target.value)) });
+    const grid = h('div', { class: 'table-grid' },
+      element.columns && cells.map((_, c) => box(`Heading ${c + 1}`, element.columns[c], (e, v) => { while (e.columns.length < c) e.columns.push(''); e.columns[c] = v; })),
+      cells.map((cell, c) => box(`Column ${c + 1}`, cell, (e, v) => { e.itemsFrom.cells[c] = v; })));
+    grid.style.gridTemplateColumns = `repeat(${cells.length}, minmax(0, 1fr))`;
+    return [
+      select('Order', sort ?? 'name', [['name', 'By name'], ['price', 'By price, lowest first']], value => this.#set('sort', e => { e.itemsFrom.sort = value; }, false)),
+      h('h2', {}, 'Columns'), grid,
+      h('p', { class: 'quiet' }, `Filled in from each item: ${placeholders()}`),
+      h('div', { class: 'row' },
+        h('button', { class: 'small', onclick: () => this.#set('columns', e => { e.itemsFrom.cells.push(''); e.columns?.push(''); }, false) }, 'Add column'),
+        cells.length > 1 && h('button', { class: 'small', onclick: () => this.#set('columns', e => { e.itemsFrom.cells.pop(); if (e.columns) e.columns.length = Math.min(e.columns.length, e.itemsFrom.cells.length); }, false) }, 'Remove column')),
+      check('Heading row', !!element.columns, on => this.#set('columns', e => { if (on) e.columns = cells.map(() => ''); else delete e.columns; }, false)),
+    ];
   }
 
   #text(element) {

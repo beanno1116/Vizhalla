@@ -7,6 +7,6 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.*" />
     <ProjectReference Include="../../src/VideoBoard.Server/VideoBoard.Server.csproj" />
     <ProjectReference Include="../../src/VideoBoard.Player/VideoBoard.Player.csproj" Aliases="player" />
-    <None Include="../../samples/*.json" LinkBase="samples" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../samples/*.json;../../samples/*.csv;../../samples/*.xml" LinkBase="samples" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

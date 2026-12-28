@@ -2,6 +2,7 @@ import { api, idFrom, isFont, isVideo, mediaUrl, upload } from './api.js';
 import { around, Canvas, round } from './canvas.js';
 import { askDialog, confirmDialog, h, openDialog } from './dom.js';
 import { fontStyle, loadFonts, uploadedFonts } from './fonts.js';
+import { chooseItem, fillSlide, loadItems, showItems } from './items.js';
 import { Inspector } from './inspector.js';
 import { enter, renderSlide, whenReady } from './renderer.js';
 import { DeckStore, newId } from './store.js';
@@ -10,7 +11,7 @@ const SHAPES = [['16/9', 'Wide screen (16:9)'], ['9/16', 'Upright screen (9:16)'
 const $ = id => document.getElementById(id);
 const store = new DeckStore();
 const canvas = new Canvas($('viewport'), store);
-const inspector = new Inspector($('inspector'), store, { chooseMedia, duplicate, remove, play: elements => canvas.play(elements) });
+const inspector = new Inspector($('inspector'), store, { chooseMedia, chooseItem: pickItem, duplicate, remove, play: elements => canvas.play(elements) });
 let decks = [];
 let clipboard = [];
 
@@ -39,6 +40,7 @@ $('bar').append(deckPicker, deckName,
   h('button', { onclick: guard(newDeck) }, 'New'),
   h('button', { onclick: guard(copyDeck) }, 'Copy'),
   h('button', { class: 'danger', onclick: guard(deleteDeck) }, 'Delete'),
+  h('button', { title: 'Your items and their prices', onclick: guard(async () => { await store.save(); await showItems(redraw); }) }, 'Items'),
   undoButton, redoButton, status, h('span', { class: 'space' }), shape,
   h('button', { onclick: guard(preview) }, 'Preview'),
   h('button', { class: 'primary', onclick: guard(showScreens) }, 'Deploy'));
@@ -92,6 +94,7 @@ async function deleteDeck() {
 
 async function openFirst() {
   await loadFonts();
+  await loadItems();
   await refreshDecks();
   const last = localStorage.getItem('board-deck');
   const id = decks.find(d => d.id === last)?.id ?? decks[0]?.id;
@@ -99,6 +102,26 @@ async function openFirst() {
 }
 
 // ---- Adding items
+
+/** Shows the slides again after item values changed. */
+function redraw() {
+  canvas.render();
+  inspector.render();
+  renderSlides(true);
+}
+
+async function pickItem() {
+  // Save first, so the server knows which items this deck uses.
+  await store.save().catch(() => {});
+  const item = await chooseItem();
+  redraw();
+  return item;
+}
+
+async function addMenuItem() {
+  const item = await pickItem();
+  if (item) add({ type: 'text', x: 5, y: 25, w: 40, h: 8, itemId: item.id, runs: [{ text: '{name}' }, { text: '  {price}', color: '#ff3b5c', fontSize: 3.5 }], style: { fontSize: 5, fontFamily: 'Oswald, sans-serif', verticalAlign: 'middle' } });
+}
 
 function add(element, { ratio } = {}) {
   const { slide, selected } = store;
@@ -123,6 +146,7 @@ async function placeMedia(item) {
 const TOOLS = [
   ['Text', () => add({ type: 'text', x: 10, y: 10, w: 40, h: 10, text: 'New text', style: { fontSize: 6, verticalAlign: 'middle' } })],
   ['Heading', () => add({ type: 'text', x: 5, y: 5, w: 40, h: 15, text: 'HEADING', style: { fontSize: 11, fontWeight: 700, fontFamily: 'Oswald, sans-serif', verticalAlign: 'middle', glow: '#e026d9' } })],
+  ['From item list', addMenuItem],
   ['Item + price', () => add({ type: 'text', x: 5, y: 25, w: 40, h: 8, runs: [{ text: 'MENU ITEM' }, { text: '  0.00', color: '#ff3b5c', fontSize: 3.5 }], style: { fontSize: 5, fontFamily: 'Oswald, sans-serif', verticalAlign: 'middle' } })],
   ['Image', () => addMedia('image')],
   ['Video', () => addMedia('video')],
@@ -305,7 +329,7 @@ function renderSlides(force = false) {
 }
 
 function slideRow(slide, index, count) {
-  const stage = h('div', { class: 'stage' }, renderSlide(slide, mediaUrl));
+  const stage = h('div', { class: 'stage' }, renderSlide(fillSlide(slide), mediaUrl));
   stage.style.aspectRatio = 'var(--shape)';
   const name = slide.name || `Slide ${index + 1}`;
   const row = h('li', { draggable: true, 'aria-current': String(slide.id === store.slideId) },
@@ -373,7 +397,7 @@ async function preview() {
   document.addEventListener('fullscreenchange', onFullscreen);
   view.requestFullscreen?.().catch(() => {});
 
-  const slides = structuredClone(store.deck.slides);
+  const slides = store.deck.slides.map(fillSlide);
   for (let i = Math.max(0, slides.findIndex(s => s.id === store.slideId)); playing; i = (i + 1) % slides.length) {
     const root = renderSlide(slides[i], mediaUrl);
     await whenReady(root);

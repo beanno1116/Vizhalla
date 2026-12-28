@@ -71,9 +71,35 @@ public sealed record Element
     public List<string>? Columns { get; init; }
     public List<List<string>>? Rows { get; init; }
 
+    /// <summary>For "text": the item that {name}, {price} and so on in the text stand for.</summary>
+    public string? ItemId { get; init; }
+
+    /// <summary>For "table": fills the rows with a category of items. Used instead of <see cref="Rows"/>.</summary>
+    public ItemSource? ItemsFrom { get; init; }
+
     public ElementStyle Style { get; init; } = new();
     public ElementAnimation? Animation { get; init; }
 }
+
+/// <summary>Something the store sells. Slides link to it, so its price only has to be changed here.</summary>
+public sealed record Item
+{
+    /// <summary>A UPC or the store's own code. Text, because UPCs can start with zeros.</summary>
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string? Category { get; init; }
+    public decimal? Price { get; init; }
+    public decimal? SalePrice { get; init; }
+    public string? Size { get; init; }
+    public string? Description { get; init; }
+
+    /// <summary>The store's own fields, such as "Calories". See <see cref="ItemFields"/>.</summary>
+    public Dictionary<string, string>? Fields { get; init; }
+}
+
+/// <param name="Cells">What goes in each column, such as "{name}" and "${price}".</param>
+/// <param name="Sort">"name" or "price".</param>
+public sealed record ItemSource(string Category, List<string> Cells, string Sort = "name");
 
 public sealed record ElementAnimation
 {
@@ -145,6 +171,12 @@ public sealed record Release
     public string ScreenId { get; init; } = "";
     public DateTimeOffset CreatedAt { get; init; }
     public Deck Deck { get; init; } = new();
+
+    /// <summary>
+    /// The deck before item values were filled in, if it has any. Kept on the server, so prices can be
+    /// updated on a screen without also publishing edits that aren't finished.
+    /// </summary>
+    public Deck? Source { get; init; }
     public List<MediaItem> Media { get; init; } = [];
 }
 

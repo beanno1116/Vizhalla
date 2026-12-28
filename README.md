@@ -63,6 +63,38 @@ Open <http://localhost:5210> for the front menu and <http://localhost:5211> for 
 | Arrow keys | Nudge. Add Shift for bigger steps. |
 | Delete | Remove |
 
+### Items and prices
+
+Press **Items** to keep a list of what the store sells: code, name, category, price, sale price, size and description.
+
+- **From item list** puts an item on the slide. **Link to an item** does the same for a line you already have.
+- **Add a field** in the item window adds a field of your own, such as Calories. Every item then has it, and `{calories}` shows it on a slide.
+- In linked text, `{name}`, `{price}`, `{salePrice}`, `{size}` and `{description}` stand for the item's values. Type around them as you like, such as `2 for ${price}`.
+- A table can show a whole category. Choose it under **Rows**. Items you add to that category later appear by themselves.
+- Screens keep their prices until you press **Update prices on screens** in the item list. That only changes item values. Slides you're still editing aren't published. **Deploy** sends the current prices too.
+- An item that a slide or screen is linked to can't be deleted.
+
+### Item files
+
+**Import a file** reads CSV, JSON or XML and shows what will change before saving anything. `samples/items.csv`, `items.json` and `items.xml` hold the same items in each format.
+
+| Field | Notes |
+| --- | --- |
+| `code` | Needed. A UPC or your own code. `upc` and `id` work too. |
+| `name` | Needed for a new item. |
+| `price`, `sale price` | Such as `8.99`. |
+| `category`, `size`, `description` | Text. |
+| Anything else | Becomes a field of your own. |
+
+- Upper and lower case, spaces, hyphens and underscores make no difference in field names. XML names can't have spaces, so write `Spice_level`.
+- Items are matched by code. A field that the file leaves out stays as it is, so a file with only `code` and `price` updates prices. A field that is there but empty is cleared.
+- Items that aren't in the file are kept.
+- If anything in the file is wrong, nothing is imported.
+- Excel removes the zeros in front of codes when it opens a CSV file. Format that column as text before you type or paste codes.
+- **Download list** saves your items as CSV in this same layout.
+
+A script can send a file to `POST /api/item-import?save=true`. Without `save` it only reports what would change.
+
 ### Animated sample
 
 This adds a deck named "Grill menu, animated" to the editor. It doesn't change what's on your screens.
@@ -100,6 +132,7 @@ Invoke-RestMethod "$board/deploy" -Method Post -Headers $key -ContentType "appli
 - `glow` and `outline` make neon-style headings. `backgroundGradient` blends two colors behind a slide.
 - `animation.enter` plays once and `animation.loop` repeats. A piece in `runs` can have its own `loop`.
 - Oswald is built in, and uploaded fonts are sent to the screens. Any other font must be installed on the screen's computer.
+- `itemId` links a `text` element to an item. `itemsFrom` fills a `table` with a category, instead of `rows`. The server replaces both with plain text when it deploys, so players never see them.
 - Element types: `text`, `image`, `video`, `table`, `qr`, `section`.
 - Transitions: `none`, `fade`, `slide-left`, `slide-up`, `zoom`.
 
@@ -119,6 +152,7 @@ The server uses plain HTTP and listens on the whole store network. The edit key 
 dotnet test
 node tests/e2e/two-screens.mjs
 node tests/e2e/editor.mjs
+node tests/e2e/items.mjs
 ```
 
-The last two need a Debug build, Node, Playwright, ffmpeg and Chrome. Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`.
+The last three need a Debug build, Node, Playwright, ffmpeg and Chrome. Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`.

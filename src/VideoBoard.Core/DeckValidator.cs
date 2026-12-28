@@ -6,6 +6,7 @@ public static class DeckValidator
     public static readonly string[] TransitionTypes = ["none", "fade", "slide-left", "slide-up", "zoom"];
     public static readonly string[] EnterTypes = ["fade", "from-left", "from-right", "from-top", "from-bottom", "zoom", "bounce", "wipe", "spin"];
     public static readonly string[] LoopTypes = ["pulse", "float", "sway", "flicker", "blink", "shake", "spin"];
+    private static readonly string[] ItemSorts = ["name", "price"];
     private static readonly string[] Fits = ["contain", "cover", "fill"];
     private static readonly string[] Aligns = ["left", "center", "right"];
     private static readonly string[] VerticalAligns = ["top", "middle", "bottom"];
@@ -73,14 +74,26 @@ public static class DeckValidator
             case "image" or "video" when e.MediaId is null:
                 errors.Add($"{at}: {e.Type} needs mediaId.");
                 break;
-            case "table" when e.Rows is null:
+            case "table" when e.Rows is null && e.ItemsFrom is null:
                 errors.Add($"{at}: table needs rows.");
+                break;
+            case "table" when e.Rows is not null && e.ItemsFrom is not null:
+                errors.Add($"{at}: use either rows or itemsFrom, not both.");
                 break;
             default:
                 if (!ElementTypes.Contains(e.Type)) errors.Add($"{at}: type must be one of {string.Join(", ", ElementTypes)}.");
                 break;
         }
 
+        if (e.ItemId is not null && e.Type != "text") errors.Add($"{at}: only text can have an itemId.");
+        if (e.ItemId is not null && !Ids.IsValidItem(e.ItemId)) errors.Add($"{at}: itemId must be {Ids.ItemRule}.");
+        if (e.ItemsFrom is { } source)
+        {
+            if (e.Type != "table") errors.Add($"{at}: only a table can have itemsFrom.");
+            if (string.IsNullOrWhiteSpace(source.Category)) errors.Add($"{at}: itemsFrom needs a category.");
+            if (source.Cells.Count == 0) errors.Add($"{at}: itemsFrom needs cells.");
+            OneOf(errors, at, "itemsFrom sort", source.Sort, ItemSorts);
+        }
         OneOf(errors, at, "fit", e.Fit, Fits);
         OneOf(errors, at, "align", e.Style.Align, Aligns);
         OneOf(errors, at, "verticalAlign", e.Style.VerticalAlign, VerticalAligns);

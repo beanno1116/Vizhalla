@@ -24,6 +24,8 @@ builder.Services.Configure<JsonOptions>(o =>
     o.SerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
     o.SerializerOptions.RespectNullableAnnotations = true;
 });
+// Without this, a mistake in a request is only explained in development.
+builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true);
 
 var dataDirectory = BoardPaths.DataDirectory(builder.Configuration["Board:DataDirectory"], builder.Environment.ContentRootPath, "Server");
 builder.Services.AddSingleton(sp => new BoardStore(dataDirectory, sp.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions));
@@ -54,7 +56,7 @@ app.MapGet("/api/screens/{id}/release", async (string id, BoardStore store, Http
     if (await store.GetReleaseAsync(id) is not { } release) return Results.NotFound();
     var tag = $"\"{release.Id}\"";
     context.Response.Headers.ETag = tag;
-    return context.Request.Headers.IfNoneMatch == tag ? Results.StatusCode(304) : Results.Ok(release);
+    return context.Request.Headers.IfNoneMatch == tag ? Results.StatusCode(304) : Results.Ok(release with { Source = null });
 });
 app.MapPost("/api/screens/{id}/heartbeat", async (string id, Heartbeat beat, BoardStore store) =>
 {
@@ -139,6 +141,19 @@ edit.MapPost("/media", async (HttpContext context, BoardStore store, IConfigurat
     if (limit is { IsReadOnly: false }) limit.MaxRequestBodySize = config.GetValue("Board:MaxUploadMegabytes", 500L) * 1024 * 1024;
     return await store.AddMediaAsync(context.Request.Body, Uri.UnescapeDataString(context.Request.Headers["X-File-Name"].ToString()), context.RequestAborted);
 });
+edit.MapGet("/items", (BoardStore store) => store.ListItemsAsync());
+edit.MapPut("/items/{id}", (string id, Item item, BoardStore store, HttpContext context) => store.SaveItemAsync(id, item, context.Request.Headers.IfNoneMatch == "*"));
+edit.MapDelete("/items/{id}", async (string id, BoardStore store) => { await store.DeleteItemAsync(id); return Results.NoContent(); });
+// Reports what an item file would change. With ?save=true it also saves it.
+edit.MapPost("/item-import", async (HttpContext context, BoardStore store, bool save = false) =>
+{
+    var file = new MemoryStream();
+    await context.Request.Body.CopyToAsync(file, context.RequestAborted);
+    return await store.ImportItemsAsync(file.ToArray(), save);
+});
+// Which screens show older prices, and the button that updates them.
+edit.MapGet("/item-updates", (BoardStore store) => store.ScreensWithOldItemsAsync());
+edit.MapPost("/item-updates", async (BoardStore store) => (await store.UpdateItemsOnScreensAsync()).Select(r => new { r.ScreenId, r.Version, r.Id }));
 edit.MapPost("/deploy", async (DeployRequest request, BoardStore store) =>
     (await store.DeployAsync(request.Screens)).Select(r => new { r.ScreenId, r.Version, r.Id }));
 

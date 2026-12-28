@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<items>
+  <item>
+    <code>00012</code>
+    <name>Cheeseburger</name>
+    <category>Grill</category>
+    <price>8.99</price>
+    <description>Beef, cheddar, pickles</description>
+    <Calories>740</Calories>
+  </item>
+  <item>
+    <code>00013</code>
+    <name>Hot dog</name>
+    <category>Grill</category>
+    <price>4.50</price>
+    <salePrice>3.99</salePrice>
+    <size>Foot long</size>
+    <Calories>520</Calories>
+  </item>
+  <item>
+    <code>00014</code>
+    <name>Spicy chicken sandwich</name>
+    <category>Grill</category>
+    <price>9.49</price>
+    <description>Crispy chicken with house hot sauce</description>
+    <Calories>680</Calories>
+    <Spice_level>Hot</Spice_level>
+  </item>
+  <item>
+    <code>00020</code>
+    <name>Lemonade</name>
+    <category>Drinks</category>
+    <price>2.99</price>
+    <size>20 oz</size>
+    <description>Fresh squeezed</description>
+    <Calories>180</Calories>
+  </item>
+</items>

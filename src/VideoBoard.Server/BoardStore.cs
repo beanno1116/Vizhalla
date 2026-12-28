@@ -129,6 +129,7 @@ public sealed class BoardStore
                 ? (await ListScreensAsync()).Where(s => s.DeckId is not null).Select(s => s.Id).ToList()
                 : screenIds.Distinct().ToList();
             if (targets.Count == 0) errors.Add("There are no screens with a deck to deploy.");
+            var items = await ListItemsAsync();
 
             foreach (var screenId in targets)
             {
@@ -136,30 +137,122 @@ public sealed class BoardStore
                 if (screen.DeckId is null || await GetDeckAsync(screen.DeckId) is not { } deck) { errors.Add($"Screen '{screenId}' has no deck."); continue; }
                 if (deck.Slides.Count == 0) { errors.Add($"Deck '{screen.DeckId}' has no slides."); continue; }
 
-                var media = new List<MediaItem>();
-                foreach (var mediaId in DeckValidator.MediaIds(deck))
-                {
-                    if (FindMedia(mediaId) is { } item) media.Add(item);
-                    else errors.Add($"Deck '{screen.DeckId}' uses media '{mediaId}', which isn't uploaded.");
-                }
-
-                var previous = await GetReleaseAsync(screenId);
-                releases.Add(new Release
-                {
-                    Id = Guid.NewGuid().ToString("N"),
-                    Version = (previous?.Version ?? 0) + 1,
-                    ScreenId = screenId,
-                    CreatedAt = DateTimeOffset.UtcNow,
-                    Deck = deck,
-                    Media = media,
-                });
+                releases.Add(await BuildReleaseAsync(screenId, deck, items, errors));
             }
 
-            if (errors.Count > 0) throw new BoardException(400, [.. errors]);
+            if (errors.Count > 0) throw new BoardException(400, [.. errors.Distinct()]);
             foreach (var release in releases) await WriteAsync(PathFor("releases", release.ScreenId), release);
         });
         return releases;
     }
+
+    private async Task<Release> BuildReleaseAsync(string screenId, Deck deck, List<Item> items, List<string> errors)
+    {
+        var media = new List<MediaItem>();
+        foreach (var mediaId in DeckValidator.MediaIds(deck))
+        {
+            if (FindMedia(mediaId) is { } item) media.Add(item);
+            else errors.Add($"Deck '{deck.Name}' uses media '{mediaId}', which isn't uploaded.");
+        }
+        return new Release
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            Version = ((await GetReleaseAsync(screenId))?.Version ?? 0) + 1,
+            ScreenId = screenId,
+            CreatedAt = DateTimeOffset.UtcNow,
+            Deck = ItemFiller.Fill(deck, items, errors),
+            Source = ItemFiller.HasLinks(deck) ? deck : null,
+            Media = media,
+        };
+    }
+
+    public async Task<List<Item>> ListItemsAsync()
+    {
+        if (!File.Exists(ItemsPath)) return [];
+        await using var stream = OpenShared(ItemsPath);
+        return await JsonSerializer.DeserializeAsync<List<Item>>(stream, _json) ?? [];
+    }
+
+    /// <param name="mustBeNew">Refuse if the code is taken, so adding an item can't replace another one.</param>
+    public async Task<Item> SaveItemAsync(string id, Item item, bool mustBeNew)
+    {
+        var saved = ItemFields.Clean(item with { Id = id });
+        if (ItemFields.Validate(saved) is { Count: > 0 } errors) throw new BoardException(400, [.. errors]);
+        await LockedAsync(async () =>
+        {
+            var items = await ListItemsAsync();
+            var index = items.FindIndex(i => SameItem(i.Id, id));
+            if (index >= 0 && mustBeNew) throw new BoardException(412, $"The code {id} is already used by {items[index].Name}.");
+            if (index < 0) items.Add(saved);
+            // Keep the code as it was first written, because slides refer to it.
+            else items[index] = saved = saved with { Id = items[index].Id };
+            await WriteAsync(ItemsPath, items);
+        });
+        return saved;
+    }
+
+    /// <param name="save">False only reports what would change.</param>
+    public async Task<ImportReport> ImportItemsAsync(byte[] file, bool save)
+    {
+        var rows = ItemFile.Read(file);
+        ImportReport? report = null;
+        await LockedAsync(async () =>
+        {
+            (var items, report) = ItemImport.Plan(await ListItemsAsync(), rows);
+            if (!save) return;
+            if (report.Problems.Count > 0) throw new BoardException(400, [.. report.Problems]);
+            await WriteAsync(ItemsPath, items);
+        });
+        return report!;
+    }
+
+    /// <summary>Deletes an item, unless a slide or a screen is linked to it.</summary>
+    public async Task DeleteItemAsync(string id) => await LockedAsync(async () =>
+    {
+        var items = await ListItemsAsync();
+        if (items.RemoveAll(i => SameItem(i.Id, id)) == 0) throw new BoardException(404, "There is no such item.");
+        var users = new List<string>();
+        foreach (var deckId in ListIds("decks").ToList())
+            if (await GetDeckAsync(deckId) is { } deck && ItemFiller.ItemIds(deck).Any(i => SameItem(i, id))) users.Add($"the deck {deck.Name}");
+        // Without the item, prices on these screens could no longer be updated.
+        foreach (var screen in await ListScreensAsync())
+            if (await GetReleaseAsync(screen.Id) is { Source: { } source } && ItemFiller.ItemIds(source).Any(i => SameItem(i, id))) users.Add($"what's playing on {screen.Name}");
+        if (users.Count > 0) throw new BoardException(409, $"This item is used in {string.Join(", ", users)}.");
+        await WriteAsync(ItemsPath, items);
+    });
+
+    /// <summary>The screens that show older item values than the ones saved now.</summary>
+    public async Task<List<Screen>> ScreensWithOldItemsAsync()
+    {
+        var items = await ListItemsAsync();
+        var old = new List<Screen>();
+        foreach (var screen in await ListScreensAsync())
+            if (await GetReleaseAsync(screen.Id) is { Source: { } source } release && !Same(release.Deck, ItemFiller.Fill(source, items, []))) old.Add(screen);
+        return old;
+    }
+
+    /// <summary>
+    /// Puts the current item values on every screen that shows older ones. The slides stay as they were deployed,
+    /// so edits made since then aren't published. As with a deploy, a mistake stops all of it.
+    /// </summary>
+    public async Task<List<Release>> UpdateItemsOnScreensAsync()
+    {
+        var releases = new List<Release>();
+        await LockedAsync(async () =>
+        {
+            var errors = new List<string>();
+            var items = await ListItemsAsync();
+            foreach (var screen in await ScreensWithOldItemsAsync())
+                releases.Add(await BuildReleaseAsync(screen.Id, (await GetReleaseAsync(screen.Id))!.Source!, items, errors));
+            if (errors.Count > 0) throw new BoardException(400, [.. errors.Distinct()]);
+            foreach (var release in releases) await WriteAsync(PathFor("releases", release.ScreenId), release);
+        });
+        return releases;
+    }
+
+    private string ItemsPath => Path.Combine(_root, "items.json");
+    private static bool SameItem(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    private bool Same(Deck a, Deck b) => JsonSerializer.SerializeToUtf8Bytes(a, _json).AsSpan().SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(b, _json));
 
     /// <summary>Everything uploaded, newest first.</summary>
     public async Task<List<MediaItem>> ListMediaAsync()

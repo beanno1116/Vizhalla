@@ -1,0 +1,76 @@
+namespace VideoBoard.Core;
+
+/// <summary>
+/// Puts item values into the slides that are linked to them. Screens get the result, so players know nothing about items.
+/// The editor does the same in items.js to show slides as they will look. Keep the two in step.
+/// </summary>
+public static class ItemFiller
+{
+    public static bool HasLinks(Deck deck) => deck.Slides.SelectMany(s => s.Elements).Any(e => e.ItemId is not null || e.ItemsFrom is not null);
+
+    public static IEnumerable<string> ItemIds(Deck deck) => deck.Slides.SelectMany(s => s.Elements).Select(e => e.ItemId).OfType<string>().Distinct();
+
+    /// <summary>Returns the deck with every link replaced by plain text. Anything that can't be filled in is added to <paramref name="errors"/>.</summary>
+    public static Deck Fill(Deck deck, IReadOnlyCollection<Item> items, List<string> errors)
+    {
+        if (!HasLinks(deck)) return deck;
+        var custom = ItemFields.Custom(items);
+        bool IsKnown(string field) => ItemFields.IsBuiltIn(field) || custom.ContainsKey(ItemFields.Key(field));
+        var byId = items.ToDictionary(i => i.Id, StringComparer.OrdinalIgnoreCase);
+        return deck with
+        {
+            Slides = [.. deck.Slides.Select((slide, index) => slide with
+            {
+                Elements = [.. slide.Elements.Select(e => FillElement(e, byId, IsKnown, $"Deck '{deck.Name}', {slide.Name ?? $"slide {index + 1}"}", errors))],
+            })],
+        };
+    }
+
+    private static Element FillElement(Element element, Dictionary<string, Item> items, Func<string, bool> isKnown, string at, List<string> errors)
+    {
+        if (element.ItemsFrom is { } source)
+        {
+            var found = InCategory(items.Values, source);
+            if (found.Count == 0) errors.Add($"{at}: there are no items in the category '{source.Category}'.");
+            foreach (var name in source.Cells.SelectMany(Fields).Where(f => !isKnown(f)).Distinct()) errors.Add($"{at}: items have no '{name}'.");
+            return element with
+            {
+                ItemsFrom = null,
+                Rows = [.. found.Select(item => source.Cells.Select(cell => Replace(cell, item) ?? "").ToList())],
+            };
+        }
+
+        if (element.ItemId is null) return element;
+        if (!items.TryGetValue(element.ItemId, out var linked))
+        {
+            errors.Add($"{at}: item '{element.ItemId}' doesn't exist.");
+            return element;
+        }
+
+        string Text(string text)
+        {
+            foreach (var name in Fields(text).Where(f => ItemFields.Value(linked, f) is null)) errors.Add(isKnown(name) ? $"{at}: {linked.Name} has no {Label(name)}." : $"{at}: items have no '{name}'.");
+            return Replace(text, linked) ?? text;
+        }
+        return element with
+        {
+            ItemId = null,
+            Text = element.Text is null ? null : Text(element.Text),
+            Runs = element.Runs is null ? null : [.. element.Runs.Select(r => r with { Text = Text(r.Text) })],
+        };
+    }
+
+    private static List<Item> InCategory(IEnumerable<Item> items, ItemSource source)
+    {
+        var found = items.Where(i => string.Equals(i.Category, source.Category, StringComparison.OrdinalIgnoreCase));
+        var ordered = source.Sort == "price" ? found.OrderBy(i => i.Price ?? decimal.MaxValue).ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase) : found.OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase);
+        return [.. ordered.ThenBy(i => i.Id, StringComparer.OrdinalIgnoreCase)];
+    }
+
+    /// <summary>Null when the item lacks one of the values, so "$" isn't left standing alone.</summary>
+    private static string? Replace(string text, Item item) =>
+        Fields(text).Any(f => ItemFields.Value(item, f) is null) ? null : ItemFields.Placeholder().Replace(text, m => ItemFields.Value(item, m.Groups[1].Value)!);
+
+    private static IEnumerable<string> Fields(string text) => ItemFields.Placeholder().Matches(text).Select(m => m.Groups[1].Value);
+    private static string Label(string field) => ItemFields.Key(field) == "saleprice" ? "sale price" : field.ToLowerInvariant();
+}

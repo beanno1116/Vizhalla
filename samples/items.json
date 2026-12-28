@@ -1,0 +1,6 @@
+[
+  { "code": "00012", "name": "Cheeseburger", "category": "Grill", "price": 8.99, "description": "Beef, cheddar, pickles", "Calories": 740 },
+  { "code": "00013", "name": "Hot dog", "category": "Grill", "price": 4.50, "salePrice": 3.99, "size": "Foot long", "Calories": 520 },
+  { "code": "00014", "name": "Spicy chicken sandwich", "category": "Grill", "price": 9.49, "description": "Crispy chicken with house hot sauce", "Calories": 680, "Spice level": "Hot" },
+  { "code": "00020", "name": "Lemonade", "category": "Drinks", "price": 2.99, "size": "20 oz", "description": "Fresh squeezed", "Calories": 180 }
+]
