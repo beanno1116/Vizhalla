@@ -241,6 +241,10 @@ Set these in `appsettings.json` or on the command line.
 
 The server uses plain HTTP and listens on the whole store network. The edit key isn't encrypted on the way, so keep the board off guest Wi-Fi.
 
+
+V1.0.1 - Added heading features animate letter, shadow, inset, gradient
+v1.0.2 - Add shadow option for the box element
+
 ## Tests
 
 ```
