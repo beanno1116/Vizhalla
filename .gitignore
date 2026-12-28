@@ -5,3 +5,5 @@ node_modules/
 data/
 player-data/
 dist/
+TestResults/
+shots/

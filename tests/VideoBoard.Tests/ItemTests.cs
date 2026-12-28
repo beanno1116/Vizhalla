@@ -60,6 +60,105 @@ public sealed class ItemTests : IDisposable
         Assert.Equal(new TextRun { Text = " 8.50", Color = "red" }, release.Deck.Slides[0].Elements[1].Runs![1]);
     }
 
+    /// <summary>Uploads something that starts like a PNG. Different numbers make different files.</summary>
+    private async Task<string> Upload(byte number)
+    {
+        var response = await _editor.PostAsync("/api/media", new ByteArrayContent([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, number]));
+        return (await response.Content.ReadFromJsonAsync<MediaItem>())!.Id;
+    }
+    private static Element Picture(string? itemId) => new() { Id = "p1", Type = "image", W = 10, H = 10, ItemId = itemId, Special = itemId is null ? true : null };
+    private static async Task<string> Problem(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        return System.Text.RegularExpressions.Regex.Unescape(await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task A_screen_gets_the_picture_of_a_linked_item()
+    {
+        var first = await Upload(1);
+        var second = await Upload(2);
+        await Save(Burger);
+        await SaveDeck(DeckOf(Picture("0001")));
+        Assert.Contains("Burger has no picture", await Problem(await Deploy()));
+
+        await Save(Burger with { MediaId = first });
+        (await Deploy()).EnsureSuccessStatusCode();
+        var release = await Released();
+        Assert.Equal(first, release.Deck.Slides[0].Elements[0].MediaId);
+        Assert.Equal(first, release.Media.Single().Id);
+
+        // Another picture reaches the screens the same way as another price.
+        await Save(Burger with { MediaId = second });
+        Assert.Equal(1, await OldScreens());
+        (await UpdateScreens()).EnsureSuccessStatusCode();
+        Assert.Equal(second, (await Released()).Media.Single().Id);
+        Assert.Equal(0, await OldScreens());
+    }
+
+    [Fact]
+    public async Task A_screen_gets_the_pictures_of_the_specials_it_can_show()
+    {
+        var burger = await Upload(1);
+        var pie = await Upload(2);
+        await Upload(3);
+        await Save(Burger with { MediaId = burger, SalePrice = 5m });
+        await Save(new Item { Id = "2", Name = "Pie", MediaId = pie, SalePrice = 2m });
+        await Save(new Item { Id = "3", Name = "Soup", SalePrice = 1m });
+        foreach (var (id, item, kind) in new[] { ("a", "0001", "Lunch"), ("b", "2", "Dessert"), ("c", "3", "Lunch") })
+            (await _editor.PutAsJsonAsync($"/api/specials/{id}", new Special { ItemId = item, Kind = kind, When = new When { Days = ["tue"] } })).EnsureSuccessStatusCode();
+
+        await SaveDeck(DeckOf(Picture(null) with { SpecialKind = "lunch" }));
+        (await Deploy()).EnsureSuccessStatusCode();
+        Assert.Equal(burger, (await Released()).Media.Single().Id);
+
+        await SaveDeck(DeckOf(Picture(null)));
+        (await Deploy()).EnsureSuccessStatusCode();
+        Assert.Equal(2, (await Released()).Media.Count);
+    }
+
+    [Fact]
+    public async Task A_menu_item_can_have_its_picture_beside_it()
+    {
+        var picture = await Upload(1);
+        var line = Line("0001") with { Style = new ElementStyle { Picture = "left" } };
+        await Save(Burger);
+        await SaveDeck(DeckOf(line));
+        // The text is fine without one.
+        (await Deploy()).EnsureSuccessStatusCode();
+        Assert.Empty((await Released()).Media);
+
+        await Save(Burger with { MediaId = picture });
+        Assert.Equal(1, await OldScreens());
+        (await UpdateScreens()).EnsureSuccessStatusCode();
+        Assert.Equal(picture, (await Released()).Media.Single().Id);
+
+        // Without the option the screen doesn't need it.
+        await SaveDeck(DeckOf(Line("0001")));
+        (await Deploy()).EnsureSuccessStatusCode();
+        Assert.Empty((await Released()).Media);
+        Assert.Contains("only text", await Problem(await _editor.PutAsJsonAsync("/api/decks/menu", DeckOf(Picture("0001") with { Style = line.Style }))));
+    }
+
+    [Fact]
+    public async Task Pictures_of_items_are_checked_and_kept()
+    {
+        var picture = await Upload(1);
+        Assert.Contains("isn't uploaded", await Problem(await _editor.PutAsJsonAsync("/api/items/0001", Burger with { MediaId = new string('a', 64) + ".png" })));
+        Assert.Contains("must be an uploaded PNG", await Problem(await _editor.PutAsJsonAsync("/api/items/0001", Burger with { MediaId = new string('a', 64) + ".mp4" })));
+        Assert.Contains("not both", await Problem(await _editor.PutAsJsonAsync("/api/decks/menu", DeckOf(Picture("0001") with { MediaId = picture }))));
+
+        await Save(Burger with { MediaId = picture });
+        var refused = await _editor.DeleteAsync($"/api/media/{picture}");
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Contains("the item Burger", await refused.Content.ReadAsStringAsync());
+
+        // A file with only prices leaves the picture alone.
+        (await _editor.PostAsync("/api/item-import?save=true", new StringContent("code,name,price\n0001,Burger,9.99"))).EnsureSuccessStatusCode();
+        var item = (await _editor.GetFromJsonAsync<List<Item>>("/api/items"))!.Single();
+        Assert.Equal((9.99m, picture), (item.Price, item.MediaId));
+    }
+
     [Fact]
     public async Task New_prices_wait_for_the_button_and_leave_unfinished_edits_out()
     {

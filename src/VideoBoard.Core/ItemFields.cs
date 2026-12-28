@@ -69,6 +69,7 @@ public static partial class ItemFields
             if (price is { } p && (p is < 0 or > 999999.99m || decimal.Round(p, 2) != p)) errors.Add($"The {label} must be from 0 to 999999.99, with at most two decimals.");
         errors.AddRange(DeckValidator.Validate(new When { StartDate = item.SaleStart, EndDate = item.SaleEnd }).Select(e => $"The sale: {e}"));
         if (item.SalePrice is null && (item.SaleStart ?? item.SaleEnd) is not null) errors.Add("A sale with dates needs a sale price.");
+        if (item.MediaId is not null && !Ids.IsValidPicture(item.MediaId)) errors.Add("The picture must be an uploaded PNG, JPEG, GIF or WebP file.");
         foreach (var name in item.Fields?.Keys ?? Enumerable.Empty<string>())
             if (NameProblem(name) is { } problem) errors.Add(problem);
         foreach (var twice in (item.Fields?.Keys ?? Enumerable.Empty<string>()).GroupBy(Key).Where(g => g.Count() > 1)) errors.Add($"The field '{twice.First()}' is there more than once.");

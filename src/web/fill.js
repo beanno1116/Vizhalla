@@ -17,7 +17,7 @@ export const customFields = items => [...new Map(items.flatMap(i => Object.keys(
 export function valueOf(item, field) {
   const key = keyOf(field);
   if (key === 'code' || key === 'upc') return item.id;
-  const own = Object.keys(item).find(name => name !== 'fields' && keyOf(name) === key);
+  const own = Object.keys(item).find(name => name !== 'fields' && name !== 'mediaId' && keyOf(name) === key);
   const value = own ? item[own] : Object.entries(item.fields ?? {}).find(([name]) => keyOf(name) === key)?.[1];
   return typeof value === 'number' ? value.toFixed(2) : value;
 }
@@ -78,7 +78,8 @@ function fillText(text, item, offer, { onlySale, asWritten }) {
 }
 
 /**
- * An element as it should look now, with item values instead of links. Null for a special on a day without one.
+ * An element as it should look now, with item values instead of links. Null for a special on a day without one,
+ * or for its picture if it has none.
  * @param context {
  *   items, specials,
  *   fields: names of all custom fields, to tell a value that's missing from a name that's mistyped,
@@ -90,6 +91,14 @@ export function fillElement(element, context) {
   const { items, fields = customFields(items), sample } = context;
   const { itemId, itemsFrom, special, specialKind, ...rest } = element;
   if (!itemId && !itemsFrom && !special) return element;
+
+  if (element.type === 'image') {
+    if (!special) return { ...rest, mediaId: items.find(i => same(i.id, itemId))?.mediaId };
+    // With several specials at once, the first that has a picture.
+    const pictured = list => list.find(({ item }) => item?.mediaId)?.item.mediaId;
+    const mediaId = pictured(specialsNow(context, specialKind)) ?? (sample ? pictured((context.specials ?? []).filter(s => isKind(s, specialKind)).map(s => ({ item: items.find(i => same(i.id, s.itemId)) }))) : undefined);
+    return mediaId || sample ? { ...rest, mediaId } : null;
+  }
 
   const known = new Set([...OTHER_FIELDS, ...FIELDS.map(([name]) => name), ...fields].map(keyOf));
   const texts = itemsFrom?.cells ?? rest.runs?.map(r => r.text) ?? [rest.text ?? ''];
@@ -113,22 +122,27 @@ export function fillElement(element, context) {
     })) };
   }
 
+  const pictured = !!rest.style?.picture;
   if (special) {
     // One line for an item that is on special in two ways.
     const now = specialsNow(context, specialKind).filter(({ item }, i, all) => all.findIndex(other => other.item === item) === i);
     if (!now.length && !sample) return null;
     const { text, ...look } = rest;
     // Several specials go below each other, each with the same pieces.
-    const runs = (now.length ? now : [sampleSpecial(context, specialKind)]).flatMap(({ item, offer, kind }, n) => (rest.runs ?? [{ text: text ?? '' }])
+    const shown = now.length ? now : [sampleSpecial(context, specialKind)];
+    // With several, each has its own picture, beside its own lines.
+    if (pictured) look.mediaId = shown.length === 1 ? shown[0].item.mediaId : undefined;
+    const runs = shown.flatMap(({ item, offer, kind }, n) => (rest.runs ?? [{ text: text ?? '' }])
       // {special} is its kind.
       .map(run => ({ ...run, text: run.text.replace(FIELD, (field, name) => keyOf(name) === 'special' ? kind ?? 'Special' : field) }))
       .filter(run => !isMissing(run.text, item, offer))
-      .map((run, i) => ({ ...run, ...fillText(run.text, item, offer, options), ...(n > 0 && i === 0 ? { newLine: true, gap: true } : {}) })));
+      .map((run, i) => ({ ...run, ...fillText(run.text, item, offer, options), ...(n > 0 && i === 0 ? { newLine: true, gap: true } : {}), ...(pictured && shown.length > 1 && i === 0 ? { mediaId: item.mediaId } : {}) })));
     return { ...look, runs };
   }
 
   const item = items.find(i => same(i.id, itemId));
   if (!item) return element;
+  if (pictured) rest.mediaId = item.mediaId;
   const offer = offerFor(item, context);
   if (rest.runs) {
     // A line below, such as the description, is left out when the item has nothing for it.

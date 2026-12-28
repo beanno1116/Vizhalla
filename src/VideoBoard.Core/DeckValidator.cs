@@ -95,6 +95,9 @@ public static class DeckValidator
             case "shape" when e.Shape is null || !Shapes.Contains(e.Shape):
                 errors.Add($"{at}: shape must be one of {string.Join(", ", Shapes)}.");
                 break;
+            case "image" when e.ItemId is not null || e.Special == true:
+                if (e.MediaId is not null) errors.Add($"{at}: use either mediaId or a link to an item, not both.");
+                break;
             case "image" or "video" when e.MediaId is null:
                 errors.Add($"{at}: {e.Type} needs mediaId.");
                 break;
@@ -109,9 +112,9 @@ public static class DeckValidator
                 break;
         }
 
-        if (e.ItemId is not null && e.Type is not ("text" or "shape")) errors.Add($"{at}: only text and shapes can have an itemId.");
+        if (e.ItemId is not null && e.Type is not ("text" or "shape" or "image")) errors.Add($"{at}: only text, shapes and images can have an itemId.");
         if (e.ItemId is not null && !Ids.IsValidItem(e.ItemId)) errors.Add($"{at}: itemId must be {Ids.ItemRule}.");
-        if (e.Special == true && (e.Type is not ("text" or "shape") || e.ItemId is not null)) errors.Add($"{at}: special is for text and shapes without an itemId.");
+        if (e.Special == true && (e.Type is not ("text" or "shape" or "image") || e.ItemId is not null)) errors.Add($"{at}: special is for text, shapes and images without an itemId.");
         if (e.SpecialKind is not null && e.Special != true) errors.Add($"{at}: specialKind needs special.");
         if (e.ItemsFrom is { } source)
         {
@@ -123,6 +126,9 @@ public static class DeckValidator
         OneOf(errors, at, "fit", e.Fit, Fits);
         OneOf(errors, at, "list", e.Style.List, Lists);
         OneOf(errors, at, "sale", e.Style.Sale, ["only"]);
+        OneOf(errors, at, "picture", e.Style.Picture, ["left"]);
+        if (e.Style.Picture is not null && e.Type != "text") errors.Add($"{at}: only text can have a picture beside it.");
+        if (e.Style.PictureSize is { } width && !Within(width, 1, 100)) errors.Add($"{at}: pictureSize must be from 1 to 100.");
         if (e.Points is < 3 or > 60) errors.Add($"{at}: points must be from 3 to 60.");
         if (e.Depth is { } depth && !Within(depth, 1, 95)) errors.Add($"{at}: depth must be from 1 to 95.");
         if (e.Style.BorderWidth is { } border && !Within(border, 0, 20)) errors.Add($"{at}: borderWidth must be from 0 to 20.");

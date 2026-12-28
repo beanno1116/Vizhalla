@@ -167,7 +167,7 @@ public sealed partial class BoardStore
         var media = new List<MediaItem>();
         foreach (var deck in decks.Values)
         {
-            foreach (var mediaId in DeckValidator.MediaIds(deck).Except(media.Select(m => m.Id)).ToList())
+            foreach (var mediaId in DeckValidator.MediaIds(deck).Concat(ItemFiller.PictureIds(deck, items, specials)).Except(media.Select(m => m.Id)).ToList())
             {
                 if (FindMedia(mediaId) is { } item) media.Add(item);
                 else errors.Add($"Deck '{deck.Name}' uses media '{mediaId}', which isn't uploaded.");
@@ -280,6 +280,7 @@ public sealed partial class BoardStore
         if (ItemFields.Validate(saved) is { Count: > 0 } errors) throw new BoardException(400, [.. errors]);
         await LockedAsync(async () =>
         {
+            if (saved.MediaId is not null && FindMedia(saved.MediaId) is null) throw new BoardException(400, "This picture isn't uploaded.");
             var items = await ListItemsAsync();
             var index = items.FindIndex(i => SameItem(i.Id, id));
             if (index >= 0 && mustBeNew) throw new BoardException(412, $"The code {id} is already used by {items[index].Name}.");
@@ -384,6 +385,7 @@ public sealed partial class BoardStore
             var users = new List<string>();
             foreach (var deckId in ListIds("decks").ToList())
                 if (await GetDeckAsync(deckId) is { } deck && DeckValidator.MediaIds(deck).Contains(id)) users.Add($"the deck {deck.Name}");
+            users.AddRange((await ListItemsAsync()).Where(i => i.MediaId == id).Select(i => $"the item {i.Name}"));
             // A screen that was off may still have to download what was deployed to it.
             foreach (var screen in await ListScreensAsync())
                 if (await GetReleaseAsync(screen.Id) is { } release && release.Media.Any(m => m.Id == id)) users.Add($"what's playing on {screen.Name}");

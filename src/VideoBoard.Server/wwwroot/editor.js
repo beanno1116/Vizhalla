@@ -3,8 +3,9 @@ import { showBackup } from './backup.js';
 import { around, Canvas, round } from './canvas.js';
 import { askDialog, confirmDialog, h, openDialog } from './dom.js';
 import { fontStyle, loadFonts, uploadedFonts } from './fonts.js';
-import { chooseItem, fillSlide, loadItems, showItems } from './items.js';
+import { chooseItem, fillSlide, findItem, loadItems, setPicture, showItems } from './items.js';
 import { hasLetters, Inspector } from './inspector.js';
+import { chooseMedia } from './media.js';
 import { enter, renderSlide, whenReady } from './renderer.js';
 import { drawShape, SHAPES } from './shapes.js';
 import { DeckStore, newId } from './store.js';
@@ -18,7 +19,7 @@ const SCREEN_SHAPES = [['16/9', 'Wide screen (16:9)'], ['9/16', 'Upright screen 
 const $ = id => document.getElementById(id);
 const store = new DeckStore();
 const canvas = new Canvas($('viewport'), store);
-const inspector = new Inspector($('inspector'), store, { chooseMedia, chooseItem: pickItem, openSpecials: () => guard(openSpecials)(), duplicate, remove, lock, unlock, play: elements => canvas.play(elements) });
+const inspector = new Inspector($('inspector'), store, { chooseMedia: pickMedia, chooseItem: pickItem, choosePicture, openSpecials: () => guard(openSpecials)(), duplicate, remove, lock, unlock, play: elements => canvas.play(elements) });
 let decks = [];
 let clipboard = [];
 
@@ -147,6 +148,29 @@ async function addSpecial() {
   add({ type: 'text', x: 5, y: 25, w: 50, h: 16, special: true, ...(choice.kind ? { specialKind: choice.kind } : {}), runs: [{ text: '{name}' }, { text: '  {price}', color: '#ff3b5c' }, { text: '{description}', newLine: true, fontSize: 3.4 }], style: { fontSize: 7, fontFamily: 'Oswald, sans-serif', spread: true } });
 }
 
+/** Gives an item a picture from the settings of a slide. */
+async function choosePicture(item) {
+  const picture = await pickMedia('image');
+  if (!picture) return;
+  await setPicture(item, picture.id);
+  redraw();
+}
+
+async function addItemPicture() {
+  const item = await pickItem();
+  if (!item) return;
+  if (!item.mediaId) await choosePicture(item);
+  const { mediaId } = findItem(item.id) ?? {};
+  // Without a picture there would be nothing to show.
+  if (mediaId) add({ type: 'image', x: 30, y: 20, w: 40, h: 40, itemId: item.id, fit: 'contain' }, { ratio: await mediaRatio(mediaId) });
+}
+
+async function addSpecialPicture() {
+  await loadItems();
+  const choice = await chooseKind();
+  if (choice) add({ type: 'image', x: 55, y: 20, w: 35, h: 50, special: true, ...(choice.kind ? { specialKind: choice.kind } : {}), fit: 'contain' });
+}
+
 async function addMenuItem() {
   const item = await pickItem();
   if (item) add({ type: 'text', x: 5, y: 25, w: 40, h: 8, itemId: item.id, runs: [{ text: '{name}' }, { text: '  {price}', color: '#ff3b5c', fontSize: 3.5 }], style: { fontSize: 5, fontFamily: 'Oswald, sans-serif', verticalAlign: 'middle' } });
@@ -165,7 +189,7 @@ function add(element, { ratio } = {}) {
 }
 
 async function addMedia(kind) {
-  const item = await chooseMedia(kind);
+  const item = await pickMedia(kind);
   if (item) await placeMedia(item);
 }
 async function placeMedia(item) {
@@ -196,6 +220,8 @@ const TOOLS = [
     ['Image', () => addMedia('image')],
     ['Video', () => addMedia('video')],
     ['GIF', () => addMedia('gif')],
+    ['Item picture', addItemPicture],
+    ["Special's picture", addSpecialPicture],
   ]],
   ['Layout', [
     ['Table', () => add({ type: 'table', x: 10, y: 20, w: 50, h: 50, columns: ['Item', 'Price'], rows: [['First item', '$0.00'], ['Second item', '$0.00']], style: { fontSize: 5 } })],
@@ -270,65 +296,10 @@ function mediaRatio(id) {
   });
 }
 
-const KINDS = {
-  image: { title: 'Choose an image', accept: '.png,.jpg,.jpeg,.gif,.webp', has: id => !isVideo(id) && !isFont(id) },
-  video: { title: 'Choose a video', accept: '.mp4,.webm', has: isVideo },
-  gif: { title: 'Choose a GIF', accept: '.gif', has: id => id.endsWith('.gif') },
-  font: { title: 'Choose a font', accept: '.woff2,.woff,.ttf,.otf', has: isFont },
-  any: { title: 'Choose a picture or video', accept: '.png,.jpg,.jpeg,.gif,.webp,.mp4,.webm', has: id => !isFont(id) },
-};
-
-/** Lets someone pick an uploaded file, add a new one or delete old ones. Resolves with the file, or null. */
-async function chooseMedia(name = 'any') {
-  const kind = KINDS[name];
-  // Save first, so the server knows which files this deck uses when one is deleted.
+/** Picks an uploaded file. Saves first, so the server knows which files this deck uses when one is deleted. */
+async function pickMedia(kind) {
   await store.save().catch(() => {});
-  const item = await openDialog(kind.title, close => {
-    const list = h('div', { class: 'library' }, h('p', {}, 'Loading\u2026'));
-    const note = h('p', { role: 'status' });
-    const say = (text, bad = false) => { note.textContent = text; note.className = bad ? 'bad' : 'quiet'; };
-    const picker = h('input', { type: 'file', accept: kind.accept, 'aria-label': 'Upload a file', onchange: async () => {
-      const [file] = picker.files;
-      if (!file) return;
-      say(`Uploading ${file.name}\u2026`);
-      picker.disabled = true;
-      try {
-        const uploaded = await upload(file);
-        if (kind.has(uploaded.id)) return close(uploaded);
-        say("That file is a different type than what's needed here.", true);
-      } catch (error) { say(error.message, true); }
-      picker.disabled = false;
-      picker.value = '';
-    } });
-    const sampleOf = item => {
-      if (isVideo(item.id)) return h('video', { src: mediaUrl(item.id), preload: 'metadata', muted: true });
-      if (!isFont(item.id)) return h('img', { src: mediaUrl(item.id), loading: 'lazy', alt: '' });
-      const text = h('span', { class: 'font-sample' }, 'Menu 12.99');
-      const font = uploadedFonts().find(f => f.mediaId === item.id);
-      if (font) text.style.fontFamily = fontStyle(font);
-      return text;
-    };
-    const tile = item => {
-      const label = item.name ?? `Uploaded ${isVideo(item.id) ? 'video' : isFont(item.id) ? 'font' : 'image'}`;
-      const node = h('div', { class: 'tile' },
-        h('button', { 'aria-label': `Use ${label}`, onclick: () => close(item) }, sampleOf(item)),
-        h('div', { class: 'tile-row' }, h('span', { title: label }, label),
-          h('button', { class: 'small danger', 'aria-label': `Delete ${label}`, onclick: async () => {
-            if (!await confirmDialog('Delete this file?', `${label} will be gone from the board server.`, 'Delete')) return;
-            try { await api('DELETE', `media/${item.id}`); node.remove(); say(`${label} is deleted.`); }
-            catch (error) { say(error.message, true); }
-          } }, 'Delete')));
-      return node;
-    };
-    api('GET', 'media').then(({ data }) => {
-      const items = data.filter(item => kind.has(item.id));
-      list.replaceChildren(...items.map(tile));
-      if (!items.length) list.append(h('p', { class: 'quiet' }, 'Nothing uploaded yet.'));
-    }, error => say(error.message, true));
-    return [list, h('h2', {}, 'Upload a new one'), picker, note, h('div', { class: 'actions' }, h('button', { onclick: () => close() }, 'Cancel'))];
-  });
-  if (name === 'font') await loadFonts();
-  return item;
+  return chooseMedia(kind);
 }
 
 const viewport = $('viewport');

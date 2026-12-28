@@ -86,7 +86,7 @@ public sealed record Element
     /// </summary>
     public List<TextRun>? Runs { get; init; }
 
-    /// <summary>Uploaded file for "image" and "video".</summary>
+    /// <summary>Uploaded file for "image" and "video". An image linked to an item or a special shows that item's picture instead.</summary>
     public string? MediaId { get; init; }
 
     /// <summary>"contain", "cover" or "fill" for images and videos.</summary>
@@ -105,10 +105,10 @@ public sealed record Element
     public List<string>? Columns { get; init; }
     public List<List<string>>? Rows { get; init; }
 
-    /// <summary>For "text": the item that {name}, {price} and so on in the text stand for.</summary>
+    /// <summary>For "text" and "shape": the item that {name}, {price} and so on in the text stand for. For "image": the item whose picture it shows.</summary>
     public string? ItemId { get; init; }
 
-    /// <summary>For "text" and "shape": like <see cref="ItemId"/>, but for whatever is the special at that moment. Hidden without one.</summary>
+    /// <summary>For "text", "shape" and "image": like <see cref="ItemId"/>, but for whatever is the special at that moment. Hidden without one.</summary>
     public bool? Special { get; init; }
 
     /// <summary>With <see cref="Special"/>: only specials of this kind, such as "Dessert". All of them, if left out.</summary>
@@ -136,6 +136,9 @@ public sealed record Item
     public string? SaleEnd { get; init; }
     public string? Size { get; init; }
     public string? Description { get; init; }
+
+    /// <summary>An uploaded picture. Slides that show the item's picture get it from here.</summary>
+    public string? MediaId { get; init; }
 
     /// <summary>The store's own fields, such as "Calories". See <see cref="ItemFields"/>.</summary>
     public Dictionary<string, string>? Fields { get; init; }
@@ -218,6 +221,12 @@ public sealed record ElementStyle
 
     /// <summary>For "text" without runs: "bullet" or "number" makes every line an entry in a list.</summary>
     public string? List { get; init; }
+
+    /// <summary>For "text": "left" shows a picture beside the text, centered on it. It's the linked item's, or else the element's own <see cref="Element.MediaId"/>.</summary>
+    public string? Picture { get; init; }
+
+    /// <summary>The width of that picture, as a percentage of the screen's shorter side.</summary>
+    public double? PictureSize { get; init; }
 
     /// <summary>"only" shows just the sale price during a sale, without the regular one crossed out.</summary>
     public string? Sale { get; init; }
