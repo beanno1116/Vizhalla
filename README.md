@@ -98,6 +98,16 @@ Press **Items** to keep a list of what the store sells: code, name, category, pr
 - A line below that shows something an item doesn't have, such as a description, is left out for that item.
 - An item that a slide or screen is linked to can't be deleted.
 
+**Sold out**
+
+The switch in the item list marks an item as sold out on every screen that shows it, within seconds and without a deploy.
+
+- **On screens, when sold out** says what screens do with it: put "Sold out" in the place of the price, or hide the item. Hiding also skips a slide with nothing else from the item list, unless the screen would be empty.
+- It stays that way until someone turns it off. Saving the item, importing a file, updating prices and deploying don't change it.
+- It sends nothing else. New prices still wait for **Update prices on screens**.
+- Players older than 1.1.0 can't mark items. The server leaves the item out of what it sends them.
+- A script can do it with `PUT /api/items/{code}/sold-out` and `{"soldOut": true}`, for example from a register. `PUT /api/sold-out` with `{"show": "hide"}` or `"mark"` sets what screens do. A `soldOut` in `PUT /api/items/{code}` is ignored.
+
 **Pictures**
 
 - Give an item a picture in its window, under **Picture**.
@@ -252,6 +262,7 @@ The server uses plain HTTP and listens on the whole store network. The edit key 
 
 V1.0.1 - Added heading features animate letter, shadow, inset, gradient
 v1.0.2 - Add shadow option for the box element
+v1.1.0 - Add a sold out switch for items. Players need this version to show "Sold out".
 
 ## Tests
 
@@ -267,9 +278,10 @@ node tests/e2e/week.mjs
 node tests/e2e/backup.mjs
 node tests/e2e/pictures.mjs
 node tests/e2e/lettering.mjs
+node tests/e2e/sold-out.mjs
 ```
 
-The last ten need a Debug build, Node, Playwright, ffmpeg and Chrome. Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`.
+The last eleven need a Debug build, Node, Playwright, ffmpeg and Chrome. Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`.
 
 GitHub runs all of these on every pull request to `master`, on Linux and the first one also on Windows. After a merge it updates this table:
 

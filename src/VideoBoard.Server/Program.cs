@@ -65,7 +65,8 @@ app.MapGet("/api/version", () => new { Version = ProductVersion.Current });
 app.MapGet("/api/screen-list", async (BoardStore store) => (await store.ListScreensAsync()).Select(s => new { s.Id, s.Name }));
 app.MapGet("/api/screens/{id}/release", async (string id, BoardStore store, HttpContext context) =>
 {
-    if (await store.GetReleaseAsync(id) is not { } release) return Results.NotFound();
+    if (await store.GetReleaseAsync(id) is not { } saved) return Results.NotFound();
+    var release = SoldOut.For(saved, ProductVersion.Read(context.Request.Headers[ProductVersion.PlayerHeader]));
     var tag = $"\"{release.Id}\"";
     context.Response.Headers.ETag = tag;
     return context.Request.Headers.IfNoneMatch == tag ? Results.StatusCode(304) : Results.Ok(release with { Source = null });
@@ -139,7 +140,7 @@ edit.MapGet("/screens", async (BoardStore store) =>
             status?.LastSeen,
             status?.PlayerVersion,
             Online = status is not null && DateTimeOffset.UtcNow - status.LastSeen < TimeSpan.FromSeconds(30),
-            UpToDate = release is not null && status?.ReleaseId == release.Id,
+            UpToDate = release is not null && SoldOut.IsSame(status?.ReleaseId, release),
         });
     }
     return result;
@@ -162,6 +163,10 @@ edit.MapPost("/media", async (HttpContext context, BoardStore store, IConfigurat
 edit.MapGet("/items", (BoardStore store) => store.ListItemsAsync());
 edit.MapPut("/items/{id}", (string id, Item item, BoardStore store, HttpContext context) => store.SaveItemAsync(id, item, context.Request.Headers.IfNoneMatch == "*"));
 edit.MapDelete("/items/{id}", async (string id, BoardStore store) => { await store.DeleteItemAsync(id); return Results.NoContent(); });
+// Sold out or back again. This one doesn't wait for a button: it's on the screens within seconds.
+edit.MapPut("/items/{id}/sold-out", async (string id, SoldOutRequest request, BoardStore store) => Changed(await store.SetSoldOutAsync(id, request.SoldOut)));
+edit.MapGet("/sold-out", (BoardStore store) => store.GetSoldOutSettingsAsync());
+edit.MapPut("/sold-out", async (SoldOutSettings settings, BoardStore store) => Changed(await store.SaveSoldOutSettingsAsync(settings)));
 edit.MapGet("/specials", async (BoardStore store) => new { store.TimeZone, Specials = await store.ListSpecialsAsync() });
 edit.MapPut("/specials/{id}", (string id, Special special, BoardStore store) => store.SaveSpecialAsync(id, special));
 edit.MapDelete("/specials/{id}", async (string id, BoardStore store) => { await store.DeleteSpecialAsync(id); return Results.NoContent(); });
@@ -174,7 +179,7 @@ edit.MapPost("/item-import", async (HttpContext context, BoardStore store, bool 
 });
 // Which screens show older prices, and the button that updates them.
 edit.MapGet("/item-updates", (BoardStore store) => store.ScreensWithOldItemsAsync());
-edit.MapPost("/item-updates", async (BoardStore store) => (await store.UpdateItemsOnScreensAsync()).Select(r => new { r.ScreenId, r.Version, r.Id }));
+edit.MapPost("/item-updates", async (BoardStore store) => Changed(await store.UpdateItemsOnScreensAsync()));
 edit.MapGet("/backup", (BoardStore store) => store.BackupStatus());
 edit.MapPost("/backup", (BoardStore store) => store.MakeBackupAsync());
 edit.MapGet("/nightly-backup", (NightlyBackup nightly) => nightly.Status());
@@ -192,10 +197,11 @@ edit.MapPost("/restore", async (HttpContext context, BoardStore store) =>
 });
 edit.MapPost("/restore/undo", (BoardStore store) => store.UndoRestoreAsync());
 edit.MapPost("/restore/{id}", (string id, BoardStore store, bool replace = false) => store.RestoreAsync(id, replace));
-edit.MapPost("/deploy", async (DeployRequest request, BoardStore store) =>
-    (await store.DeployAsync(request.Screens)).Select(r => new { r.ScreenId, r.Version, r.Id }));
+edit.MapPost("/deploy", async (DeployRequest request, BoardStore store) => Changed(await store.DeployAsync(request.Screens)));
 
 app.Run();
+
+static IEnumerable<object> Changed(List<Release> releases) => releases.Select(r => new { r.ScreenId, r.Version, r.Id });
 
 // Players need the name that browsers know. Windows has its own names.
 static string StoreTimeZone(string? configured)
@@ -216,6 +222,7 @@ static string EditKey(string? configured, string dataDirectory, ILogger log)
 
 /// <param name="Screens">Which screens to update. Leave out to update every screen that has a deck.</param>
 internal sealed record DeployRequest(List<string>? Screens = null);
+internal sealed record SoldOutRequest(bool SoldOut);
 /// <param name="Version">Of the slides it plays.</param>
 /// <param name="PlayerVersion">Of the program itself. Null for players from before they told.</param>
 internal sealed record PlayerStatus(DateTimeOffset LastSeen, string? ReleaseId, int? Version, string? PlayerVersion);

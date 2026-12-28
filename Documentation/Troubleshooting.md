@@ -9,6 +9,7 @@ Find what you see, and try the steps in order. Steps on the server need a Window
 - [A screen is "Offline" in the editor](#a-screen-is-offline-in-the-editor)
 - [Schedules, sales or specials change at the wrong time](#schedules-sales-or-specials-change-at-the-wrong-time)
 - [A slide, sale or special doesn't show](#a-slide-sale-or-special-doesnt-show)
+- [Something is wrongly sold out, or isn't](#something-is-wrongly-sold-out-or-isnt)
 - [A heading looks plain on the TV](#a-heading-looks-plain-on-the-tv)
 - [The shadow of a box doesn't show](#the-shadow-of-a-box-doesnt-show)
 - [A video doesn't play or stutters](#a-video-doesnt-play-or-stutters)
@@ -90,6 +91,19 @@ In the editor press **Deploy**, then **Week** next to the screen. It shows what 
 | A special | It wasn't sent yet. Press **Update prices on screens**. Also check its day and hours, and that **Which** on the slide has the right kind. |
 | The picture of a special | The item on special has no picture |
 | A menu line's description | The item has no description |
+
+### Something is wrongly sold out, or isn't
+
+Press **Items** and look at the switch under **Sold out**. **Only sold out** lists all of them.
+
+| What you see | Usual cause |
+| --- | --- |
+| It says "Sold out", but you have it again | The switch is still on. It never turns itself off. |
+| The switch is on, but the TV shows the normal price | The text on the slide was typed by hand. Select it and press **Link to an item**, then deploy. |
+| An item is missing instead of marked | **On screens, when sold out** is set to **Hide the item**. If only some TVs do this, their players are older than version 1.1.0. Those can't mark items, so they leave them out. See [Updating](Install-Guide.md#updating). |
+| A slide is missing | Everything on it is sold out, and the TVs hide what is sold out |
+| Only one TV didn't change | Look at its status in the **Deploy** window. It may be offline. |
+| It's wrong after restoring a backup | The switches are as they were in the backup. Correct them, then press **Update prices on screens**. |
 
 ### A heading looks plain on the TV
 

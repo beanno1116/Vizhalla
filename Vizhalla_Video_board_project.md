@@ -10,7 +10,7 @@ This will software that can be used to display visuals on a screen at a store fo
 
 ##### Where it stands
 
-Last updated 2026-12-28. The current version is 1.0.3.
+Last updated 2026-12-28. The current version is 1.1.0.
 
 The video board works from start to finish: a technician installs the server and the players with setup programs, the store makes slides and prices in the editor, and the TVs follow by themselves. What's left before selling it is mainly licensing.
 
@@ -19,6 +19,7 @@ The video board works from start to finish: a technician installs the server and
 | Board server and editor | Done |
 | Players that keep playing without the server or network | Done |
 | Items, prices, sales, daily specials and item pictures | Done |
+| Sold out switch | Built, not tried on the test PC yet. Players need version 1.1.0. |
 | Scheduling | Done |
 | Backup and restore | Done, tried on the test PC |
 | Automatic nightly backup | Built, not tried on the test PC yet |
@@ -65,6 +66,8 @@ Added along the way:
 - [x] Menu items: price at the right, a description below, and the item's picture at the left
 
 - [x] Item pictures, also for whatever is on special
+
+- [x] A sold out switch for each item. One click says "Sold out" on every screen, or hides the item, without a deploy.
 
 - [x] Sales with dates, with the regular price crossed out
 

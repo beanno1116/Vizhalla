@@ -142,6 +142,7 @@ public sealed partial class BoardStore
             if (targets.Count == 0) errors.Add("There are no screens with a deck to deploy.");
             var items = await ListItemsAsync();
             var specials = await ListSpecialsAsync();
+            var soldOut = HowToShow(await GetSoldOutSettingsAsync());
 
             foreach (var screenId in targets)
             {
@@ -153,7 +154,7 @@ public sealed partial class BoardStore
                     if (await GetDeckAsync(deckId) is { } deck) decks[deckId] = deck;
                     else errors.Add($"Deck '{deckId}' in the schedule of '{screenId}' doesn't exist.");
                 foreach (var (deckId, _) in decks.Where(d => d.Value.Slides.Count == 0)) errors.Add($"Deck '{deckId}' has no slides.");
-                releases.Add(await BuildReleaseAsync(screenId, decks, screen.DeckId, screen.Schedule, items, specials, errors));
+                releases.Add(await BuildReleaseAsync(screenId, decks, screen.DeckId, screen.Schedule, items, specials, soldOut, errors));
             }
 
             if (errors.Count > 0) throw new BoardException(400, [.. errors.Distinct()]);
@@ -162,7 +163,7 @@ public sealed partial class BoardStore
         return releases;
     }
 
-    private async Task<Release> BuildReleaseAsync(string screenId, Dictionary<string, Deck> decks, string deckId, List<ScheduledDeck>? schedule, List<Item> items, List<Special> specials, List<string> errors)
+    private async Task<Release> BuildReleaseAsync(string screenId, Dictionary<string, Deck> decks, string deckId, List<ScheduledDeck>? schedule, List<Item> items, List<Special> specials, string? soldOut, List<string> errors)
     {
         var media = new List<MediaItem>();
         foreach (var deck in decks.Values)
@@ -192,6 +193,7 @@ public sealed partial class BoardStore
             Schedule = schedule,
             Items = shown,
             Specials = offered,
+            SoldOut = soldOut,
             ItemFields = [.. ItemFields.Custom(items).Values],
             TimeZone = _timeZone,
             Media = media,
@@ -217,7 +219,7 @@ public sealed partial class BoardStore
             Specials = offered.Select(s =>
             {
                 var item = shown.FirstOrDefault(i => SameItem(i.Id, s.ItemId));
-                return new { s.ItemId, s.Kind, Price = s.Price ?? item?.SalePrice, s.When, Item = hasSpecials ? item : null };
+                return new { s.ItemId, s.Kind, Price = s.Price ?? item?.SalePrice, s.When, Item = hasSpecials && item is not null ? item with { SoldOut = null } : null };
             }),
         };
         return JsonSerializer.SerializeToUtf8Bytes(parts, _json);
@@ -286,6 +288,8 @@ public sealed partial class BoardStore
             var items = await ListItemsAsync();
             var index = items.FindIndex(i => SameItem(i.Id, id));
             if (index >= 0 && mustBeNew) throw new BoardException(412, $"The code {id} is already used by {items[index].Name}.");
+            // Only the switch changes this. An item can be saved from a window that was opened before it was sold out.
+            saved = saved with { SoldOut = index < 0 ? null : items[index].SoldOut };
             if (index < 0) items.Add(saved);
             // Keep the code as it was first written, because slides refer to it.
             else items[index] = saved = saved with { Id = items[index].Id };
@@ -330,13 +334,15 @@ public sealed partial class BoardStore
     {
         var items = await ListItemsAsync();
         var specials = await ListSpecialsAsync();
+        var soldOut = HowToShow(await GetSoldOutSettingsAsync());
         var old = new List<Screen>();
         foreach (var screen in await ListScreensAsync())
         {
             if (await GetReleaseAsync(screen.Id) is not { } release) continue;
             Deck Shown(Deck deck) => release.Decks is null ? release.Deck : ItemFiller.Fill(deck, release.Items ?? [], [], release.ItemFields);
             var decks = DecksIn(release).Values;
-            if (decks.Any(deck => ItemFiller.HasLinks(deck) && !Same(Shown(deck), ItemFiller.Fill(deck, items, [])))
+            if (release.Items is not null && SoldOutOn(release) != SoldOutOn(ItemsFor(decks, items, specials).Items, soldOut)
+                || decks.Any(deck => ItemFiller.HasLinks(deck) && !Same(Shown(deck), ItemFiller.Fill(deck, items, [])))
                 || !Offers(decks, release.Items ?? [], release.Specials ?? []).AsSpan().SequenceEqual(Offers(decks, items, specials))) old.Add(screen);
         }
         return old;
@@ -354,10 +360,11 @@ public sealed partial class BoardStore
             var errors = new List<string>();
             var items = await ListItemsAsync();
             var specials = await ListSpecialsAsync();
+            var soldOut = HowToShow(await GetSoldOutSettingsAsync());
             foreach (var screen in await ScreensWithOldItemsAsync())
             {
                 var shown = (await GetReleaseAsync(screen.Id))!;
-                releases.Add(await BuildReleaseAsync(screen.Id, DecksIn(shown), shown.DeckId ?? OldDeckId, shown.Schedule, items, specials, errors));
+                releases.Add(await BuildReleaseAsync(screen.Id, DecksIn(shown), shown.DeckId ?? OldDeckId, shown.Schedule, items, specials, soldOut, errors));
             }
             if (errors.Count > 0) throw new BoardException(400, [.. errors.Distinct()]);
             foreach (var release in releases) await WriteAsync(PathFor("releases", release.ScreenId), release);

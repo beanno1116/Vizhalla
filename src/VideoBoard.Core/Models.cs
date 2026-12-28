@@ -140,6 +140,9 @@ public sealed record Item
     /// <summary>An uploaded picture. Slides that show the item's picture get it from here.</summary>
     public string? MediaId { get; init; }
 
+    /// <summary>Sold out for now. Only the switch in the item list changes it: saving an item or importing a file leaves it as it is.</summary>
+    public bool? SoldOut { get; init; }
+
     /// <summary>The store's own fields, such as "Calories". See <see cref="ItemFields"/>.</summary>
     public Dictionary<string, string>? Fields { get; init; }
 }
@@ -318,6 +321,9 @@ public sealed record Release
 
     /// <summary>The specials that matter to this screen, so its prices change on time by themselves.</summary>
     public List<Special>? Specials { get; init; }
+
+    /// <summary>"hide" leaves out items that are sold out. They show as sold out, if left out.</summary>
+    public string? SoldOut { get; init; }
 
     /// <summary>The names of all custom fields in the store, so a player can tell that an item lacks one.</summary>
     public List<string>? ItemFields { get; init; }

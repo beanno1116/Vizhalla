@@ -65,8 +65,16 @@ export function renderElement(element, mediaUrl) {
   }
   const content = CONTENT[element.type]?.(element, mediaUrl);
   if (content) box.append(content);
+  if (element.type === 'image' && element.soldOut) box.append(soldOutBand(element));
   if (element.animation?.enter?.letterDelayMs != null) for (const text of box.querySelectorAll('.text')) splitLetters(text);
   return box;
+}
+
+/** A band across the picture of an item that is sold out, sized to the picture. */
+function soldOutBand({ w, h, soldOut }) {
+  const band = Object.assign(document.createElement('div'), { className: 'sold-out-band', textContent: soldOut });
+  band.style.fontSize = `min(${w * 0.13}cqw, ${h * 0.24}cqh)`;
+  return band;
 }
 
 // ---- Shadows, blended colors and inset letters
@@ -235,9 +243,14 @@ const CONTENT = {
       return text;
     }
     const lines = [];
+    const isSoldOut = element.runs.every(run => run.soldOut);
+    if (isSoldOut) text.classList.add('sold-out');
     for (const run of element.runs) {
       const span = document.createElement('span');
       span.className = 'run';
+      // Of several specials, just the ones that are sold out.
+      if (run.soldOut && !isSoldOut) span.classList.add('sold-out');
+      if (run.soldOut === 'struck') span.classList.add('struck');
       write(span, run);
       Object.assign(span.style, font(run));
       if (element.style?.gradient && isDressed(element)) {
@@ -335,16 +348,19 @@ function row(cells, tag) {
   const tr = document.createElement('tr');
   for (const value of cells) {
     const cell = document.createElement(tag);
+    if (value.soldOut) cell.classList.add('sold-out');
+    if (value.soldOut === 'struck') cell.classList.add('struck');
     write(cell, typeof value === 'string' ? { text: value } : value);
     tr.append(cell);
   }
   return tr;
 }
 
-/** Puts in a text, with the regular price crossed out if there's an offer. */
+/** Puts in a text, with the regular price crossed out if there's an offer, or "Sold out" smaller to fit in its place. */
 function write(node, { text, parts }) {
   if (!parts) { node.textContent = text; return; }
   for (const part of parts) {
+    if (part.label) { node.append(Object.assign(document.createElement('span'), { className: 'sold-out-label', textContent: part.label })); continue; }
     if (!part.was) { node.append(part.text); continue; }
     const was = document.createElement('s');
     was.textContent = part.was;

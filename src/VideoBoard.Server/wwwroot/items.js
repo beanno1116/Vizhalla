@@ -1,15 +1,16 @@
 import { api, mediaUrl } from './api.js';
 import { askDialog, confirmDialog, h, openDialog } from './dom.js';
-import { byName, customFields as customFieldsOf, FIELD, FIELDS, fillElement as fill, keyOf, same, valueOf } from './fill.js';
+import { byName, customFields as customFieldsOf, FIELD, FIELDS, fillElement as fill, inStock, keyOf, same, valueOf } from './fill.js';
 import { chooseMedia } from './media.js';
 import { describeWhen, storeTime } from './schedule.js';
 
-let items = [], specialList = [], timeZone;
+let items = [], specialList = [], timeZone, soldOutShow = 'mark';
 
 export async function loadItems() {
-  const [list, offers] = await Promise.all([api('GET', 'items'), api('GET', 'specials')]);
+  const [list, offers, soldOut] = await Promise.all([api('GET', 'items'), api('GET', 'specials'), api('GET', 'sold-out')]);
   items = list.data;
   ({ specials: specialList, timeZone } = offers.data);
+  soldOutShow = soldOut.data.show;
 }
 export const allItems = () => items;
 export const specials = () => specialList;
@@ -27,7 +28,7 @@ export const placeholders = () => [...FIELDS.map(([name]) => name), ...customFie
 
 // ---- Items on slides
 
-/** An element as the screen will show it: with item values instead of links. */
+/** An element as the screen will show it: with item values instead of links. What is sold out is marked here, also if screens hide it. */
 export const fillElement = element => fill(element, { items, specials: specialList, now: storeNow(), sample: true });
 export const fillSlide = slide => ({ ...slide, elements: slide.elements.map(fillElement) });
 
@@ -79,8 +80,8 @@ export async function setPicture(item, mediaId) {
 
 /** Cuts the link but keeps what the text says now, or the picture it shows. */
 export function unlink(element) {
-  // Text gets regular prices, because it can't change back after a sale.
-  const filled = fill(element, { items, specials: specialList, sample: true, now: element.type === 'image' ? storeNow() : undefined });
+  // Text gets regular prices, because it can't change back after a sale. The same goes for what is sold out.
+  const filled = fill(element, { items: inStock(items), specials: specialList, sample: true, now: element.type === 'image' ? storeNow() : undefined });
   for (const run of filled.runs ?? []) delete run.gap;
   if (element.special) delete element.text;
   delete element.special;
@@ -271,11 +272,35 @@ export async function showItems(changed) {
   await openDialog('Items', close => {
     const body = h('tbody');
     const { nodes, say, attempt, check } = updateBar(close);
+    const onlySoldOut = h('input', { type: 'checkbox', onchange: () => draw() });
+    const soldOutCount = h('span');
+    // Unlike other changes, this goes to the screens right away.
+    const sendSoldOut = async (path, body, text) => {
+      const { data } = await api('PUT', path, body);
+      await loadItems();
+      await refresh(`${text} ${data.length ? `Changed on ${count(data.length, 'screen')}, within a few seconds for those that are on.` : 'No screen shows it now.'}`);
+    };
+    const show = h('select', { onchange: attempt(async () => {
+      const hides = show.value === 'hide';
+      try { await sendSoldOut('sold-out', { show: show.value }, hides ? 'Screens now hide what is sold out.' : 'Screens now show what is sold out, with "Sold out" instead of the price.'); } finally { show.value = soldOutShow; }
+    }) }, h('option', { value: 'mark' }, 'Say "Sold out"'), h('option', { value: 'hide' }, 'Hide the item'));
+    show.value = soldOutShow;
     const draw = () => {
-      const found = shown(search);
+      const total = items.filter(i => i.soldOut).length;
+      soldOutCount.textContent = `Only sold out (${total})`;
+      if (!total) onlySoldOut.checked = false;
+      onlySoldOut.disabled = !total;
+      const found = shown(search).filter(i => !onlySoldOut.checked || i.soldOut);
       body.replaceChildren(...found.map(item => h('tr', { 'data-item': item.id },
         h('td', { class: 'quiet' }, item.id), h('td', {}, items.some(i => i.mediaId) && thumbnail(item), item.name, item.size && h('span', { class: 'quiet' }, ` ${item.size}`)), h('td', {}, item.category ?? ''),
         h('td', { class: 'money' }, money(item.price)), h('td', { class: 'money' }, money(item.salePrice), (item.saleStart || item.saleEnd) && h('div', { class: 'quiet' }, describeWhen({ startDate: item.saleStart, endDate: item.saleEnd }))),
+        h('td', {}, h('input', { type: 'checkbox', class: 'switch', role: 'switch', checked: !!item.soldOut, 'aria-label': `${item.name} is sold out`, title: 'Changes it on every screen right away', onchange: event => {
+          const { checked } = event.target;
+          event.target.disabled = true;
+          return attempt(async () => {
+            try { await sendSoldOut(`items/${encodeURIComponent(item.id)}/sold-out`, { soldOut: checked }, checked ? `${item.name} is sold out.` : `${item.name} is back.`); } finally { draw(); }
+          })();
+        } })),
         h('td', {}, h('button', { class: 'small', 'aria-label': `Change ${item.name}`, onclick: attempt(async () => { if (await editItem(item)) await refresh(`${item.name} is saved.`); }) }, 'Change'), ' ',
           h('button', { class: 'small danger', 'aria-label': `Delete ${item.name}`, onclick: attempt(async () => {
             if (!await confirmDialog(`Delete ${item.name}?`, "It can't be brought back.", 'Delete')) return;
@@ -283,7 +308,7 @@ export async function showItems(changed) {
             await loadItems();
             await refresh(`${item.name} is deleted.`);
           }) }, 'Delete')))));
-      if (!found.length) body.append(h('tr', {}, h('td', { colSpan: 6, class: 'quiet' }, items.length ? 'Nothing matches.' : 'There are no items yet.')));
+      if (!found.length) body.append(h('tr', {}, h('td', { colSpan: 7, class: 'quiet' }, items.length ? 'Nothing matches.' : 'There are no items yet.')));
     };
     const search = searchBox(draw);
     const refresh = async text => { draw(); say(text); changed(); await check(); };
@@ -293,7 +318,8 @@ export async function showItems(changed) {
       h('div', { class: 'row' }, search, h('button', { onclick: attempt(async () => { const item = await editItem(); if (item) await refresh(`${item.name} is added.`); }) }, 'Add an item'),
         h('button', { onclick: attempt(async () => { const done = await importFile(); if (done) await refresh(done); }) }, 'Import a file'),
         h('button', { title: 'As CSV, in the layout that Import a file reads', disabled: !items.length, onclick: downloadItems }, 'Download list')),
-      h('div', { class: 'item-table' }, h('table', { class: 'screens' }, h('thead', {}, h('tr', {}, ['Code', 'Name', 'Category', 'Price', 'Sale price', ''].map(t => h('th', {}, t)))), body)),
+      h('div', { class: 'row sold-out-row' }, h('label', {}, onlySoldOut, ' ', soldOutCount), h('label', {}, 'On screens, when sold out: ', show)),
+      h('div', { class: 'item-table' }, h('table', { class: 'screens' }, h('thead', {}, h('tr', {}, ['Code', 'Name', 'Category', 'Price', 'Sale price', 'Sold out', ''].map(t => h('th', {}, t)))), body)),
       ...nodes,
     ];
   });
