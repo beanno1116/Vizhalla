@@ -57,6 +57,8 @@ Added along the way:
 
 - [x] Headings: shadow, inset letters, two blended colors, and letters that come in one by one from the left or the right
 
+- [x] Boxes: a shadow with its own color, distance, softness and angle
+
 - [x] Items: one list with codes, names, prices and the store's own fields. Slides link to it, so a price is changed in one place.
 
 - [x] Menu items: price at the right, a description below, and the item's picture at the left

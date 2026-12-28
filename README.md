@@ -64,6 +64,7 @@ Open <http://localhost:5210> for the front menu and <http://localhost:5211> for 
 - The menus above the slide hold everything you can add: **Text**, **List**, **Media**, **Layout**, **Shapes** and **QR code**.
 - In a list, every line you type is an entry. **List** under **Lettering** turns any plain text into one.
 - Shapes are drawn as vectors, so they stay sharp at any size. Set the fill, border and turn, and for some the number of points, their depth or the length of an arrow's head. **Shape** swaps one for another.
+- **Shadow**, under **Look** in the settings of a box, puts a shadow behind it.
 - A shape can have text inside, which can also be linked to an item. A price tag starts with a price.
 - **Menu item** adds a name, a price at the right edge and a description below. **Description size** changes only the description.
 - **Price at right** does the same for any line with a price: the name stays left, the price stays right, and widening the item widens the gap.
@@ -201,6 +202,7 @@ Invoke-RestMethod "$board/deploy" -Method Post -Headers $key -ContentType "appli
 - A piece in `runs` with `newLine` starts a new line. `spread` in the style puts the last piece of each line at the right edge.
 - `glow` and `outline` make neon-style headings. `backgroundGradient` blends two colors behind a slide.
 - `textShadow` in the style has a `color`, and a `distance` and `blur` in percent of the letter size. Its `angle` is clockwise from straight up. `gradient` (`from`, `to`, `angle`) blends two colors across the letters, and `inset` presses them in, that many percent of the letter size deep. Hollow letters (`outline`) ignore those last two.
+- `boxShadow` in the style of a `section` has the same fields, but its `distance` and `blur` are percentages of the screen's shorter side.
 - `letterDelayMs` in `animation.enter` of a `text` or `shape` brings the letters in one by one, that long after each other. `letterOrder`, `right-to-left`, starts with the last letter.
 - `animation.enter` plays once and `animation.loop` repeats. A piece in `runs` can have its own `loop`.
 - Oswald is built in, and uploaded fonts are sent to the screens. Any other font must be installed on the screen's computer.

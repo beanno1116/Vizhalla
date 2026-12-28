@@ -65,7 +65,7 @@ export class Inspector {
       has('text') && this.#pictureBeside(first, single),
       elements.every(hasLetters) && this.#type(first, has('text', 'shape')),
       this.#animation(first, elements, has('text', 'shape')),
-      this.#box(first, has('image', 'video'), has('shape')),
+      this.#box(first, has('image', 'video'), has('shape'), has('section')),
       single && this.#position(first),
     ].flat();
   }
@@ -300,13 +300,28 @@ export class Inspector {
 
   #style(name, value, typing) { this.#set(name, e => assign(e.style ??= {}, name, value), typing); }
 
+  // Changes one part of an effect. Items in the selection without this effect stay without it.
+  #part(effect, name, value) { this.#set(effect + name, e => { if (e.style?.[effect]) e.style[effect] = { ...e.style[effect], [name]: value }; }); }
+
+  /** @param effect "textShadow" or "boxShadow" @param sizes { start, max, step, unit } for the distance and softness */
+  #shadow(effect, shadow, { start, max, step, unit = '' }) {
+    const change = (name, value) => this.#part(effect, name, value);
+    return [
+      check('Shadow', !!shadow, on => this.#style(effect, on ? { color: '#000000', angle: 135, ...start } : undefined, false)),
+      shadow && [
+        color('Shadow color', shadow.color, value => change('color', value), { clear: false }),
+        number(`Distance${unit}`, shadow.distance, { min: 0, max, step }, value => change('distance', value)),
+        number(`Softness${unit}`, shadow.blur, { min: 0, max, step }, value => change('blur', value)),
+        number('Shadow angle', shadow.angle, { min: 0, max: 360, step: 15 }, value => change('angle', value)),
+      ],
+    ].flat();
+  }
+
   #type(element, isText) {
     const style = element.style ?? {};
     const every = this.#store.selected;
     // Hollow letters have no color to blend.
-    const blend = isText && !style.outline && style.gradient, shadow = style.textShadow;
-    // Items in the selection without this effect stay without it.
-    const change = (effect, name, value) => this.#set(effect + name, e => { if (e.style?.[effect]) e.style[effect] = { ...e.style[effect], [name]: value }; });
+    const blend = isText && !style.outline && style.gradient;
     const [below] = every.every(e => linesBelow(e).length) ? linesBelow(element) : [];
     const fonts = [...FONTS, ...uploadedFonts().map(font => [fontStyle(font), font.name])];
     if (!fonts.some(([value]) => value === (style.fontFamily ?? ''))) fonts.push([style.fontFamily, style.fontFamily]);
@@ -324,9 +339,9 @@ export class Inspector {
       !blend && color('Color', style.color, value => this.#style('color', value)),
       isText && !style.outline && check('Blend two colors', !!blend, on => this.#style('gradient', on ? { from: '#facc15', to: '#ff3b5c', angle: 180 } : undefined, false)),
       blend && [
-        color('From', blend.from, value => change('gradient', 'from', value), { clear: false }),
-        color('To', blend.to, value => change('gradient', 'to', value), { clear: false }),
-        number('Blend angle', blend.angle ?? 180, { min: 0, max: 360, step: 5 }, value => change('gradient', 'angle', value)),
+        color('From', blend.from, value => this.#part('gradient', 'from', value), { clear: false }),
+        color('To', blend.to, value => this.#part('gradient', 'to', value), { clear: false }),
+        number('Blend angle', blend.angle ?? 180, { min: 0, max: 360, step: 5 }, value => this.#part('gradient', 'angle', value)),
       ],
       check('Bold', style.fontWeight >= 600, on => this.#style('fontWeight', on ? 700 : undefined, false)),
       isText && [
@@ -336,13 +351,7 @@ export class Inspector {
         every.every(e => e.runs?.length > 1) && check('Price at right', !!style.spread, on => this.#style('spread', on || undefined, false)),
         check('Outline only', !!style.outline, on => this.#style('outline', on || undefined, false)),
         color('Glow', style.glow, value => this.#style('glow', value)),
-        check('Shadow', !!shadow, on => this.#style('textShadow', on ? { color: '#000000', distance: 6, angle: 135, blur: 6 } : undefined, false)),
-        shadow && [
-          color('Shadow color', shadow.color, value => change('textShadow', 'color', value), { clear: false }),
-          number('Distance, %', shadow.distance, { min: 0, max: 100, step: 1 }, value => change('textShadow', 'distance', value)),
-          number('Softness, %', shadow.blur, { min: 0, max: 100, step: 1 }, value => change('textShadow', 'blur', value)),
-          number('Shadow angle', shadow.angle, { min: 0, max: 360, step: 15 }, value => change('textShadow', 'angle', value)),
-        ],
+        this.#shadow('textShadow', style.textShadow, { start: { distance: 6, blur: 6 }, max: 100, step: 1, unit: ', %' }),
         !style.outline && check('Inset', !!style.inset, on => this.#style('inset', on ? 5 : undefined, false)),
         !style.outline && style.inset && number('Depth, %', style.inset, { min: 1, max: 20, step: 1 }, value => this.#style('inset', value)),
       ],
@@ -409,7 +418,7 @@ export class Inspector {
     });
   }
 
-  #box(element, isMedia, isShape) {
+  #box(element, isMedia, isShape, isBox) {
     const style = element.style ?? {};
     return [
       h('h2', {}, element.type === 'section' || isShape ? 'Look' : 'Background'),
@@ -422,7 +431,8 @@ export class Inspector {
       (!isShape || element.shape === 'square') && number('Rounding', style.radius ?? 0, { min: 0, max: 50, step: 0.5 }, value => this.#style('radius', value || undefined)),
       element.type !== 'section' && number('Padding', style.padding ?? 0, { min: 0, max: 50, step: 0.5 }, value => this.#style('padding', value || undefined)),
       number('Opacity %', Math.round((style.opacity ?? 1) * 100), { min: 0, max: 100, step: 5 }, value => this.#style('opacity', value === 100 ? undefined : value / 100)),
-    ].flat();
+      isBox && this.#shadow('boxShadow', style.boxShadow, { start: { distance: 1, blur: 2 }, max: 20, step: 0.5 }),
+    ].flat(Infinity);
   }
 
   #position(element) {

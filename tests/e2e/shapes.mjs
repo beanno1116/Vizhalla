@@ -100,6 +100,42 @@ try {
   await saved();
   await page.screenshot({ path: shot('shapes-used.png') });
 
+  // A shadow behind a box.
+  await page.keyboard.press('Escape');
+  await insertTool(page, 'Box');
+  await place(70, 75, 20, 15);
+  await saved();
+  const box = page.locator('#frame .section-element');
+  const shadowOf = where => where.evaluate(node => getComputedStyle(node).boxShadow);
+  const plain = (await elements(1)).at(-1);
+  check('a new box has no shadow', !plain.style.boxShadow && await shadowOf(box) === 'none');
+  await setting('Shadow').check();
+  await setting('Shadow color').fill('#102030');
+  await setting('Distance').fill('2');
+  await setting('Softness').fill('3');
+  await setting('Shadow angle').fill('90');
+  await saved();
+  const { boxShadow } = (await elements(1)).at(-1).style;
+  check('a box can have one', boxShadow.color === '#102030' && boxShadow.distance === 2 && boxShadow.blur === 3 && boxShadow.angle === 90);
+  // In percent of the screen's shorter side, so it looks the same at any size.
+  const isDrawn = async (where, height) => {
+    const [, x, y, blur] = /^rgb\(16, 32, 48\) (\S+)px (\S+)px (\S+)px 0px$/.exec(await shadowOf(where))?.map(Number) ?? [];
+    return Math.abs(x - height * 0.02) < 0.1 && Math.abs(y) < 0.1 && Math.abs(blur - height * 0.03) < 0.1;
+  };
+  check('it is drawn that way', await isDrawn(box, await page.locator('#frame > .stage').evaluate(node => node.clientHeight)));
+  await page.screenshot({ path: shot('shapes-box-shadow.png') });
+  await setting('Shadow').uncheck();
+  await saved();
+  check('turning it off leaves nothing behind', JSON.stringify((await elements(1)).at(-1)) === JSON.stringify(plain));
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await until('shadow is back', async () => await isDrawn(box, await page.locator('#frame > .stage').evaluate(node => node.clientHeight)));
+  // It comes in from outside the screen, and its shadow should not show before that.
+  await setting('Appears').selectOption('from-left');
+  const starts = await box.evaluate(node => { const [animation] = node.getAnimations(); animation.pause(); animation.currentTime = 0; return node.getBoundingClientRect().right - node.closest('.stage').getBoundingClientRect().left; });
+  check('its shadow waits outside the screen too', starts < -10);
+  await setting('Appears').selectOption('');
+  await saved();
+
   await edit('PUT', '/api/screens/front', { name: 'Front', deckId: 'my-first-board' });
   await edit('POST', '/api/deploy', {});
   const screen = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
@@ -109,6 +145,7 @@ try {
   await until('second slide', async () => await screen.locator('[data-slide-id=slide-2]').count() === 1 && await screen.locator('.slide').count() === 1);
   await screen.screenshot({ path: shot('shapes-screen.png') });
   check('all of it reaches the screen', await screen.locator('.shape path').count() === 2 && await screen.locator('li').count() === 6 && (await screen.locator('.shape-element').nth(1).innerText()).trim() === '$8.99');
+  check('so does the shadow of the box', await isDrawn(screen.locator('.section-element'), 1080));
   if (errors.length) console.error(errors);
   check('no page errors', errors.length === 0);
 } catch (error) {

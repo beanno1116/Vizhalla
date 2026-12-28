@@ -7,6 +7,7 @@ For the people in the store who make the slides and keep the prices up to date.
 - [Around the editor](#around-the-editor)
 - [Make a slide](#make-a-slide)
 - [Dress up a heading](#dress-up-a-heading)
+- [Give a box a shadow](#give-a-box-a-shadow)
 - [Put it on the screens](#put-it-on-the-screens)
 - [Items and prices](#items-and-prices)
 - [Sales](#sales)
@@ -116,6 +117,24 @@ These are under **Lettering**. You can combine them.
 - **Right to left** starts at the very end, so with two lines the bottom one comes first.
 
 ![The settings of a heading](images/heading-settings.png)
+
+## Give a box a shadow
+
+A shadow lifts a box off the background, so what's on it stands out.
+
+1. Choose **Shapes**, **Box**, or select a box that is already on the slide.
+2. At the right, under **Look**, check **Shadow**.
+3. Change it as you like:
+
+   | Setting | What it does |
+   | --- | --- |
+   | **Shadow color** | Its color, and next to that how solid it is. A lower number makes it lighter. |
+   | **Distance** | How far it falls from the box. With 0 it shows evenly all around. |
+   | **Softness** | How blurry its edge is. With 0 it's sharp. |
+   | **Shadow angle** | Which way it falls: 135 to the bottom right, 180 straight down |
+
+- Distance and softness are percentages of the screen, like **Rounding**, so the shadow looks the same on every TV.
+- A dark shadow hardly shows on a dark background. Give it a lighter color there.
 
 ## Put it on the screens
 

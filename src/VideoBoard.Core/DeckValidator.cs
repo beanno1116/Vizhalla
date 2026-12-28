@@ -139,6 +139,13 @@ public static class DeckValidator
             if (!Within(shadow.Blur, 0, 100)) errors.Add($"{at}: textShadow blur must be from 0 to 100.");
             if (!Within(shadow.Angle, 0, 360)) errors.Add($"{at}: textShadow angle must be from 0 to 360.");
         }
+        if (e.Style.BoxShadow is { } behind)
+        {
+            if (e.Type != "section") errors.Add($"{at}: only a section can have a boxShadow.");
+            if (!Within(behind.Distance, 0, 20)) errors.Add($"{at}: boxShadow distance must be from 0 to 20.");
+            if (!Within(behind.Blur, 0, 20)) errors.Add($"{at}: boxShadow blur must be from 0 to 20.");
+            if (!Within(behind.Angle, 0, 360)) errors.Add($"{at}: boxShadow angle must be from 0 to 360.");
+        }
         if (e.Style.Inset is { } inset && !Within(inset, 1, 20)) errors.Add($"{at}: inset must be from 1 to 20.");
         OneOf(errors, at, "align", e.Style.Align, Aligns);
         OneOf(errors, at, "verticalAlign", e.Style.VerticalAlign, VerticalAligns);

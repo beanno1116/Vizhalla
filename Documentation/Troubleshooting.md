@@ -96,6 +96,8 @@ The editor shows a shadow, blended colors, an inset look or letters that come in
 1. Press **Deploy**. The TV may still have the slide from before you changed it.
 2. Look at the player's version below the screen's status in the **Deploy** window. A player from before these effects shows the text without them. See [Updating](Install-Guide.md#updating).
 
+The same goes for the shadow of a box.
+
 ### A video doesn't play or stutters
 
 1. Use an MP4 file with H.264 video. That works most reliably on every player.
