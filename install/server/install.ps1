@@ -1,102 +1,150 @@
 # Installs the board server as a Windows service, or updates it. Decks, media, items and the edit key are kept.
+# Install.cmd runs this for the zip file. The setup program (setup/VideoBoardServer.iss) runs it with -Setup.
 param(
     # Leave out to keep the current port, or use 5200 the first time.
     [ValidateRange(0, 65535)][int]$Port = 0,
     # Leave out to keep the current key, or have one made the first time.
-    [string]$EditKey
+    [string]$EditKey,
+    # A folder of the setup program, with what was chosen in settings.txt. The outcome goes to result.txt.
+    [string]$Setup
 )
 $ErrorActionPreference = 'Stop'
-
-$name = 'GldsVideoBoardServer'
-$title = 'GLDS Video Board Server'
-$account = "NT SERVICE\$name"
-$folder = Join-Path $env:ProgramFiles 'GLDS\VideoBoardServer'
-$app = Join-Path $folder 'app'
-$data = Join-Path $env:ProgramData 'GLDS\VideoBoard\Server'
-$registry = "HKLM:\SYSTEM\CurrentControlSet\Services\$name"
-
-function Test-Admin { ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) }
+. (Join-Path $PSScriptRoot 'common.ps1')
 
 function Invoke-Tool([string]$tool, [string[]]$arguments, [int]$highestGood = 0) {
     $output = & $tool @arguments 2>&1
     if ($LASTEXITCODE -gt $highestGood) { throw "$tool failed with code ${LASTEXITCODE}: $($output -join ' ')" }
 }
 
-function Install-Server {
-    $source = Join-Path $PSScriptRoot 'app'
-    if (-not (Test-Path (Join-Path $source 'VideoBoard.Server.exe'))) { throw 'The app folder is missing. Unzip the whole package first, then run Install.cmd from the unzipped folder.' }
+# Short enough to type over, without letters and digits that look alike. 32 characters, so every one is equally likely.
+function New-EditKey {
+    $letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+    $bytes = New-Object byte[] 12
+    $random = [Security.Cryptography.RandomNumberGenerator]::Create()
+    $random.GetBytes($bytes)
+    $random.Dispose()
+    (-join ($bytes | ForEach-Object { $letters[$_ % 32] })) -replace '(.{4})(?=.)', '$1-'
+}
 
+function Stop-Board {
     $service = Get-Service $name -ErrorAction SilentlyContinue
-    if ($Port -eq 0) {
-        $Port = 5200
-        if ($service -and (Get-ItemProperty $registry).ImagePath -match '--Urls=http://0\.0\.0\.0:(\d+)') { $Port = [int]$Matches[1] }
-    }
-    if ($service) {
-        'Stopping the current version...'
-        Stop-Service $name
-        $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
-    }
-    $taken = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($taken) {
-        if ($service) { Start-Service $name -ErrorAction SilentlyContinue }
-        $by = (Get-Process -Id $taken.OwningProcess -ErrorAction SilentlyContinue).ProcessName
-        throw "Port $Port is already used by $by. Close that program, or run: Install.cmd -Port $($Port + 100)"
-    }
+    if (-not $service) { return }
+    Stop-Service $name
+    $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+}
 
-    'Copying the program...'
-    New-Item $app -ItemType Directory -Force | Out-Null
-    # Codes below 8 mean that it worked.
-    Invoke-Tool 'robocopy.exe' @($source, $app, '/MIR', '/R:5', '/W:2', '/NFL', '/NDL', '/NJH', '/NJS', '/NP') 7
-    Copy-Item (Join-Path $PSScriptRoot 'uninstall.ps1'), (Join-Path $PSScriptRoot 'Uninstall.cmd') $folder
+# Says which other program uses the port, or nothing if it's free.
+function Get-PortUser([int]$port) {
+    $taken = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $taken) { return }
+    $own = Get-CimInstance Win32_Service -Filter "Name='$name'" -ErrorAction SilentlyContinue
+    if ($own -and $own.ProcessId -eq $taken.OwningProcess) { return }
+    $by = (Get-Process -Id $taken.OwningProcess -ErrorAction SilentlyContinue).ProcessName
+    if ($by) { $by } else { 'another program' }
+}
+
+# Turns the copied program into a service that others on the store network can reach, and starts it.
+function Set-Board([string]$folder, [int]$port, [string]$data, [string]$key) {
     # Downloaded files can be marked as unsafe, which would stop the service from starting.
     Get-ChildItem $folder -Recurse -File | Unblock-File
 
     'Setting up the service...'
-    $command = "`"$(Join-Path $app 'VideoBoard.Server.exe')`" --Urls=http://0.0.0.0:$Port"
-    if ($service) { Set-ItemProperty $registry -Name ImagePath -Value $command }
+    $command = Get-ServiceCommand $folder $port $data
+    if (Get-Service $name -ErrorAction SilentlyContinue) { Set-ItemProperty $registry -Name ImagePath -Value $command }
     else { New-Service $name -BinaryPathName $command -DisplayName $title -Description 'Editor and slides for the store''s video boards.' -StartupType Automatic | Out-Null }
     # Its own account, with no rights beyond its data folder.
     Invoke-Tool 'sc.exe' @('config', $name, 'obj=', $account)
     Invoke-Tool 'sc.exe' @('failure', $name, 'reset=', '86400', 'actions=', 'restart/5000/restart/5000/restart/60000')
     if (-not [Diagnostics.EventLog]::SourceExists($title)) { [Diagnostics.EventLog]::CreateEventSource($title, 'Application') }
 
+    # Outside Program Files, anyone could otherwise replace the program that the service runs.
+    if (-not $folder.StartsWith("$env:ProgramFiles\", [StringComparison]::OrdinalIgnoreCase)) {
+        Invoke-Tool 'icacls.exe' @($folder, '/inheritance:r', '/grant:r', '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F', '*S-1-5-32-545:(OI)(CI)RX', "${account}:(OI)(CI)RX")
+        if (Get-ChildItem $folder) { Invoke-Tool 'icacls.exe' @("$folder\*", '/reset', '/T', '/C', '/Q') }
+    }
+
     New-Item $data -ItemType Directory -Force | Out-Null
     $keyFile = Join-Path $data 'edit-key.txt'
-    if ($EditKey) { [IO.File]::WriteAllText($keyFile, $EditKey.Trim()) }
+    if (-not $key -and -not (Test-Path $keyFile)) { $key = New-EditKey }
+    if ($key) { [IO.File]::WriteAllText($keyFile, $key.Trim()) }
     # Others who use this computer can't read the edit key. The long numbers are Windows itself and administrators, in any language.
     Invoke-Tool 'icacls.exe' @($data, '/inheritance:r', '/grant:r', '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F', "${account}:(OI)(CI)F")
     if (Get-ChildItem $data) { Invoke-Tool 'icacls.exe' @("$data\*", '/reset', '/T', '/C', '/Q') }
 
     'Opening the firewall for the store network...'
     Get-NetFirewallRule -Name $name -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-    New-NetFirewallRule -Name $name -DisplayName $title -Direction Inbound -Action Allow -Protocol TCP -LocalPort $Port -Profile Private, Domain | Out-Null
+    New-NetFirewallRule -Name $name -DisplayName $title -Direction Inbound -Action Allow -Protocol TCP -LocalPort $port -Profile Private, Domain | Out-Null
 
     'Starting...'
     Start-Service $name
     $ready = $false
     for ($i = 0; $i -lt 60 -and -not $ready; $i++) {
-        try { $ready = (Invoke-WebRequest "http://localhost:$Port/" -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200 } catch { Start-Sleep -Milliseconds 500 }
+        try { $ready = (Invoke-WebRequest "http://localhost:$port/" -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200 } catch { Start-Sleep -Milliseconds 500 }
     }
     if (-not $ready) { throw "The service was installed but doesn't answer. Look in Event Viewer, under Windows Logs, Application, for '$title'." }
 
     $desktop = [Environment]::GetFolderPath('CommonDesktopDirectory')
-    [IO.File]::WriteAllText((Join-Path $desktop 'Video Board Editor.url'), "[InternetShortcut]`r`nURL=http://localhost:$Port/`r`n")
+    [IO.File]::WriteAllText((Join-Path $desktop 'Video Board Editor.url'), "[InternetShortcut]`r`nURL=http://localhost:$port/`r`n")
+}
 
-    $addresses = Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notmatch '^(127|169\.254)\.' } | ForEach-Object { "http://$($_.IPAddress):$Port" }
+function Test-PublicNetwork { [bool](Get-NetConnectionProfile | Where-Object NetworkCategory -eq 'Public') }
+
+function Install-Server {
+    $source = Join-Path $PSScriptRoot 'app'
+    if (-not (Test-Path (Join-Path $source 'VideoBoard.Server.exe'))) { throw 'The app folder is missing. Unzip the whole package first, then run Install.cmd from the unzipped folder.' }
+
+    $board = Get-Board
+    if (-not $board) { $board = [pscustomobject]@{ Folder = $defaultFolder; Port = 5200; Data = $defaultData } }
+    if ($Port) { $board.Port = $Port }
+    if ($by = Get-PortUser $board.Port) { throw "Port $($board.Port) is already used by $by. Close that program, or run: Install.cmd -Port $($board.Port + 100)" }
+    'Stopping the current version, if there is one...'
+    Stop-Board
+
+    'Copying the program...'
+    $app = Join-Path $board.Folder 'app'
+    New-Item $app -ItemType Directory -Force | Out-Null
+    # Codes below 8 mean that it worked.
+    Invoke-Tool 'robocopy.exe' @($source, $app, '/MIR', '/R:5', '/W:2', '/NFL', '/NDL', '/NJH', '/NJS', '/NP') 7
+    foreach ($file in 'common.ps1', 'details.ps1', 'uninstall.ps1', 'Uninstall.cmd') { Copy-Item (Join-Path $PSScriptRoot $file) $board.Folder }
+    Set-Board $board.Folder $board.Port $board.Data $EditKey
+
     ''
     'The board server is running.'
-    "  Editor on this computer:  http://localhost:$Port"
-    foreach ($address in $addresses) { "  From other computers and for the screens:  $address" }
-    "  Edit key:  $([IO.File]::ReadAllText($keyFile).Trim())"
     ''
-    'Reserve this computer''s address in the store''s router, so the screens can always find it.'
-    if (Get-NetConnectionProfile | Where-Object NetworkCategory -eq 'Public') {
+    Get-Details $board
+    if (Test-PublicNetwork) {
         ''
         Write-Warning 'Windows treats this network as public, so the screens can''t connect. Open Settings, Network, choose this network and set it to Private.'
     }
 }
 
+# One step for the setup program. It reads and writes "name=value" lines.
+function Invoke-SetupStep([string]$exchange) {
+    $settings = @{}
+    foreach ($line in [IO.File]::ReadAllLines((Join-Path $exchange 'settings.txt'))) { $key, $value = $line -split '=', 2; $settings[$key] = $value }
+    $result = @()
+    try {
+        switch ($settings.Step) {
+            'Port' { if ($by = Get-PortUser $settings.Port) { throw "Port $($settings.Port) is already used by $by. Close that program, or choose another port, such as $([int]$settings.Port + 100)." } }
+            'Stop' { Stop-Board }
+            'Private' { Get-NetConnectionProfile | Where-Object NetworkCategory -eq 'Public' | Set-NetConnectionProfile -NetworkCategory Private }
+            'Start' {
+                Set-Board $settings.Folder $settings.Port $settings.Data $settings.EditKey | Out-Null
+                $details = [string[]]@(Get-Details (Get-Board))
+                [IO.File]::WriteAllLines((Join-Path $exchange 'details.txt'), $details, [Text.Encoding]::UTF8)
+                [IO.File]::WriteAllLines((Join-Path $settings.Data $detailsName), $details, [Text.Encoding]::UTF8)
+            }
+            default { throw "There is no step '$($settings.Step)'." }
+        }
+        if ($settings.Step -in 'Start', 'Private') { $result += "Public=$([int](Test-PublicNetwork))" }
+        $result += 'Ok=1'
+    }
+    catch { $result += "Error=$($_.Exception.Message -replace '\s+', ' ')" }
+    [IO.File]::WriteAllLines((Join-Path $exchange 'result.txt'), [string[]]$result, [Text.Encoding]::UTF8)
+}
+
 if ($env:VIDEOBOARD_INSTALL_TEST) { return }
+if ($Setup) { Invoke-SetupStep $Setup; return }
 if (-not (Test-Admin)) {
     # Asks for permission, then goes on in a new window.
     $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"")
