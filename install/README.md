@@ -10,19 +10,34 @@ On your own computer, with the .NET 10 SDK:
 powershell -ExecutionPolicy Bypass -File install\build.ps1
 ```
 
-The `dist` folder then has `VideoBoardServer.zip` and `videoboard-player-pi.tar.gz`. The store computers don't need .NET.
+The `dist` folder then has:
+
+- `VideoBoardServerSetup.exe`: the setup program for the board server
+- `VideoBoardServer.zip`: the same without windows, for people who like a command line
+- `videoboard-player-pi.tar.gz`: the player for the Raspberry Pis
+
+The store computers don't need .NET. The setup program is made with Inno Setup, which you install once on your own computer:
+
+```powershell
+winget install JRSoftware.InnoSetup
+```
+
+It's free to use, and its makers ask companies to buy a license.
 
 ## 2. The board server
 
 Any 64-bit Windows 10, 11 or Server computer that stays on.
 
-1. Unzip `VideoBoardServer.zip` on it and run `Install.cmd`.
-2. Write down the address and the edit key it shows. There is also a "Video Board Editor" shortcut on the desktop.
-3. Reserve the computer's address in the store's router, so the Pis can always find it.
-4. Check that Windows has the right time and time zone. Schedules follow them.
-5. In the editor press **Deploy** and add each screen. Note its ScreenId.
+1. Copy `VideoBoardServerSetup.exe` to it and open it. If Windows says that it protected your PC, choose **More info** and then **Run anyway**. It says that because the file isn't signed.
+2. Click through the pages. What is filled in is fine for most stores. You can choose the folder for the program, the folder for decks and videos, your own edit key and another port.
+3. The last page but one shows the addresses and the edit key. Print it or write it down. If it says that the network is public, press **Let the screens in**, but only on the store's own network.
+4. Reserve the computer's address in the store's router, so the Pis can always find it. The page shows the address and the number of the network card that a router asks for.
+5. Check that Windows has the right time and time zone. Schedules follow them.
+6. In the editor press **Deploy** and add each screen. Note its ScreenId.
 
-If port 5200 is taken: `Install.cmd -Port 5300`.
+To see the current addresses and the edit key again, open **Video Board Details** in the Start menu. It needs an administrator.
+
+From a command line: unzip `VideoBoardServer.zip` and run `Install.cmd`, or `Install.cmd -Port 5300` if port 5200 is taken.
 
 ## 3. A Raspberry Pi for each TV
 
@@ -45,7 +60,7 @@ For an upright TV, turn the picture under Preferences, Screen Configuration.
 
 ## Updating
 
-Make new packages and run the same steps again. Slides, items, settings and the edit key are kept. Update the server and the Pis together, because new kinds of items on a slide need a player that knows them.
+Make new packages and run the same steps again. The setup program sees that the server is already there, also if it was installed from the zip file, and skips the questions about folders. Slides, items, settings and the edit key are kept. Update the server and the Pis together, because new kinds of items on a slide need a player that knows them.
 
 ## Backup, and moving to another computer
 
@@ -68,9 +83,10 @@ For another store, use **Add what isn't here yet** instead.
 | A screen is "Offline" in the editor | On the Pi: `sudo systemctl status videoboard-player` and `journalctl -u videoboard-player` |
 | To give a Pi another server or screen | Run `install.sh` again. It asks for both. |
 | To get to the Pi's desktop | From another computer, over SSH: `pkill -f kiosk.sh; pkill chromium`. A restart brings the slides back. |
-| The edit key is lost | On the server, as administrator, open `C:\ProgramData\GLDS\VideoBoard\Server\edit-key.txt` |
+| The edit key or address is lost | On the server, open **Video Board Details** in the Start menu |
+| The edit key must change | Run the setup program again and choose **Use my own key** |
 
 ## Removing
 
-- **Server:** `C:\Program Files\GLDS\VideoBoardServer\Uninstall.cmd`. Add `-RemoveData` to delete the decks and media too.
+- **Server:** in Windows, Settings, Apps, **GLDS Video Board Server**. It asks whether to keep the decks and media. If it was installed from the zip file, run `Uninstall.cmd` in `C:\Program Files\GLDS\VideoBoardServer` instead, with `-RemoveData` to delete the decks and media too.
 - **Pi:** `sudo bash /opt/videoboard/uninstall.sh`
