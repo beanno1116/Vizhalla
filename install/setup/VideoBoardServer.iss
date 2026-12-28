@@ -9,6 +9,12 @@
   #define Package "..\..\dist\VideoBoardServer"
 #endif
 #define Service "GldsVideoBoardServer"
+; Starts the 64-bit version of a Windows program. Inno Setup 6 did that by itself.
+#if Ver >= 0x07000000
+  #define ExecNative "ExecWithNativeSysDir"
+#else
+  #define ExecNative "Exec"
+#endif
 
 [Setup]
 ; Never change this. It's how Windows knows that a newer version belongs to the one that's installed.
@@ -177,7 +183,8 @@ begin
 #ifdef TestStub
   Result := Exec(ExpandConstant('{cmd}'), '/c ""' + Folder + '\stub.cmd" ' + Script + ' ' + Arguments + '"', '', SW_HIDE, ewWaitUntilTerminated, Code);
 #else
-  Result := Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+  { Inno Setup 7 starts the 32-bit PowerShell with Exec, which can't manage accounts and sees another part of the registry. }
+  Result := {#ExecNative}(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
     '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + Folder + '\' + Script + '" ' + Arguments, '', SW_HIDE, ewWaitUntilTerminated, Code);
 #endif
 end;

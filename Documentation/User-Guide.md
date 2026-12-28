@@ -6,6 +6,7 @@ For the people in the store who make the slides and keep the prices up to date.
 - [Open the editor](#open-the-editor)
 - [Around the editor](#around-the-editor)
 - [Make a slide](#make-a-slide)
+- [Dress up a heading](#dress-up-a-heading)
 - [Put it on the screens](#put-it-on-the-screens)
 - [Items and prices](#items-and-prices)
 - [Sales](#sales)
@@ -77,6 +78,44 @@ Anyone with the edit key can change the screens, so only share it with people wh
 - **Preview** plays the whole deck full screen. Press Esc to go back.
 
 To start a whole new set of slides, press **New** in the top row. **Copy** makes a copy of the deck you have open.
+
+## Dress up a heading
+
+![Headings with a glow, a shadow, an inset look and two colors](images/headings.png)
+
+Choose **Text**, **Heading**, or select text that is already on the slide. The settings are at the right. They also work for other text, and for the text inside a shape.
+
+### Change how the letters look
+
+These are under **Lettering**. You can combine them.
+
+| Setting | What it does | What you can change |
+| --- | --- | --- |
+| **Blend two colors** | Runs from one color to another across the letters. It takes the place of **Color**. | **From**, **To** and **Blend angle**: 180 runs from top to bottom, 90 from left to right |
+| **Glow** | A neon glow around the letters. A new heading has one. | Its color. **None** turns it off. |
+| **Shadow** | A shadow behind the letters, so they stand out from a busy background | **Shadow color**, **Distance**, **Softness** and **Shadow angle**: 135 falls to the bottom right, 180 straight down |
+| **Inset** | Makes the letters look pressed into the slide | **Depth** |
+| **Outline only** | Draws just the edges of the letters | The edges have the text's **Color** |
+
+- Distance, softness and depth are percentages of the letter size, so they still fit when you make the text bigger or smaller.
+- A dark shadow hardly shows next to a glow or on a dark background. Turn the glow off, or give the shadow a lighter color.
+- **Inset** shows best on light or bright letters. On black ones you hardly see it.
+- With **Outline only** on, **Blend two colors** and **Inset** aren't there, because the letters have nothing to fill.
+- In a line with pieces, such as a name and a price, a piece with its own color keeps that color.
+
+### Bring it in letter by letter
+
+1. Under **Animation**, check **Letter by letter**. The letters rise into place one after another, and you see it right away.
+2. Choose another way to come in under **Appears**, such as **Fade in** or **Bounce in**.
+3. Choose under **Letter order** whether it starts with the first letter, **Left to right**, or with the last one, **Right to left**.
+4. Set the pace: **Between, sec** is the time from one letter to the next, and **Takes, sec** is how long each letter moves.
+5. Press **Play** to see it again.
+
+- **Appears** sets where each letter comes from, and **Letter order** which letter goes first. For a heading that comes in from the right, choose **Slide from right** and **Right to left**.
+- Keep it for headings. With 0.06 seconds between letters, 100 letters take about 6 seconds.
+- **Right to left** starts at the very end, so with two lines the bottom one comes first.
+
+![The settings of a heading](images/heading-settings.png)
 
 ## Put it on the screens
 

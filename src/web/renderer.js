@@ -47,7 +47,8 @@ export function renderElement(element, mediaUrl) {
     left: `${element.x}%`, top: `${element.y}%`, width: `${element.w}%`, height: `${element.h}%`,
     ...font(style),
     backgroundColor: isShape ? '' : style.backgroundColor ?? '',
-    textShadow: style.glow ? `0 0 0.06em ${style.glow}, 0 0 0.18em ${style.glow}, 0 0 0.4em ${style.glow}` : '',
+    // Letters that are dressed cast their own.
+    textShadow: isDressed(element) ? '' : textShadows(style),
     padding: style.padding == null ? '' : `${style.padding}cqmin`,
     borderRadius: isShape || style.radius == null ? '' : `${style.radius}cqmin`,
     opacity: style.opacity ?? '',
@@ -59,11 +60,122 @@ export function renderElement(element, mediaUrl) {
     box.style.webkitTextFillColor = 'transparent';
     // A text shadow would fill the hollow letters, so glow around the drawn edges instead.
     box.style.textShadow = '';
-    if (style.glow) box.style.filter = `drop-shadow(0 0 0.05em ${style.glow}) drop-shadow(0 0 0.15em ${style.glow})`;
+    box.style.filter = dropShadows(style);
   }
   const content = CONTENT[element.type]?.(element, mediaUrl);
   if (content) box.append(content);
+  if (element.animation?.enter?.letterDelayMs != null) for (const text of box.querySelectorAll('.text')) splitLetters(text);
   return box;
+}
+
+// ---- Shadows, blended colors and inset letters
+
+/** The angle is clockwise from straight up, like that of a gradient. Sizes are percentages of the letter size. */
+function shadowPlace({ distance = 6, angle = 135 }) {
+  const turn = angle * Math.PI / 180;
+  return `${(Math.sin(turn) * distance / 100).toFixed(4)}em ${(-Math.cos(turn) * distance / 100).toFixed(4)}em`;
+}
+
+function textShadows({ glow, textShadow: shadow }) {
+  return [
+    glow && `0 0 0.06em ${glow}, 0 0 0.18em ${glow}, 0 0 0.4em ${glow}`,
+    shadow && `${shadowPlace(shadow)} ${(shadow.blur ?? 6) / 100}em ${shadow.color ?? '#000000'}`,
+  ].filter(Boolean).join(', ');
+}
+
+/** The same for letters that a text shadow would show through. This blur is twice as wide for the same number. */
+function dropShadows({ glow, textShadow: shadow }) {
+  return [
+    glow && `drop-shadow(0 0 0.05em ${glow}) drop-shadow(0 0 0.15em ${glow})`,
+    shadow && `drop-shadow(${shadowPlace(shadow)} ${(shadow.blur ?? 6) / 200}em ${shadow.color ?? '#000000'})`,
+  ].filter(Boolean).join(' ');
+}
+
+/** True for letters with blended colors or that are inset. Hollow letters have nothing to fill. */
+const isDressed = ({ type, style }) => ['text', 'shape'].includes(type) && !style?.outline && !!(style?.gradient || style?.inset);
+
+/** Wraps the words, without any picture beside them, to give them their look. */
+function dress(element, content) {
+  if (!isDressed(element)) return content;
+  const { style } = element;
+  const words = document.createElement('div');
+  words.append(...content);
+  if (style.gradient && !blendsPieces(element)) {
+    blend(words, style.gradient);
+    // As wide as the words, so both colors show. These two need the full width.
+    if (!style.spread && !style.list) words.classList.add('fit');
+  }
+  const carving = style.inset && insetFilter(words, style.inset);
+  words.style.filter = [carving && `url(#${carving.id})`, dropShadows(style)].filter(Boolean).join(' ');
+  return carving ? [words, carving.svg] : [words];
+}
+
+/** The browser gets the blend of a text wrong while a part of it moves. Then each piece has a blend of its own. */
+const blendsPieces = ({ runs }) => !!runs?.some(run => run.loop);
+
+function blend(node, { from, to, angle }) {
+  node.classList.add('blended');
+  // Lines are higher than their letters. Without the margins, the letters would only get the middle of the blend.
+  node.style.backgroundImage = `linear-gradient(${angle ?? 180}deg, ${from} 0.4em, ${to} calc(100% - 0.4em))`;
+}
+
+/** A shadow inside the letters and a lit edge outside. Styles have nothing for that, only SVG filters do. */
+function insetFilter(words, depth) {
+  const id = `inset-${++insets}`;
+  const holder = document.createElement('div');
+  holder.innerHTML = `<svg class="filter" width="0" height="0" aria-hidden="true"><filter id="${id}" x="-20%" y="-100%" width="140%" height="300%" color-interpolation-filters="sRGB">
+    <feGaussianBlur in="SourceAlpha"/><feOffset result="moved"/>
+    <feComposite in="SourceAlpha" in2="moved" operator="out" result="edge"/>
+    <feFlood flood-color="#000" flood-opacity="0.8"/><feComposite in2="edge" operator="in" result="shade"/>
+    <feOffset in="SourceAlpha" result="below"/>
+    <feFlood flood-color="#fff" flood-opacity="0.4"/><feComposite in2="below" operator="in" result="light"/>
+    <feMerge><feMergeNode in="light"/><feMergeNode in="SourceGraphic"/><feMergeNode in="shade"/></feMerge>
+  </filter></svg>`;
+  const svg = holder.firstChild;
+  const [moved, below] = svg.querySelectorAll('feOffset');
+  // Filters only know pixels, so they have to follow the size of the letters.
+  fitters.set(words, () => {
+    if (!words.isConnected) return; // it has no size yet, or not anymore
+    const size = parseFloat(getComputedStyle(words).fontSize) * depth / 100;
+    svg.querySelector('feGaussianBlur').setAttribute('stdDeviation', size * 0.4);
+    for (const [node, part] of [[moved, 1], [below, 0.5]]) { node.setAttribute('dx', size * part * 0.7); node.setAttribute('dy', size * part); }
+  });
+  resized.observe(words);
+  return { id, svg };
+}
+let insets = 0;
+const fitters = new WeakMap();
+const resized = new ResizeObserver(entries => { for (const { target } of entries) fitters.get(target)?.(); });
+
+/** Puts every letter in its own box, so each can move. Words stay whole at the end of a line. */
+function splitLetters(root) {
+  const texts = [], walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) texts.push(walker.currentNode);
+  for (const text of texts) {
+    // The line through a crossed out price would be lost in separate letters.
+    if (text.parentElement.closest('s')) { text.parentElement.closest('s').classList.add('letter'); continue; }
+    text.replaceWith(...text.data.split(/(\s+)/).filter(Boolean).map(part => {
+      if (!part.trim()) return part;
+      const word = document.createElement('span');
+      word.className = 'word';
+      for (const { segment } of new Intl.Segmenter().segment(part)) word.append(Object.assign(document.createElement('span'), { className: 'letter', textContent: segment }));
+      return word;
+    }));
+  }
+}
+
+/** Gives a letter its own part of the blend, because the browser gets the blend of the whole text wrong while letters move. */
+function blendLetter(letter) {
+  const whole = letter.closest('.blended');
+  if (!whole || letter.closest('.own-color') || letter.matches('s')) return;
+  const size = parseFloat(getComputedStyle(letter).fontSize);
+  // The margins of the blend are in the letter size of the whole.
+  const part = parseFloat(getComputedStyle(whole).fontSize) / size;
+  Object.assign(letter.style, {
+    backgroundImage: whole.style.backgroundImage.replaceAll('0.4em', `${0.4 * part}em`),
+    backgroundSize: `${whole.offsetWidth / size}em ${whole.offsetHeight / size}em`,
+    backgroundPosition: `${-letter.offsetLeft / size}em ${-letter.offsetTop / size}em`,
+  });
 }
 
 function font(style) {
@@ -110,8 +222,13 @@ const CONTENT = {
     const lines = [];
     for (const run of element.runs) {
       const span = document.createElement('span');
+      span.className = 'run';
       write(span, run);
       Object.assign(span.style, font(run));
+      if (element.style?.gradient && isDressed(element)) {
+        if (run.color) { span.classList.add('own-color'); span.style.webkitTextFillColor = run.color; }
+        else if (blendsPieces(element)) blend(span, element.style.gradient);
+      }
       // Inline text can't be scaled or moved, only blocks can.
       if (run.loop) span.style.display = 'inline-block';
       if (!lines.length || run.newLine) lines.push([]);
@@ -182,7 +299,9 @@ const CONTENT = {
 };
 
 /** The content, with a picture at its left if the element asks for one. The picture is centered on the content. */
-function beside({ style, h }, mediaId, mediaUrl, content) {
+function beside(element, mediaId, mediaUrl, words) {
+  const { style, h } = element;
+  const content = dress(element, words);
   const all = document.createDocumentFragment();
   if (!style?.picture || !mediaId) { all.append(...content); return all; }
   const line = document.createElement('div');
@@ -190,9 +309,9 @@ function beside({ style, h }, mediaId, mediaUrl, content) {
   const picture = media(mediaId, mediaUrl);
   // Never higher than the element itself.
   line.style.setProperty('--picture', `min(${style.pictureSize ?? 12}cqmin, ${h}cqh - ${2 * (style.padding ?? 0)}cqmin)`);
-  const words = document.createElement('div');
-  words.append(...content);
-  line.append(picture, words);
+  const side = document.createElement('div');
+  side.append(...content);
+  line.append(picture, side);
   all.append(line);
   return all;
 }
@@ -291,6 +410,14 @@ const ENTRANCES = {
   wipe: () => ({ easing: 'ease-in-out', frames: [{ clipPath: 'inset(-50% 150% -50% -50%)' }, { clipPath: 'inset(-50%)' }] }),
   spin: () => ({ frames: [start({ transform: 'rotate(-360deg) scale(0)', opacity: 0 })] }),
 };
+// One letter only comes from nearby. From the edge of the screen, they'd fly through the ones that are already there.
+const LETTER_ENTRANCES = {
+  ...ENTRANCES,
+  'from-left': () => ({ frames: [start({ transform: 'translateX(-1em)', opacity: 0 })] }),
+  'from-right': () => ({ frames: [start({ transform: 'translateX(1em)', opacity: 0 })] }),
+  'from-top': () => ({ frames: [start({ transform: 'translateY(-1em)', opacity: 0 })] }),
+  'from-bottom': () => ({ frames: [start({ transform: 'translateY(1em)', opacity: 0 })] }),
+};
 const LOOPS = {
   pulse: () => smooth([{ transform: 'none' }, { transform: 'scale(1.07)' }, { transform: 'none' }]),
   float: () => smooth([{ transform: 'none' }, { transform: 'translateY(-1.5cqh)' }, { transform: 'none' }]),
@@ -310,12 +437,31 @@ function start(frame) { return { ...frame, offset: 0 }; }
 export function animate(box, element) {
   const { enter: entrance, loop } = element?.animation ?? {};
   const animations = [];
-  const type = entrance && ENTRANCES[entrance.type]?.(element);
+  const letters = entrance?.letterDelayMs == null ? [] : [...box.querySelectorAll('.letter')];
+  const type = entrance && (letters.length ? LETTER_ENTRANCES : ENTRANCES)[entrance.type]?.(element);
   const delay = type ? entrance.delayMs ?? 0 : 0, duration = type ? entrance.durationMs ?? 600 : 0;
-  if (type) animations.push(box.animate(type.frames, { delay, duration, easing: type.easing ?? 'cubic-bezier(0.2, 0.8, 0.3, 1)', fill: 'backwards' }));
-  if (loop && LOOPS[loop.type]) animations.push(box.animate(LOOPS[loop.type](element), { delay: delay + duration, duration: loop.durationMs ?? 2000, iterations: Infinity }));
-  const pieces = box.querySelectorAll('.text span');
+  const bringIn = (node, after) => node.animate(type.frames, { delay: delay + after, duration, easing: type.easing ?? 'cubic-bezier(0.2, 0.8, 0.3, 1)', fill: 'backwards' });
+  if (type && letters.length) {
+    for (const letter of letters) blendLetter(letter);
+    const blends = [...box.querySelectorAll('.blended')];
+    for (const whole of blends) whole.style.backgroundSize = '0 0';
+    // The words have their blend back once every letter is in place. When played again, the next animations are already there.
+    const settle = () => {
+      if (letters.some(letter => letter.getAnimations().length)) return;
+      for (const letter of letters) letter.style.background = '';
+      for (const whole of blends) whole.style.backgroundSize = '';
+    };
+    for (const [i, letter] of letters.entries()) {
+      const turn = entrance.letterOrder === 'right-to-left' ? letters.length - 1 - i : i;
+      const animation = bringIn(letter, turn * entrance.letterDelayMs);
+      animation.onfinish = animation.oncancel = settle;
+      animations.push(animation);
+    }
+  } else if (type) animations.push(bringIn(box, 0));
+  const arrived = delay + duration + (type && letters.length ? (letters.length - 1) * entrance.letterDelayMs : 0);
+  if (loop && LOOPS[loop.type]) animations.push(box.animate(LOOPS[loop.type](element), { delay: arrived, duration: loop.durationMs ?? 2000, iterations: Infinity }));
+  const pieces = box.querySelectorAll('.run');
   for (const [i, run] of (element?.runs ?? []).entries())
-    if (run.loop && LOOPS[run.loop.type]) animations.push(pieces[i].animate(LOOPS[run.loop.type]({}), { delay: delay + duration, duration: run.loop.durationMs ?? 2000, iterations: Infinity }));
+    if (run.loop && LOOPS[run.loop.type]) animations.push(pieces[i].animate(LOOPS[run.loop.type]({}), { delay: arrived, duration: run.loop.durationMs ?? 2000, iterations: Infinity }));
   return animations;
 }
