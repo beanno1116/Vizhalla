@@ -45,6 +45,7 @@ function Get-Details($board) {
     $port = $board.Port
     'GLDS VIDEO BOARD SERVER'
     "Computer:  $env:COMPUTERNAME"
+    "Version:   $((Get-Item (Join-Path $board.Folder 'app\VideoBoard.Server.exe')).VersionInfo.ProductVersion)"
     "Date:      $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
     ''
     'THE EDITOR'

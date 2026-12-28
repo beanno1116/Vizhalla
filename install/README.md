@@ -1,10 +1,12 @@
 # Installing in a store
 
-One Windows computer runs the board server. Each TV has a Raspberry Pi that plays its slides.
+One Windows computer runs the board server. Each TV has a small Windows computer or a Raspberry Pi that plays its slides.
+
+This page is about building the packages, with the steps in short. For technicians there is the [install guide](../Documentation/Install-Guide.md), with pictures.
 
 ## 1. Make the packages
 
-On your own computer, with the .NET 10 SDK:
+Set the version first, as described under [Versions](../README.md#versions). On your own computer, with the .NET 10 SDK:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File install\build.ps1
@@ -14,9 +16,12 @@ The `dist` folder then has:
 
 - `VideoBoardServerSetup.exe`: the setup program for the board server
 - `VideoBoardServer.zip`: the same without windows, for people who like a command line
+- `VideoBoardPlayerSetup.exe`: the setup program for a Windows computer behind a TV
 - `videoboard-player-pi.tar.gz`: the player for the Raspberry Pis
 
-The store computers don't need .NET. The setup program is made with Inno Setup, which you install once on your own computer:
+To make only one of them, add `-Only Server`, `-Only Player` or `-Only Pi`.
+
+The store computers don't need .NET. The setup programs are made with Inno Setup, which you install once on your own computer:
 
 ```powershell
 winget install JRSoftware.InnoSetup
@@ -31,7 +36,7 @@ Any 64-bit Windows 10, 11 or Server computer that stays on.
 1. Copy `VideoBoardServerSetup.exe` to it and open it. If Windows says that it protected your PC, choose **More info** and then **Run anyway**. It says that because the file isn't signed.
 2. Click through the pages. What is filled in is fine for most stores. You can choose the folder for the program, the folder for decks and videos, your own edit key and another port.
 3. The last page but one shows the addresses and the edit key. Print it or write it down. If it says that the network is public, press **Let the screens in**, but only on the store's own network.
-4. Reserve the computer's address in the store's router, so the Pis can always find it. The page shows the address and the number of the network card that a router asks for.
+4. Reserve the computer's address in the store's router, so the players can always find it. The page shows the address and the number of the network card that a router asks for.
 5. Check that Windows has the right time and time zone. Schedules follow them.
 6. In the editor press **Deploy** and add each screen. Note its ScreenId.
 
@@ -39,7 +44,24 @@ To see the current addresses and the edit key again, open **Video Board Details*
 
 From a command line: unzip `VideoBoardServer.zip` and run `Install.cmd`, or `Install.cmd -Port 5300` if port 5200 is taken.
 
-## 3. A Raspberry Pi for each TV
+## 3. A player for each TV
+
+### A Windows computer
+
+Any 64-bit Windows 10 or 11 computer with Edge or Chrome.
+
+1. Open `VideoBoardPlayerSetup.exe` on it.
+2. Type the address of the board server and choose the screen from the list. The list needs a board server of the same version or newer. With an older one, type the ScreenId.
+3. Choose **Only for the TV** and restart. The slides then come up by themselves.
+
+**Only for the TV** changes these things in Windows, and removing the player undoes all but the last:
+
+- An ordinary account named `VideoBoard`, with a random password, that signs in by itself. Windows keeps that password as a protected secret, not as readable text.
+- A scheduled task that shows the slides full screen for that account, and opens them again if they close.
+- No welcome screens and privacy questions for new accounts, and no locked screen after an update.
+- No sleep, hibernation or turning off the display.
+
+### A Raspberry Pi
 
 You need a Raspberry Pi 4 or 5 with 2 GB of memory or more, its own power supply, a good SD card and an HDMI cable. Use a network cable if you can.
 
@@ -60,7 +82,7 @@ For an upright TV, turn the picture under Preferences, Screen Configuration.
 
 ## Updating
 
-Make new packages and run the same steps again. The setup program sees that the server is already there, also if it was installed from the zip file, and skips the questions about folders. Slides, items, settings and the edit key are kept. Update the server and the Pis together, because new kinds of items on a slide need a player that knows them.
+Make new packages and run the same steps again. The setup program sees that the server is already there, also if it was installed from the zip file, and skips the questions about folders. Slides, items, settings and the edit key are kept. Update the server and the players together, because new kinds of items on a slide need a player that knows them.
 
 ## Backup, and moving to another computer
 
@@ -70,7 +92,7 @@ When the board server is broken or replaced:
 
 1. Install the server on the new computer, as in step 2. It gets a new edit key.
 2. In the editor press **Backup**, choose the file and pick **Replace everything**.
-3. Give the new computer the old one's address in the router, and the screens find it by themselves. With another address, run `install.sh` again on each Pi.
+3. Give the new computer the old one's address in the router, and the screens find it by themselves. With another address, run the player's setup again on each TV.
 
 For another store, use **Add what isn't here yet** instead.
 
@@ -89,4 +111,5 @@ For another store, use **Add what isn't here yet** instead.
 ## Removing
 
 - **Server:** in Windows, Settings, Apps, **GLDS Video Board Server**. It asks whether to keep the decks and media. If it was installed from the zip file, run `Uninstall.cmd` in `C:\Program Files\GLDS\VideoBoardServer` instead, with `-RemoveData` to delete the decks and media too.
+- **Windows player:** in Windows, Settings, Apps, **GLDS Video Board Player**
 - **Pi:** `sudo bash /opt/videoboard/uninstall.sh`

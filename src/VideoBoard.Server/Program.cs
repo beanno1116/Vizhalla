@@ -33,6 +33,7 @@ builder.Services.AddSingleton(sp => new BoardStore(dataDirectory, sp.GetRequired
 var app = builder.Build();
 app.Services.GetRequiredService<BoardStore>();
 var editKey = Encoding.UTF8.GetBytes(EditKey(app.Configuration["Board:EditKey"], dataDirectory, app.Logger));
+app.Logger.LogInformation("Video board server {Version}", ProductVersion.Current);
 var players = new ConcurrentDictionary<string, PlayerStatus>();
 
 app.Use(async (context, next) =>
@@ -57,6 +58,9 @@ app.Use(async (context, next) =>
 });
 
 // Players: no key, because they only read what their screen shows.
+app.MapGet("/api/version", () => new { Version = ProductVersion.Current });
+// The setup program of a player lets someone pick the screen by its name.
+app.MapGet("/api/screen-list", async (BoardStore store) => (await store.ListScreensAsync()).Select(s => new { s.Id, s.Name }));
 app.MapGet("/api/screens/{id}/release", async (string id, BoardStore store, HttpContext context) =>
 {
     if (await store.GetReleaseAsync(id) is not { } release) return Results.NotFound();
@@ -64,10 +68,10 @@ app.MapGet("/api/screens/{id}/release", async (string id, BoardStore store, Http
     context.Response.Headers.ETag = tag;
     return context.Request.Headers.IfNoneMatch == tag ? Results.StatusCode(304) : Results.Ok(release with { Source = null });
 });
-app.MapPost("/api/screens/{id}/heartbeat", async (string id, Heartbeat beat, BoardStore store) =>
+app.MapPost("/api/screens/{id}/heartbeat", async (string id, Heartbeat beat, BoardStore store, HttpContext context) =>
 {
     if (await store.GetScreenAsync(id) is null) return Results.NotFound();
-    players[id] = new PlayerStatus(DateTimeOffset.UtcNow, beat.ReleaseId, beat.Version);
+    players[id] = new PlayerStatus(DateTimeOffset.UtcNow, beat.ReleaseId, beat.Version, ProductVersion.Read(context.Request.Headers[ProductVersion.PlayerHeader]));
     return Results.NoContent();
 });
 app.MapGet("/media/{id}", (string id, BoardStore store, HttpContext context) =>
@@ -131,6 +135,7 @@ edit.MapGet("/screens", async (BoardStore store) =>
             DeployedVersion = release?.Version,
             PlayingVersion = status?.Version,
             status?.LastSeen,
+            status?.PlayerVersion,
             Online = status is not null && DateTimeOffset.UtcNow - status.LastSeen < TimeSpan.FromSeconds(30),
             UpToDate = release is not null && status?.ReleaseId == release.Id,
         });
@@ -203,6 +208,8 @@ static string EditKey(string? configured, string dataDirectory, ILogger log)
 
 /// <param name="Screens">Which screens to update. Leave out to update every screen that has a deck.</param>
 internal sealed record DeployRequest(List<string>? Screens = null);
-internal sealed record PlayerStatus(DateTimeOffset LastSeen, string? ReleaseId, int? Version);
+/// <param name="Version">Of the slides it plays.</param>
+/// <param name="PlayerVersion">Of the program itself. Null for players from before they told.</param>
+internal sealed record PlayerStatus(DateTimeOffset LastSeen, string? ReleaseId, int? Version, string? PlayerVersion);
 
 public partial class Program;

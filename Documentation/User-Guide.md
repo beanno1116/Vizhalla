@@ -1,0 +1,218 @@
+# User guide
+
+For the people in the store who make the slides and keep the prices up to date.
+
+- [The basics](#the-basics)
+- [Open the editor](#open-the-editor)
+- [Around the editor](#around-the-editor)
+- [Make a slide](#make-a-slide)
+- [Put it on the screens](#put-it-on-the-screens)
+- [Items and prices](#items-and-prices)
+- [Sales](#sales)
+- [Daily specials](#daily-specials)
+- [Pictures and videos](#pictures-and-videos)
+- [Show things at certain times](#show-things-at-certain-times)
+- [Make a backup](#make-a-backup)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+
+## The basics
+
+| Word | What it means |
+| --- | --- |
+| **Slide** | One picture on the TV, with text, prices and photos |
+| **Deck** | A set of slides that plays over and over |
+| **Screen** | A TV. Each one plays a deck. |
+| **Item** | Something you sell, with its price |
+| **Deploy** | Send your work to the TVs |
+
+**The most important thing to know:** the editor saves every change right away, but the TVs only change when you press **Deploy**. You can try things without customers seeing them.
+
+![A menu slide on a TV](images/screen.jpg)
+
+## Open the editor
+
+1. On the board server's computer, double-click **Video Board Editor** on the desktop. On another computer in the store, open the address you got when the board was installed, such as `http://192.168.1.20:5200`.
+2. The first time, enter the **edit key**. The browser remembers it.
+
+![The question for the edit key](images/edit-key.png)
+
+Anyone with the edit key can change the screens, so only share it with people who should.
+
+## Around the editor
+
+![The editor](images/editor.jpg)
+
+- **Top row:** choose a deck, change its name, and open **Items**, **Specials** and **Backup**. **Preview** and **Deploy** are at the right.
+- **Left:** the slides in this deck. Drag them to change their order. The small buttons below a slide move, copy or delete it.
+- **Second row:** everything you can add to a slide.
+- **Middle:** the slide you're working on.
+- **Right:** the settings of what you selected. With nothing selected, these are the settings of the slide itself, such as its background and how many seconds it shows.
+
+**Slides** and **Settings**, at the ends of the second row, hide the side panels to make more room.
+
+## Make a slide
+
+1. Press **Add slide** at the left.
+2. Add something from the second row:
+
+   | Menu | What's in it |
+   | --- | --- |
+   | **Text** | Text, headings and paragraphs |
+   | **List** | Lists, menu items, items from your item list, and today's special |
+   | **Media** | Images, videos, GIFs, and the pictures of items and specials |
+   | **Layout** | Tables |
+   | **Shapes** | Stars, bursts, price tags, arrows, boxes and lines |
+   | **QR code** | A code that customers scan with their phone |
+
+3. Drag it to its place. Drag a corner or side to change its size.
+4. Double-click text to change it. Fonts, colors and sizes are at the right, under **Lettering**.
+
+**Good to know:**
+
+- Things snap to each other and to the middle of the slide. Hold Alt to turn that off for a moment.
+- Ctrl+click selects several things at once, to move or change them together. **Lock together** keeps them together from then on.
+- **Duplicate** puts a copy right below, which is handy for menu lines.
+- Under **Animation** you choose how something appears, and whether it keeps moving. Used sparingly it draws attention.
+- **Undo** goes back a step, as often as you like until you close the page or open another deck.
+- **Preview** plays the whole deck full screen. Press Esc to go back.
+
+To start a whole new set of slides, press **New** in the top row. **Copy** makes a copy of the deck you have open.
+
+## Put it on the screens
+
+1. Press **Deploy**, at the top right.
+2. Choose the deck for each screen, and check the screens you want to update.
+3. Press the blue button. It says **Done** once every screen that is on shows the new version.
+
+![The Deploy window](images/deploy.png)
+
+| Status | What it means |
+| --- | --- |
+| **Up to date** | The TV shows what you last deployed |
+| **Updating…** | It's on its way. Large videos take longer. |
+| **Offline, updates when it returns** | The player is off or has no network. It updates by itself when it's back. |
+| **Online, nothing deployed yet** | The player is on and waits for its first deck |
+
+Below the status is the version of the player. A red line that says to update it is for your technician. The TV keeps playing in the meantime.
+
+## Items and prices
+
+Keep your prices in the item list instead of typing them on slides. You then change a price once, and it changes everywhere.
+
+![The item list](images/items.png)
+
+**To add an item,** press **Items**, then **Add an item**. It needs a UPC or code and a name. The rest is up to you.
+
+**To put an item on a slide,** choose **List**, **From item list**. For a line you already have, select it and press **Link to an item** at the right.
+
+**To change a price:**
+
+1. Press **Items**, then **Change** next to the item.
+2. Enter the new price and press **Save item**.
+3. Press **Update prices on screens**.
+
+That button only sends prices and other item information. Slides you're still working on stay private.
+
+**More that you can do:**
+
+- **A whole category in a table:** add a table and choose the category under **Rows**. New items in that category appear by themselves.
+- **Your own information:** **Add a field** adds something such as Calories to every item. Type `{calories}` in the text of a linked item to show it.
+- **Many items at once:** **Import a file** reads a CSV, JSON or XML file. It shows what would change before it saves anything. **Download list** gives you a CSV file in the right layout to start from.
+
+> **Excel tip:** Excel removes the zeros at the start of codes. Set the code column to Text before you type or paste codes.
+
+## Sales
+
+1. Press **Items**, then **Change** next to the item.
+2. Enter a **Sale price**, and the first and last day under **Sale starts** and **Sale ends**.
+3. Save, then press **Update prices on screens**.
+
+![An item with a sale price](images/item.png)
+
+On those days the regular price is crossed out with the sale price next to it. It starts and stops by itself.
+
+A sale price **without dates** doesn't show as a sale. It's only used for daily specials.
+
+## Daily specials
+
+A special gives an item a lower price at certain times, such as every Tuesday from 11 to 2.
+
+![The specials by day](images/specials.png)
+
+**To make a special:**
+
+1. Press **Specials**.
+2. Press **Add** next to a day, or next to **On dates** for one date or period.
+3. Choose the item. Leave the price empty to use its sale price, or enter another.
+4. Give it a **Kind**, such as Lunch or Dessert, if you have different specials at the same time.
+5. Press **Save special**, then **Update prices on screens**.
+
+**To show it on a slide,** choose **List**, **Today's special**, and pick which kind it shows. The slide then always shows the special of that moment. You don't have to change it every day.
+
+- Without a special it's hidden. **Skip the slide without a special**, at the right, leaves out the whole slide.
+- The special price also shows everywhere else that item is linked.
+
+> **The board only shows prices.** Set the same prices in the register.
+
+## Pictures and videos
+
+- **To add one,** choose it in the **Media** menu, or drag a file from your computer onto the slide.
+- **Files that work:** PNG, JPEG, GIF and WebP pictures, and MP4 and WebM videos, up to 500 MB each. Videos play without sound. Save iPhone photos in the HEIC format as JPEG first.
+- **A background:** click an empty part of the slide, and press **Picture or video** at the right.
+
+**Give an item its own picture** in the item's window, under **Picture**. Then use it in three ways:
+
+- **Media**, **Item picture** puts it on a slide.
+- **Media**, **Special's picture** shows the picture of today's special.
+- **Left of the text**, under **Picture** in the settings of a menu item, puts it next to the name.
+
+Change the item's picture, and it changes in all those places after **Update prices on screens**.
+
+## Show things at certain times
+
+**One slide:** click an empty part of the slide and turn on **Only at certain times**. Choose the days, hours or dates. What you leave empty is no limit.
+
+<img src="images/slide-schedule.png" alt="The settings of a slide, with its schedule" width="300">
+
+**A whole deck, such as breakfast until 10:30:**
+
+1. Press **Deploy**, then **Schedule** under the screen's deck.
+2. Press **Add a time**, choose the deck and its times. The rest of the time the screen shows its usual deck.
+3. Press **Save schedule**, and then deploy.
+
+**To check it,** press **Week** next to **Schedule**. It shows what the screen will do each day, and warns about slides that never show. Click a block to see it play.
+
+![A week for one screen](images/week.png)
+
+- When two decks have the same time, one with dates goes first. That way a holiday menu replaces the ordinary one.
+- For a time past midnight, make **To** earlier than **From**, such as 22:00 to 02:00.
+- After you deploy, the screens follow the schedule by themselves.
+
+## Make a backup
+
+A backup is one file with everything: decks, schedules, items, specials, pictures and videos.
+
+1. Press **Backup**, then **Download a backup**.
+2. Keep the file on another computer or a USB stick. If the server's computer breaks, a file on that same computer is gone too.
+
+Make one regularly, and always before big changes.
+
+![The Backup window](images/backup.png)
+
+**To restore,** choose the file in the same window. You see what would change before anything happens. **Undo it** goes back to how things were before the last restore.
+
+## Keyboard shortcuts
+
+| Keys | What they do |
+| --- | --- |
+| Ctrl+Z, Ctrl+Y | Undo, redo |
+| Ctrl+D | Duplicate |
+| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste, also between slides |
+| Ctrl+A | Select everything on the slide |
+| Ctrl+click | Select several things |
+| Ctrl+G, Ctrl+Shift+G | Lock together, unlock |
+| Arrow keys | Move a little. With Shift, move more. |
+| Delete | Remove |
+| Esc | Select nothing, or leave the preview |
+
+Something not working? See [Troubleshooting](Troubleshooting.md).

@@ -574,10 +574,22 @@ function previewAt(source, screenName, start) {
 const SCREENS_TAKE_MS = 60000;
 // A player checks in every 5 seconds, unless its settings say otherwise.
 const FIRST_CONTACT_MS = 8000;
+
+/** What there is to say about the version of a player. Only the first two numbers matter: the last one is for small fixes. */
+function playerNote({ online, playerVersion }, serverVersion) {
+  if (!online) return null;
+  if (!playerVersion) return ['Older player. Update it.', true];
+  const [player, server] = [playerVersion, serverVersion].map(version => version.split('.').map(Number));
+  const difference = player[0] - server[0] || player[1] - server[1];
+  if (!difference) return [`Player ${playerVersion}`, false];
+  return difference < 0 ? [`Player ${playerVersion}. Update it to ${serverVersion}.`, true] : [`Player ${playerVersion} is newer than the board server. Update the server.`, true];
+}
+
 async function showScreens() {
   await store.save();
   await refreshDecks();
   let screens = (await api('GET', 'screens')).data;
+  const { version } = (await api('GET', 'version')).data;
   const chosen = new Set(screens.filter(s => s.deckId === store.deckId || s.schedule?.some(rule => rule.deckId === store.deckId)).map(s => s.id));
   let timer = 0;
   await openDialog('Deploy to screens', (close, dialog) => {
@@ -589,6 +601,10 @@ async function showScreens() {
       try { await action(...args); } catch (error) { note.className = 'bad'; note.textContent = error.message; }
     };
     const statusOf = s => !s.online ? 'Offline, updates when it returns' : s.upToDate ? 'Up to date' : s.deployedVersion ? 'Updating\u2026' : 'Online, nothing deployed yet';
+    const stateOf = s => {
+      const [text, bad] = playerNote(s, version) ?? [];
+      return [statusOf(s), text && h('div', { class: `player-version ${bad ? 'bad' : ''}` }, text)].filter(Boolean);
+    };
     const empty = h('p', {}, 'Add your first screen below.');
     const draw = () => {
       empty.hidden = screens.length > 0;
@@ -614,7 +630,7 @@ async function showScreens() {
               await showWeek(screen, source, start => previewAt(source, screen.name, start));
             }) }, 'Week')),
           h('div', { class: 'bad to-check' })),
-        h('td', { class: 'quiet state' }, statusOf(screen)),
+        h('td', { class: 'quiet state' }, stateOf(screen)),
         h('td', {}, h('button', { class: 'small danger', 'aria-label': `Remove ${screen.name}`, onclick: attempt(async () => {
           if (!await confirmDialog(`Remove ${screen.name}?`, 'It keeps showing its last slides, but you can no longer update it from here.', 'Remove')) return;
           await api('DELETE', `screens/${screen.id}`);
@@ -646,7 +662,7 @@ async function showScreens() {
       try {
         screens = (await api('GET', 'screens')).data;
         // Only touch the status text, so an open drop-down isn't closed.
-        for (const s of screens) { const cell = body.querySelector(`[data-screen="${s.id}"] .state`); if (cell) cell.textContent = statusOf(s); }
+        for (const s of screens) { const cell = body.querySelector(`[data-screen="${s.id}"] .state`); if (cell) cell.replaceChildren(...stateOf(s)); }
       } catch { /* the next try may work */ }
       if (dialog.open) timer = setTimeout(poll, 2000);
     };
@@ -710,7 +726,7 @@ async function showScreens() {
         await refresh();
       }) }, name, h('button', {}, 'Add')),
       note,
-      h('div', { class: 'actions' }, h('button', { onclick: () => close() }, 'Close'), deploy),
+      h('div', { class: 'actions' }, h('span', { class: 'quiet version' }, `Board server ${version}`), h('button', { onclick: () => close() }, 'Close'), deploy),
     ];
   });
   clearTimeout(timer);

@@ -17,6 +17,7 @@ builder.Services.AddHttpClient("board", (services, client) =>
 {
     client.BaseAddress = new Uri(services.GetRequiredService<IOptions<PlayerOptions>>().Value.ServerUrl.TrimEnd('/') + "/");
     client.Timeout = TimeSpan.FromSeconds(30);
+    client.DefaultRequestHeaders.Add(ProductVersion.PlayerHeader, ProductVersion.Current);
 });
 builder.Services.AddSingleton(services => new ReleaseCache(
     BoardPaths.DataDirectory(services.GetRequiredService<IOptions<PlayerOptions>>().Value.DataDirectory, builder.Environment.ContentRootPath, "Player"),
@@ -25,12 +26,14 @@ builder.Services.AddSingleton<StoreClock>();
 builder.Services.AddHostedService<SyncWorker>();
 
 var app = builder.Build();
+app.Logger.LogInformation("Video board player {Version}", ProductVersion.Current);
 
 app.MapGet("/local/release", (ReleaseCache cache, StoreClock clock, IOptions<PlayerOptions> options, HttpContext context) =>
 {
     context.Response.Headers.CacheControl = "no-store";
     context.Response.Headers["X-Clock-Ahead"] = clock.AheadMs.ToString(System.Globalization.CultureInfo.InvariantCulture);
     context.Response.Headers["X-Screen-Id"] = options.Value.ScreenId;
+    context.Response.Headers[ProductVersion.PlayerHeader] = ProductVersion.Current;
     if (cache.Active is not { } release) return Results.NoContent();
     return context.Request.Query["have"] == release.Id ? Results.StatusCode(304) : Results.Bytes(release.Json, "application/json");
 });
