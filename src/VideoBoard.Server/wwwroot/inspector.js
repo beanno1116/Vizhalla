@@ -64,7 +64,7 @@ export class Inspector {
       single ? this.#content(first) : this.#arrange(),
       has('text') && this.#pictureBeside(first, single),
       elements.every(hasLetters) && this.#type(first, has('text', 'shape')),
-      this.#animation(first, elements),
+      this.#animation(first, elements, has('text', 'shape')),
       this.#box(first, has('image', 'video'), has('shape')),
       single && this.#position(first),
     ].flat();
@@ -303,6 +303,10 @@ export class Inspector {
   #type(element, isText) {
     const style = element.style ?? {};
     const every = this.#store.selected;
+    // Hollow letters have no color to blend.
+    const blend = isText && !style.outline && style.gradient, shadow = style.textShadow;
+    // Items in the selection without this effect stay without it.
+    const change = (effect, name, value) => this.#set(effect + name, e => { if (e.style?.[effect]) e.style[effect] = { ...e.style[effect], [name]: value }; });
     const [below] = every.every(e => linesBelow(e).length) ? linesBelow(element) : [];
     const fonts = [...FONTS, ...uploadedFonts().map(font => [fontStyle(font), font.name])];
     if (!fonts.some(([value]) => value === (style.fontFamily ?? ''))) fonts.push([style.fontFamily, style.fontFamily]);
@@ -317,7 +321,13 @@ export class Inspector {
       number('Size', style.fontSize ?? 4, { min: 0.5, max: 100, step: 0.1 }, value => this.#resizeText(value)),
       below && number('Description size', below.fontSize ?? style.fontSize ?? 4, { min: 0.5, max: 100, step: 0.1 }, value => this.#set('belowSize', e => { for (const run of linesBelow(e)) run.fontSize = value; })),
       every.every(e => e.itemId || e.itemsFrom || e.special) && select('During a sale', style.sale ?? '', [['', 'Cross out the regular price'], ['only', 'Only the sale price']], value => this.#style('sale', value || undefined, false)),
-      color('Color', style.color, value => this.#style('color', value)),
+      !blend && color('Color', style.color, value => this.#style('color', value)),
+      isText && !style.outline && check('Blend two colors', !!blend, on => this.#style('gradient', on ? { from: '#facc15', to: '#ff3b5c', angle: 180 } : undefined, false)),
+      blend && [
+        color('From', blend.from, value => change('gradient', 'from', value), { clear: false }),
+        color('To', blend.to, value => change('gradient', 'to', value), { clear: false }),
+        number('Blend angle', blend.angle ?? 180, { min: 0, max: 360, step: 5 }, value => change('gradient', 'angle', value)),
+      ],
       check('Bold', style.fontWeight >= 600, on => this.#style('fontWeight', on ? 700 : undefined, false)),
       isText && [
         every.every(e => e.type === 'text' && !e.runs?.length) && select('List', style.list ?? '', [['', 'None'], ['bullet', 'Bullets'], ['number', 'Numbers']], value => this.#style('list', value || undefined, false)),
@@ -326,8 +336,17 @@ export class Inspector {
         every.every(e => e.runs?.length > 1) && check('Price at right', !!style.spread, on => this.#style('spread', on || undefined, false)),
         check('Outline only', !!style.outline, on => this.#style('outline', on || undefined, false)),
         color('Glow', style.glow, value => this.#style('glow', value)),
+        check('Shadow', !!shadow, on => this.#style('textShadow', on ? { color: '#000000', distance: 6, angle: 135, blur: 6 } : undefined, false)),
+        shadow && [
+          color('Shadow color', shadow.color, value => change('textShadow', 'color', value), { clear: false }),
+          number('Distance, %', shadow.distance, { min: 0, max: 100, step: 1 }, value => change('textShadow', 'distance', value)),
+          number('Softness, %', shadow.blur, { min: 0, max: 100, step: 1 }, value => change('textShadow', 'blur', value)),
+          number('Shadow angle', shadow.angle, { min: 0, max: 360, step: 15 }, value => change('textShadow', 'angle', value)),
+        ],
+        !style.outline && check('Inset', !!style.inset, on => this.#style('inset', on ? 5 : undefined, false)),
+        !style.outline && style.inset && number('Depth, %', style.inset, { min: 1, max: 20, step: 1 }, value => this.#style('inset', value)),
       ],
-    ].flat();
+    ].flat(Infinity);
   }
 
   // Pieces with their own size keep their proportion to the rest. Lines below have their own setting.
@@ -340,7 +359,7 @@ export class Inspector {
     });
   }
 
-  #animation(first, elements) {
+  #animation(first, elements, isText) {
     const { enter, loop } = first.animation ?? {};
     // Leaves out empty parts, so an item without animation has none in the file.
     const edit = (name, part, change, typing) => this.#set(name, e => {
@@ -356,6 +375,22 @@ export class Inspector {
         seconds('Takes, sec', 'enter', 'durationMs', enter.durationMs ?? 600, 0, 10),
         elements.length === 1 && seconds('Waits, sec', 'enter', 'delayMs', enter.delayMs ?? 0, 0, 600),
       ],
+      isText && check('Letter by letter', enter?.letterDelayMs != null, on => {
+        edit('letters', 'enter', a => {
+          const { letterDelayMs, letterOrder, ...rest } = a ?? { type: 'from-bottom', durationMs: 600, delayMs: 0 };
+          return on ? { ...rest, letterDelayMs: letterDelayMs ?? 60, ...(letterOrder && { letterOrder }) } : rest;
+        }, false);
+        this.#play();
+      }),
+      isText && enter?.letterDelayMs != null && select('Letter order', enter.letterOrder ?? 'left-to-right', [['left-to-right', 'Left to right'], ['right-to-left', 'Right to left']], order => {
+        edit('letterOrder', 'enter', a => {
+          if (a?.letterDelayMs == null) return a;
+          const { letterOrder, ...rest } = a;
+          return order === 'right-to-left' ? { ...rest, letterOrder: order } : rest;
+        }, false);
+        this.#play();
+      }),
+      isText && enter?.letterDelayMs != null && number('Between, sec', enter.letterDelayMs / 1000, { min: 0, max: 5, step: 0.01 }, value => edit('letterDelay', 'enter', a => a?.letterDelayMs == null ? a : { ...a, letterDelayMs: Math.round(value * 1000) })),
       select('Keeps doing', loop?.type ?? '', LOOPS, type => { edit('loop', 'loop', a => type ? { durationMs: 2000, ...a, type } : undefined, false); this.#play(); }),
       loop && seconds('Every, sec', 'loop', 'durationMs', loop.durationMs ?? 2000, 0.2, 60),
       (enter || loop) && h('div', { class: 'row' },

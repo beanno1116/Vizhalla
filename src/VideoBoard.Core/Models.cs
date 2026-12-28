@@ -176,6 +176,12 @@ public sealed record EnterAnimation
     public string Type { get; init; } = "fade";
     public int DurationMs { get; init; } = 600;
     public int DelayMs { get; init; }
+
+    /// <summary>For "text" and "shape": brings the letters in one by one, this long after each other. All at once, if left out.</summary>
+    public int? LetterDelayMs { get; init; }
+
+    /// <summary>With <see cref="LetterDelayMs"/>: "right-to-left" starts with the last letter. The first letter comes first, if left out.</summary>
+    public string? LetterOrder { get; init; }
 }
 
 /// <param name="DurationMs">How long one round takes.</param>
@@ -210,6 +216,15 @@ public sealed record ElementStyle
 
     /// <summary>Draws only the edges of the letters.</summary>
     public bool? Outline { get; init; }
+
+    /// <summary>A shadow behind the letters.</summary>
+    public TextShadow? TextShadow { get; init; }
+
+    /// <summary>For "text" and "shape": letters that blend two colors, instead of <see cref="Color"/>. Not with <see cref="Outline"/>.</summary>
+    public Gradient? Gradient { get; init; }
+
+    /// <summary>For "text" and "shape": makes the letters look pressed in, this deep in percent of the letter size. Not with <see cref="Outline"/>.</summary>
+    public double? Inset { get; init; }
     public string? Align { get; init; }
 
     /// <summary>For "text" with runs: puts the last piece of each line at the right edge, so names and prices line up.</summary>
@@ -237,6 +252,15 @@ public sealed record ElementStyle
 
     /// <summary>For "shape": degrees clockwise.</summary>
     public double? Rotate { get; init; }
+}
+
+/// <summary>Distance and blur are percentages of the letter size. The angle is clockwise from straight up, so 135 is to the bottom right.</summary>
+public sealed record TextShadow
+{
+    public string Color { get; init; } = "#000000";
+    public double Distance { get; init; } = 6;
+    public double Angle { get; init; } = 135;
+    public double Blur { get; init; } = 6;
 }
 
 public sealed record Screen

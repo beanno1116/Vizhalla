@@ -133,6 +133,13 @@ public static class DeckValidator
         if (e.Depth is { } depth && !Within(depth, 1, 95)) errors.Add($"{at}: depth must be from 1 to 95.");
         if (e.Style.BorderWidth is { } border && !Within(border, 0, 20)) errors.Add($"{at}: borderWidth must be from 0 to 20.");
         if (e.Style.Rotate is { } turn && !Within(turn, -360, 360)) errors.Add($"{at}: rotate must be from -360 to 360.");
+        if (e.Style.TextShadow is { } shadow)
+        {
+            if (!Within(shadow.Distance, 0, 100)) errors.Add($"{at}: textShadow distance must be from 0 to 100.");
+            if (!Within(shadow.Blur, 0, 100)) errors.Add($"{at}: textShadow blur must be from 0 to 100.");
+            if (!Within(shadow.Angle, 0, 360)) errors.Add($"{at}: textShadow angle must be from 0 to 360.");
+        }
+        if (e.Style.Inset is { } inset && !Within(inset, 1, 20)) errors.Add($"{at}: inset must be from 1 to 20.");
         OneOf(errors, at, "align", e.Style.Align, Aligns);
         OneOf(errors, at, "verticalAlign", e.Style.VerticalAlign, VerticalAligns);
         foreach (var size in (e.Runs ?? []).Select(r => r.FontSize).Append(e.Style.FontSize))
@@ -142,6 +149,10 @@ public static class DeckValidator
             OneOf(errors, at, "enter animation type", enter.Type, EnterTypes);
             if (enter.DurationMs is < 0 or > 10000) errors.Add($"{at}: enter animation durationMs must be from 0 to 10000.");
             if (enter.DelayMs is < 0 or > 600000) errors.Add($"{at}: enter animation delayMs must be from 0 to 600000.");
+            if (enter.LetterDelayMs is < 0 or > 5000) errors.Add($"{at}: enter animation letterDelayMs must be from 0 to 5000.");
+            OneOf(errors, at, "enter animation letterOrder", enter.LetterOrder, ["left-to-right", "right-to-left"]);
+            if (enter.LetterOrder is not null && enter.LetterDelayMs is null) errors.Add($"{at}: letterOrder needs letterDelayMs.");
+            if (enter.LetterDelayMs is not null && e.Type is not ("text" or "shape")) errors.Add($"{at}: only text and shapes can have letterDelayMs.");
         }
         foreach (var loop in (e.Runs ?? []).Select(r => r.Loop).Append(e.Animation?.Loop).OfType<LoopAnimation>())
         {

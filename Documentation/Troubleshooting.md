@@ -9,6 +9,7 @@ Find what you see, and try the steps in order. Steps on the server need a Window
 - [A screen is "Offline" in the editor](#a-screen-is-offline-in-the-editor)
 - [Schedules, sales or specials change at the wrong time](#schedules-sales-or-specials-change-at-the-wrong-time)
 - [A slide, sale or special doesn't show](#a-slide-sale-or-special-doesnt-show)
+- [A heading looks plain on the TV](#a-heading-looks-plain-on-the-tv)
 - [A video doesn't play or stutters](#a-video-doesnt-play-or-stutters)
 
 **The editor**
@@ -87,6 +88,13 @@ In the editor press **Deploy**, then **Week** next to the screen. It shows what 
 | A special | It wasn't sent yet. Press **Update prices on screens**. Also check its day and hours, and that **Which** on the slide has the right kind. |
 | The picture of a special | The item on special has no picture |
 | A menu line's description | The item has no description |
+
+### A heading looks plain on the TV
+
+The editor shows a shadow, blended colors, an inset look or letters that come in one by one, but the TV shows plain text.
+
+1. Press **Deploy**. The TV may still have the slide from before you changed it.
+2. Look at the player's version below the screen's status in the **Deploy** window. A player from before these effects shows the text without them. See [Updating](Install-Guide.md#updating).
 
 ### A video doesn't play or stutters
 

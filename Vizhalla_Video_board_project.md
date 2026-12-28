@@ -55,6 +55,8 @@ Added along the way:
 
 - [x] Editor: shapes, lists, GIFs, own fonts, animations for each item, selecting several items and locking them together, side panels that close, undo, and a preview
 
+- [x] Headings: shadow, inset letters, two blended colors, and letters that come in one by one from the left or the right
+
 - [x] Items: one list with codes, names, prices and the store's own fields. Slides link to it, so a price is changed in one place.
 
 - [x] Menu items: price at the right, a description below, and the item's picture at the left

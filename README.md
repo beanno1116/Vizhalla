@@ -70,6 +70,8 @@ Open <http://localhost:5210> for the front menu and <http://localhost:5211> for 
 - **Add a line below** gives any text a second line with its own size.
 - Drop pictures and videos from your computer onto the slide.
 - Under **Animation**, choose how an item appears and what it keeps doing. With several items selected, **One after another** brings them in from top to bottom. Each piece of a line has its own choice too, so just the price can pulse.
+- Under **Lettering**, **Blend two colors** runs from one color to another across the letters, **Shadow** puts a shadow behind them, and **Inset** makes them look pressed in. They can be combined. **Outline only** has no letters to fill, so it hides the first and the last.
+- **Letter by letter**, under **Animation**, brings text in one letter at a time, with whatever you chose under **Appears**. **Letter order** starts at the left or at the right. It suits headings. A long text takes a while.
 - **Add your own font** uploads a WOFF, WOFF2, TTF or OTF file. Screens download the fonts their slides use. Check that the font's license allows this.
 - To delete an upload, open the image, video or font window. A file that a deck or screen still uses can't be deleted.
 - **Deploy** is also where you add screens and choose which deck each one plays. The button says **Done** once every screen that is on shows the new version.
@@ -198,6 +200,8 @@ Invoke-RestMethod "$board/deploy" -Method Post -Headers $key -ContentType "appli
 - A `text` element holds either `text`, or `runs` when one line mixes colors or sizes, such as an item and its price.
 - A piece in `runs` with `newLine` starts a new line. `spread` in the style puts the last piece of each line at the right edge.
 - `glow` and `outline` make neon-style headings. `backgroundGradient` blends two colors behind a slide.
+- `textShadow` in the style has a `color`, and a `distance` and `blur` in percent of the letter size. Its `angle` is clockwise from straight up. `gradient` (`from`, `to`, `angle`) blends two colors across the letters, and `inset` presses them in, that many percent of the letter size deep. Hollow letters (`outline`) ignore those last two.
+- `letterDelayMs` in `animation.enter` of a `text` or `shape` brings the letters in one by one, that long after each other. `letterOrder`, `right-to-left`, starts with the last letter.
 - `animation.enter` plays once and `animation.loop` repeats. A piece in `runs` can have its own `loop`.
 - Oswald is built in, and uploaded fonts are sent to the screens. Any other font must be installed on the screen's computer.
 - `itemId` links a `text` element to an item, or makes an `image` show the item's picture. `itemsFrom` fills a `table` with a category, instead of `rows`. A deploy sends the items along, and the players fill in the values. That way sales and specials change on time by themselves.
@@ -248,9 +252,10 @@ node tests/e2e/specials.mjs
 node tests/e2e/week.mjs
 node tests/e2e/backup.mjs
 node tests/e2e/pictures.mjs
+node tests/e2e/lettering.mjs
 ```
 
-The last nine need a Debug build, Node, Playwright, ffmpeg and Chrome. Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`.
+The last ten need a Debug build, Node, Playwright, ffmpeg and Chrome. Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`.
 
 GitHub runs all of these on every pull request to `master`, on Linux and the first one also on Windows. After a merge it updates this table:
 
