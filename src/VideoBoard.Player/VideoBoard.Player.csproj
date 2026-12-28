@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="../VideoBoard.Core/VideoBoard.Core.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.*" />
+    <!-- The slide renderer is shared, so the editor's preview will match the screen. -->
+    <EmbeddedResource Include="../web/**" LogicalName="web/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="wwwroot/**" LogicalName="web/%(Filename)%(Extension)" />
+    <Content Remove="wwwroot/**" />
+  </ItemGroup>
+</Project>

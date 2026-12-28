@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "name": "Deli",
+  "slides": [
+    {
+      "id": "deli",
+      "durationSeconds": 10,
+      "backgroundColor": "#14532d",
+      "elements": [
+        { "id": "title", "type": "text", "x": 5, "y": 5, "w": 90, "h": 12, "text": "Deli Counter", "style": { "fontSize": 12, "fontWeight": 700, "align": "center", "verticalAlign": "middle" } },
+        { "id": "items", "type": "table", "x": 8, "y": 24, "w": 84, "h": 60, "columns": ["Per pound", "Price"], "rows": [["Smoked ham", "$6.99"], ["Roast beef", "$11.99"], ["Swiss cheese", "$7.49"]], "style": { "fontSize": 6.5 } }
+      ]
+    }
+  ]
+}

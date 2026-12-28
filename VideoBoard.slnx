@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/VideoBoard.Core/VideoBoard.Core.csproj" />
+    <Project Path="src/VideoBoard.Player/VideoBoard.Player.csproj" />
+    <Project Path="src/VideoBoard.Server/VideoBoard.Server.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/VideoBoard.Tests/VideoBoard.Tests.csproj" />
+  </Folder>
+</Solution>

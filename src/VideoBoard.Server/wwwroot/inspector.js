@@ -1,0 +1,327 @@
+import { h } from './dom.js';
+import { around, round } from './canvas.js';
+import { fontStyle, uploadedFonts } from './fonts.js';
+
+const FONTS = [['', 'Standard'], ['Oswald, sans-serif', 'Oswald (narrow)'], ['Impact, sans-serif', 'Impact'], ['Arial, sans-serif', 'Arial'], ['Verdana, sans-serif', 'Verdana'], ['Georgia, serif', 'Georgia']];
+const TRANSITIONS = [['none', 'None'], ['fade', 'Fade'], ['slide-left', 'Slide left'], ['slide-up', 'Slide up'], ['zoom', 'Zoom']];
+const ENTRANCES = [['', 'None'], ['fade', 'Fade in'], ['from-left', 'Slide from left'], ['from-right', 'Slide from right'], ['from-top', 'Drop from top'], ['from-bottom', 'Rise from bottom'], ['zoom', 'Zoom in'], ['bounce', 'Bounce in'], ['wipe', 'Wipe across'], ['spin', 'Spin in']];
+const LOOPS = [['', 'None'], ['pulse', 'Pulse'], ['float', 'Float'], ['sway', 'Sway'], ['flicker', 'Neon flicker'], ['blink', 'Blink'], ['shake', 'Shake'], ['spin', 'Spin']];
+export const TYPE_NAMES = { text: 'Text', image: 'Image', video: 'Video', table: 'Table', qr: 'QR code', section: 'Box' };
+
+export const describe = e => {
+  const text = e.runs?.map(r => r.text).join('') ?? e.text ?? (e.type === 'table' ? e.rows[0]?.join(' ') : '');
+  return `${TYPE_NAMES[e.type] ?? e.type}${text ? `: ${text.replace(/\s+/g, ' ').slice(0, 40)}` : ''}`;
+};
+
+/** The settings panel for the slide or for whatever is selected. */
+export class Inspector {
+  #root; #store; #actions;
+
+  /** @param actions { chooseMedia(kind), duplicate(), remove(), play(elements) } */
+  constructor(root, store, actions) {
+    this.#root = root;
+    this.#store = store;
+    this.#actions = actions;
+  }
+
+  render(origin) {
+    // Leave the panel alone while someone types in it. Rebuilding would lose their place.
+    if (origin === 'typing' && this.#root.contains(document.activeElement)) return;
+    const { slide, selected } = this.#store;
+    const scroll = this.#root.scrollTop;
+    this.#root.replaceChildren(...(!slide ? [] : selected.length ? this.#forElements(selected) : this.#forSlide(slide)).flat().filter(Boolean));
+    this.#root.scrollTop = scroll;
+  }
+
+  // Applies to everything selected. `typing` edits merge into one undo step and don't rebuild the panel.
+  #set(name, edit, typing = true) {
+    const key = typing ? `${[...this.#store.selection]}/${name}` : null;
+    this.#store.change(() => this.#store.selected.forEach(edit), { key, origin: typing ? 'typing' : null });
+  }
+  #setSlide(name, edit, typing = true) {
+    this.#store.change(() => edit(this.#store.slide), { key: typing ? `${this.#store.slideId}/${name}` : null, origin: typing ? 'typing' : null });
+  }
+
+  #forElements(elements) {
+    const [first] = elements;
+    const single = elements.length === 1;
+    const has = (...types) => elements.every(e => types.includes(e.type));
+    return [
+      h('h2', {}, single ? TYPE_NAMES[first.type] : `${elements.length} items selected`),
+      h('div', { class: 'row' },
+        h('button', { class: 'small', onclick: this.#actions.duplicate }, 'Duplicate'),
+        h('button', { class: 'small', title: 'Draw on top of other items', onclick: () => this.#layer(true) }, 'To front'),
+        h('button', { class: 'small', title: 'Draw behind other items', onclick: () => this.#layer(false) }, 'To back'),
+        h('button', { class: 'small danger', onclick: this.#actions.remove }, 'Delete')),
+      single ? this.#content(first) : this.#arrange(),
+      has('text', 'table') && this.#type(first, has('text')),
+      this.#animation(first, elements),
+      this.#box(first, has('image', 'video')),
+      single && this.#position(first),
+    ].flat();
+  }
+
+  #content(element) {
+    switch (element.type) {
+      case 'text': return this.#text(element);
+      case 'qr': return [area('Link or text', element.text, value => this.#set('text', e => { e.text = value; }))];
+      case 'table': return this.#table(element);
+      case 'image': case 'video': return [
+        h('div', { class: 'row' }, h('button', { onclick: async () => {
+          const item = await this.#actions.chooseMedia(element.type);
+          if (item) this.#set('media', e => { e.mediaId = item.id; }, false);
+        } }, `Change ${element.type}`)),
+        select('Fit', element.fit ?? 'contain', [['contain', 'Show all of it'], ['cover', 'Fill the box, crop edges'], ['fill', 'Stretch']], value => this.#set('fit', e => { e.fit = value; }, false)),
+      ];
+      default: return [];
+    }
+  }
+
+  #text(element) {
+    if (!element.runs?.length) return [
+      area('Text', element.text, value => this.#set('text', e => { e.text = value; })),
+      h('div', { class: 'row' }, h('button', { class: 'small', onclick: () => this.#set('runs', e => {
+        e.runs = [{ text: e.text }, { text: ' 0.00', color: '#ff3b5c' }];
+        delete e.text;
+      }, false) }, 'Add a price or second color')),
+    ];
+    return [
+      h('h2', {}, 'Text pieces'),
+      ...element.runs.map((run, i) => {
+        const edit = (name, change) => this.#set(`run${i}${name}`, e => change(e.runs[i]));
+        return h('div', { class: 'piece' },
+          h('textarea', { value: run.text, rows: run.text.split('\n').length, 'aria-label': `Piece ${i + 1} text`, 'data-main': i === 0 ? '' : null, oninput: event => edit('text', r => { r.text = event.target.value; }) }),
+          h('div', { class: 'row' },
+            colorInputs(`Piece ${i + 1} color`, run.color, value => edit('color', r => assign(r, 'color', value)), { clear: false }),
+            h('input', { type: 'number', min: 0.5, max: 100, step: 0.1, value: run.fontSize ?? '', placeholder: 'Size', title: 'Size. Leave empty to match the rest.', 'aria-label': `Piece ${i + 1} size`, oninput: event => { if (event.target.checkValidity()) edit('size', r => assign(r, 'fontSize', event.target.value === '' ? undefined : +event.target.value)); } }),
+            h('select', { 'aria-label': `Piece ${i + 1} animation`, title: 'Animate just this piece', onchange: event => {
+              const type = event.target.value;
+              this.#set('pieceLoop', e => assign(e.runs[i], 'loop', type ? { durationMs: 1500, ...e.runs[i].loop, type } : undefined), false);
+              this.#play();
+            } }, LOOPS.map(([id, name]) => h('option', { value: id, selected: id === (run.loop?.type ?? '') }, id ? name : 'Still'))),
+            h('button', { class: 'small', title: 'Remove this piece', 'aria-label': `Remove piece ${i + 1}`, onclick: () => this.#set('runs', e => {
+              e.runs.splice(i, 1);
+              // One plain piece left is just text again.
+              if (e.runs.length === 1 && Object.keys(e.runs[0]).length === 1 && e.runs[0].text) { e.text = e.runs[0].text; delete e.runs; }
+              else if (e.runs.length === 0) { e.text = 'Text'; delete e.runs; }
+            }, false) }, '\u2715')));
+      }),
+      h('div', { class: 'row' }, h('button', { class: 'small', onclick: () => this.#set('runs', e => e.runs.push({ text: ' more' }), false) }, 'Add a piece')),
+    ];
+  }
+
+  #table(element) {
+    const width = Math.max(1, element.columns?.length ?? 0, ...element.rows.map(r => r.length));
+    const cell = (label, value, edit) => h('input', { value: value ?? '', 'aria-label': label, oninput: event => this.#set(label, e => edit(e, event.target.value)) });
+    const put = (list, i, value) => { while (list.length < i) list.push(''); list[i] = value; };
+    const grid = h('div', { class: 'table-grid' },
+      element.columns && Array.from({ length: width }, (_, c) => cell(`Heading ${c + 1}`, element.columns[c], (e, v) => put(e.columns, c, v))),
+      element.columns && h('span'),
+      element.rows.map((row, r) => [
+        ...Array.from({ length: width }, (_, c) => cell(`Row ${r + 1}, column ${c + 1}`, row[c], (e, v) => put(e.rows[r], c, v))),
+        h('button', { class: 'small', title: 'Remove row', 'aria-label': `Remove row ${r + 1}`, disabled: element.rows.length === 1, onclick: () => this.#set('rows', e => e.rows.splice(r, 1), false) }, '\u2715'),
+      ]));
+    grid.style.gridTemplateColumns = `repeat(${width}, minmax(0, 1fr)) auto`;
+    return [
+      h('h2', {}, 'Cells'), grid,
+      h('div', { class: 'row' },
+        h('button', { class: 'small', onclick: () => this.#set('rows', e => e.rows.push(Array(width).fill('')), false) }, 'Add row'),
+        h('button', { class: 'small', onclick: () => this.#set('columns', e => { e.columns?.push(''); e.rows.forEach(r => put(r, width, '')); }, false) }, 'Add column'),
+        width > 1 && h('button', { class: 'small', onclick: () => this.#set('columns', e => { if (e.columns) e.columns.length = Math.min(e.columns.length, width - 1); e.rows.forEach(r => { r.length = Math.min(r.length, width - 1); }); }, false) }, 'Remove column')),
+      check('Heading row', !!element.columns, on => this.#set('columns', e => { if (on) e.columns = Array(width).fill(''); else delete e.columns; }, false)),
+    ];
+  }
+
+  #style(name, value, typing) { this.#set(name, e => assign(e.style ??= {}, name, value), typing); }
+
+  #type(element, isText) {
+    const style = element.style ?? {};
+    const fonts = [...FONTS, ...uploadedFonts().map(font => [fontStyle(font), font.name])];
+    if (!fonts.some(([value]) => value === (style.fontFamily ?? ''))) fonts.push([style.fontFamily, style.fontFamily]);
+    return [
+      h('h2', {}, 'Lettering'),
+      select('Font', style.fontFamily ?? '', fonts, value => this.#style('fontFamily', value || undefined, false)),
+      h('div', { class: 'row' }, h('button', { class: 'small', onclick: async () => {
+        const item = await this.#actions.chooseMedia('font');
+        const font = item && uploadedFonts().find(f => f.mediaId === item.id);
+        if (font) this.#style('fontFamily', fontStyle(font), false);
+      } }, 'Add your own font')),
+      number('Size', style.fontSize ?? 4, { min: 0.5, max: 100, step: 0.1 }, value => this.#resizeText(value)),
+      color('Color', style.color, value => this.#style('color', value)),
+      check('Bold', style.fontWeight >= 600, on => this.#style('fontWeight', on ? 700 : undefined, false)),
+      isText && [
+        select('Align', style.align ?? 'left', [['left', 'Left'], ['center', 'Center'], ['right', 'Right']], value => this.#style('align', value, false)),
+        select('Vertical', style.verticalAlign ?? 'top', [['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']], value => this.#style('verticalAlign', value, false)),
+        check('Outline only', !!style.outline, on => this.#style('outline', on || undefined, false)),
+        color('Glow', style.glow, value => this.#style('glow', value)),
+      ],
+    ].flat();
+  }
+
+  // Pieces with their own size keep their proportion to the rest.
+  #resizeText(size) {
+    this.#set('fontSize', e => {
+      const before = e.style?.fontSize ?? 4;
+      for (const run of e.runs ?? []) if (run.fontSize) run.fontSize = Math.min(100, Math.max(0.1, round(run.fontSize * size / before)));
+      (e.style ??= {}).fontSize = size;
+    });
+  }
+
+  #animation(first, elements) {
+    const { enter, loop } = first.animation ?? {};
+    // Leaves out empty parts, so an item without animation has none in the file.
+    const edit = (name, part, change, typing) => this.#set(name, e => {
+      const animation = { ...e.animation, [part]: change(e.animation?.[part]) };
+      if (!animation[part]) delete animation[part];
+      assign(e, 'animation', Object.keys(animation).length ? animation : undefined);
+    }, typing);
+    const seconds = (label, part, name, value, min, max) => number(label, value / 1000, { min, max, step: 0.1 }, v => edit(name + part, part, a => a && { ...a, [name]: Math.round(v * 1000) }));
+    return [
+      h('h2', {}, 'Animation'),
+      select('Appears', enter?.type ?? '', ENTRANCES, type => { edit('enter', 'enter', a => type ? { durationMs: 600, delayMs: 0, ...a, type } : undefined, false); this.#play(); }),
+      enter && [
+        seconds('Takes, sec', 'enter', 'durationMs', enter.durationMs ?? 600, 0, 10),
+        elements.length === 1 && seconds('Waits, sec', 'enter', 'delayMs', enter.delayMs ?? 0, 0, 600),
+      ],
+      select('Keeps doing', loop?.type ?? '', LOOPS, type => { edit('loop', 'loop', a => type ? { durationMs: 2000, ...a, type } : undefined, false); this.#play(); }),
+      loop && seconds('Every, sec', 'loop', 'durationMs', loop.durationMs ?? 2000, 0.2, 60),
+      (enter || loop) && h('div', { class: 'row' },
+        h('button', { class: 'small', onclick: () => this.#play() }, 'Play'),
+        enter && elements.length > 1 && h('button', { class: 'small', title: 'Top to bottom, a fifth of a second apart', onclick: () => { this.#stagger(); this.#play(); } }, 'One after another')),
+    ].flat();
+  }
+
+  #play() { this.#actions.play(this.#store.selected); }
+
+  #stagger() {
+    this.#store.change(() => {
+      const items = this.#store.selected.filter(e => e.animation?.enter).toSorted((a, b) => a.y - b.y || a.x - b.x);
+      const first = Math.min(...items.map(e => e.animation.enter.delayMs ?? 0));
+      items.forEach((e, i) => { e.animation.enter.delayMs = first + i * 200; });
+    });
+  }
+
+  #box(element, isMedia) {
+    const style = element.style ?? {};
+    return [
+      h('h2', {}, element.type === 'section' ? 'Look' : 'Background'),
+      !isMedia && color('Fill', style.backgroundColor, value => this.#style('backgroundColor', value)),
+      number('Rounding', style.radius ?? 0, { min: 0, max: 50, step: 0.5 }, value => this.#style('radius', value || undefined)),
+      element.type !== 'section' && number('Padding', style.padding ?? 0, { min: 0, max: 50, step: 0.5 }, value => this.#style('padding', value || undefined)),
+      number('Opacity %', Math.round((style.opacity ?? 1) * 100), { min: 0, max: 100, step: 5 }, value => this.#style('opacity', value === 100 ? undefined : value / 100)),
+    ];
+  }
+
+  #position(element) {
+    const place = (label, name, min, max) => number(label, element[name], { min, max, step: 0.5 }, value => this.#set(name, e => { e[name] = value; }));
+    return [
+      h('h2', {}, 'Position, % of the screen'),
+      h('div', { class: 'pair' }, place('Left', 'x', -100, 200), place('Top', 'y', -100, 200), place('Width', 'w', 0.1, 300), place('Height', 'h', 0.1, 300)),
+    ];
+  }
+
+  #arrange() {
+    const line = (label, edit) => h('button', { class: 'small', onclick: () => {
+      const outer = around(this.#store.selected);
+      this.#set('align', e => edit(e, outer), false);
+    } }, label);
+    return [h('h2', {}, 'Line up'), h('div', { class: 'row' },
+      line('Left', (e, o) => { e.x = o.x; }),
+      line('Center', (e, o) => { e.x = round(o.x + (o.w - e.w) / 2); }),
+      line('Right', (e, o) => { e.x = round(o.x + o.w - e.w); }),
+      line('Top', (e, o) => { e.y = o.y; }),
+      line('Middle', (e, o) => { e.y = round(o.y + (o.h - e.h) / 2); }),
+      line('Bottom', (e, o) => { e.y = round(o.y + o.h - e.h); }),
+      h('button', { class: 'small', disabled: this.#store.selected.length < 3, onclick: () => this.#spread() }, 'Space evenly down'))];
+  }
+
+  #spread() {
+    this.#store.change(() => {
+      const items = this.#store.selected.toSorted((a, b) => a.y - b.y);
+      const outer = around(items);
+      const gap = (outer.h - items.reduce((sum, e) => sum + e.h, 0)) / (items.length - 1);
+      let y = outer.y;
+      for (const e of items) { e.y = round(y); y += e.h + gap; }
+    });
+  }
+
+  #layer(front) {
+    this.#store.change(() => {
+      const { slide, selection } = this.#store;
+      const chosen = slide.elements.filter(e => selection.has(e.id)), rest = slide.elements.filter(e => !selection.has(e.id));
+      slide.elements = front ? [...rest, ...chosen] : [...chosen, ...rest];
+    });
+  }
+
+  #forSlide(slide) {
+    const gradient = slide.backgroundGradient;
+    const transition = slide.transition ?? {};
+    return [
+      h('h2', {}, 'Slide'),
+      field('Name', h('input', { value: slide.name ?? '', oninput: event => this.#setSlide('name', s => assign(s, 'name', event.target.value || undefined)) })),
+      number('Seconds', slide.durationSeconds ?? 10, { min: 1, max: 86400, step: 1 }, value => this.#setSlide('duration', s => {
+        s.durationSeconds = value;
+        if (s.transition?.durationMs > value * 1000) s.transition.durationMs = value * 1000;
+      })),
+      select('Enters with', transition.type ?? 'fade', TRANSITIONS, value => this.#setSlide('transition', s => { s.transition = { durationMs: 600, ...s.transition, type: value }; }, false)),
+      transition.type !== 'none' && number('Speed, sec', (transition.durationMs ?? 600) / 1000, { min: 0, max: Math.min(10, slide.durationSeconds ?? 10), step: 0.1 }, value => this.#setSlide('speed', s => { s.transition = { type: 'fade', ...s.transition, durationMs: Math.round(value * 1000) }; })),
+      h('h2', {}, 'Slide background'),
+      check('Blend two colors', !!gradient, on => this.#setSlide('gradient', s => {
+        if (on) s.backgroundGradient = { from: '#5b0f8f', to: '#2408c9', angle: 180 }; else delete s.backgroundGradient;
+      }, false)),
+      gradient ? [
+        color('From', gradient.from, value => this.#setSlide('from', s => { s.backgroundGradient.from = value; }), { clear: false }),
+        color('To', gradient.to, value => this.#setSlide('to', s => { s.backgroundGradient.to = value; }), { clear: false }),
+        number('Angle', gradient.angle ?? 180, { min: 0, max: 360, step: 5 }, value => this.#setSlide('angle', s => { s.backgroundGradient.angle = value; })),
+      ] : color('Color', slide.backgroundColor, value => this.#setSlide('background', s => assign(s, 'backgroundColor', value))),
+      h('div', { class: 'row' },
+        h('button', { onclick: async () => {
+          const item = await this.#actions.chooseMedia();
+          if (item) this.#setSlide('media', s => { s.backgroundMediaId = item.id; }, false);
+        } }, slide.backgroundMediaId ? 'Change picture or video' : 'Picture or video'),
+        slide.backgroundMediaId && h('button', { onclick: () => this.#setSlide('media', s => { delete s.backgroundMediaId; }, false) }, 'Remove it')),
+      h('h2', {}, 'Items on this slide, top first'),
+      slide.elements.length === 0 && h('p', { class: 'quiet' }, 'Nothing yet. Add something with the buttons above the slide.'),
+      h('ul', { class: 'layers' }, slide.elements.toReversed().map(e => h('li', {}, h('button', { class: 'small', onclick: () => this.#store.select([e.id]) }, describe(e))))),
+    ].flat();
+  }
+}
+
+function assign(target, name, value) {
+  if (value === undefined) delete target[name]; else target[name] = value;
+}
+
+const field = (label, input) => h('label', { class: 'field' }, h('span', {}, label), input);
+const area = (label, value, change) => h('label', { class: 'field wide' }, h('span', {}, label), h('textarea', { value: value ?? '', rows: 3, 'data-main': '', oninput: event => change(event.target.value) }));
+const check = (label, value, change) => field(label, h('span', {}, h('input', { type: 'checkbox', checked: value, onchange: event => change(event.target.checked) })));
+const select = (label, value, options, change) => field(label, h('select', { 'aria-label': label, onchange: event => change(event.target.value) }, options.map(([id, name]) => h('option', { value: id, selected: id === value }, name))));
+const number = (label, value, { min, max, step }, change) => field(label, h('input', {
+  type: 'number', min, max, step: 'any', value: round(value),
+  oninput: event => { if (event.target.value !== '' && event.target.checkValidity()) change(+event.target.value); },
+  onkeydown: event => {
+    const direction = { ArrowUp: 1, ArrowDown: -1 }[event.key];
+    if (!direction) return;
+    event.preventDefault();
+    event.target.value = Math.min(max, Math.max(min, round(+event.target.value + direction * step * (event.shiftKey ? 10 : 1))));
+    event.target.dispatchEvent(new Event('input'));
+  },
+}));
+
+const color = (label, value, change, options) => h('div', { class: 'field' }, h('span', {}, label), colorInputs(label, value, change, options));
+
+/** A color picker plus how solid it is, since the browser's picker has no transparency. */
+function colorInputs(label, value, change, { clear = true } = {}) {
+  const [, hex = '#ffffff', alpha = 'ff'] = /^(#[0-9a-f]{6})([0-9a-f]{2})?$/i.exec(value ?? '') ?? [];
+  const picker = h('input', { type: 'color', value: hex, 'aria-label': label });
+  const solid = h('input', { type: 'number', min: 0, max: 100, value: Math.round(parseInt(alpha, 16) / 2.55), title: 'How solid, 0 to 100', 'aria-label': `${label}, how solid`, placeholder: '%' });
+  const off = clear && h('button', { class: 'small', disabled: value === undefined, 'aria-label': `Clear ${label}`, title: 'Use none', onclick: () => { change(undefined); off.disabled = true; picker.value = '#ffffff'; solid.value = 100; } }, 'None');
+  const send = () => {
+    if (!solid.checkValidity() || solid.value === '') return;
+    const part = Math.round(solid.value * 2.55);
+    change(picker.value + (part >= 255 ? '' : part.toString(16).padStart(2, '0')));
+    if (off) off.disabled = false;
+  };
+  picker.addEventListener('input', send);
+  solid.addEventListener('input', send);
+  return h('span', { class: 'color' }, picker, solid, off);
+}

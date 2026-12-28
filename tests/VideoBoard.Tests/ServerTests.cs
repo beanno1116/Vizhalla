@@ -1,0 +1,240 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using VideoBoard.Core;
+using Xunit;
+
+namespace VideoBoard.Tests;
+
+public sealed class ServerTests : IDisposable
+{
+    private static readonly byte[] Png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3];
+    private readonly string _data = Directory.CreateTempSubdirectory("board-").FullName;
+    private readonly WebApplicationFactory<Program> _app;
+    private readonly HttpClient _editor;
+    private readonly HttpClient _anyone;
+
+    public ServerTests()
+    {
+        _app = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b
+            .UseSetting("Board:DataDirectory", _data)
+            .UseSetting("Board:EditKey", "secret"));
+        _editor = _app.CreateClient();
+        _editor.DefaultRequestHeaders.Add("X-Edit-Key", "secret");
+        _anyone = _app.CreateClient();
+    }
+
+    public void Dispose()
+    {
+        _app.Dispose();
+        Directory.Delete(_data, recursive: true);
+    }
+
+    private static Deck TextDeck(string text) => new()
+    {
+        Name = text,
+        Slides = [new Slide { Id = "s1", Elements = [new Element { Id = "e1", Type = "text", W = 10, H = 10, Text = text }] }],
+    };
+
+    private async Task AddScreen(string id, Deck deck)
+    {
+        (await _editor.PutAsJsonAsync($"/api/decks/{id}-deck", deck)).EnsureSuccessStatusCode();
+        (await _editor.PutAsJsonAsync($"/api/screens/{id}", new Screen { DeckId = $"{id}-deck" })).EnsureSuccessStatusCode();
+    }
+
+    private Task<Release?> Released(string id) => _anyone.GetFromJsonAsync<Release>($"/api/screens/{id}/release");
+
+    [Fact]
+    public async Task Deploy_gives_each_screen_its_own_deck()
+    {
+        await AddScreen("front", TextDeck("Front"));
+        await AddScreen("deli", TextDeck("Deli"));
+        (await _editor.PostAsJsonAsync("/api/deploy", new { })).EnsureSuccessStatusCode();
+
+        Assert.Equal("Front", (await Released("front"))!.Deck.Name);
+        Assert.Equal("Deli", (await Released("deli"))!.Deck.Name);
+    }
+
+    [Fact]
+    public async Task Saved_edits_stay_off_the_screen_until_deployed()
+    {
+        await AddScreen("front", TextDeck("Old"));
+        await _editor.PostAsJsonAsync("/api/deploy", new { });
+        await AddScreen("front", TextDeck("New"));
+        Assert.Equal("Old", (await Released("front"))!.Deck.Name);
+
+        await _editor.PostAsJsonAsync("/api/deploy", new { screens = new[] { "front" } });
+        var release = await Released("front");
+        Assert.Equal(("New", 2), (release!.Deck.Name, release.Version));
+    }
+
+    [Fact]
+    public async Task A_bad_deck_blocks_the_whole_deploy()
+    {
+        await AddScreen("a", TextDeck("Good"));
+        await AddScreen("b", new Deck { Slides = [new Slide { Id = "s1", BackgroundMediaId = $"{new string('0', 64)}.png" }] });
+        var response = await _editor.PostAsJsonAsync("/api/deploy", new { });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("isn't uploaded", await response.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.NotFound, (await _anyone.GetAsync("/api/screens/a/release")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Unchanged_release_answers_304()
+    {
+        await AddScreen("front", TextDeck("Front"));
+        await _editor.PostAsJsonAsync("/api/deploy", new { });
+        var request = new HttpRequestMessage(HttpMethod.Get, "/api/screens/front/release");
+        request.Headers.IfNoneMatch.Add(new EntityTagHeaderValue($"\"{(await Released("front"))!.Id}\""));
+        Assert.Equal(HttpStatusCode.NotModified, (await _anyone.SendAsync(request)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("GET", "/api/decks")]
+    [InlineData("PUT", "/api/decks/x")]
+    [InlineData("GET", "/api/screens")]
+    [InlineData("PUT", "/api/screens/x")]
+    [InlineData("DELETE", "/api/decks/x")]
+    [InlineData("DELETE", "/api/screens/x")]
+    [InlineData("GET", "/api/media")]
+    [InlineData("POST", "/api/media")]
+    [InlineData("DELETE", "/api/media/x")]
+    [InlineData("POST", "/api/deploy")]
+    public async Task Editing_needs_the_key(string method, string path)
+    {
+        var request = new HttpRequestMessage(new HttpMethod(method), path);
+        if (method != "GET") request.Content = JsonContent.Create(new { });
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _anyone.SendAsync(request)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Uploads_are_stored_by_content_and_only_as_media()
+    {
+        var first = await (await _editor.PostAsync("/api/media", new ByteArrayContent(Png))).Content.ReadFromJsonAsync<MediaItem>();
+        var again = await (await _editor.PostAsync("/api/media", new ByteArrayContent(Png))).Content.ReadFromJsonAsync<MediaItem>();
+        Assert.Equal(first, again);
+        Assert.Equal(Png, await _anyone.GetByteArrayAsync($"/media/{first!.Id}"));
+
+        var script = await _editor.PostAsync("/api/media", new StringContent("<script>alert(1)</script>"));
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, script.StatusCode);
+        Assert.Single(Directory.GetFiles(Path.Combine(_data, "media")));
+    }
+
+    [Theory]
+    [InlineData("""{"slides":[{"id":"a"},{"id":"a"}]}""", "more than once")]
+    [InlineData("""{"slides":[{"id":"a","durationSeconds":0}]}""", "durationSeconds")]
+    [InlineData("""{"slides":[{"id":"a","elements":[{"id":"e","type":"text","w":1,"h":1}]}]}""", "needs text")]
+    [InlineData("""{"slides":[{"id":"a","elements":[{"id":"e","type":"marquee","w":1,"h":1}]}]}""", "type must be")]
+    [InlineData("""{"slides":[{"id":"a","elements":[{"id":"e","type":"section","w":1,"h":1,"animation":{"enter":{"type":"explode"}}}]}]}""", "enter animation type")]
+    [InlineData("""{"slides":[{"id":"a","elements":[{"id":"e","type":"section","w":1,"h":1,"animation":{"loop":{"type":"pulse","durationMs":5}}}]}]}""", "loop animation durationMs")]
+    [InlineData("""{"slides":[{"id":"a","elements":[{"id":"e","type":"text","w":1,"h":1,"runs":[{"text":"x","loop":{"type":"hop"}}]}]}]}""", "loop animation type")]
+    [InlineData("""{"fonts":[{"family":"f","name":"F","mediaId":"x.png"}]}""", "uploaded font")]
+    [InlineData("""{"slides":[{"id":"a","colour":"red"}]}""", "colour")]
+    public async Task Mistakes_in_a_deck_are_explained(string json, string expected)
+    {
+        var response = await _editor.PutAsync("/api/decks/d", new StringContent(json, null, "application/json"));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains(expected, await response.Content.ReadAsStringAsync());
+    }
+
+    [Theory]
+    [InlineData("deli")]
+    [InlineData("grill-menu")]
+    [InlineData("grill-animated")]
+    public async Task Sample_decks_can_be_deployed_as_they_are(string name)
+    {
+        var samples = Path.Combine(AppContext.BaseDirectory, "samples");
+        var body = new StringContent(File.ReadAllText(Path.Combine(samples, $"{name}.json")), null, "application/json");
+        var saved = await _editor.PutAsync($"/api/decks/{name}", body);
+        Assert.True(saved.IsSuccessStatusCode, await saved.Content.ReadAsStringAsync());
+        (await _editor.PutAsJsonAsync("/api/screens/front", new Screen { DeckId = name })).EnsureSuccessStatusCode();
+        (await _editor.PostAsJsonAsync("/api/deploy", new { })).EnsureSuccessStatusCode();
+    }
+
+    [Theory]
+    [InlineData("..%2Fescape")]
+    [InlineData("nul")]
+    [InlineData("Upper")]
+    public async Task Unsafe_ids_are_refused(string id) =>
+        Assert.Equal(HttpStatusCode.BadRequest, (await _editor.PutAsJsonAsync($"/api/decks/{id}", TextDeck("x"))).StatusCode);
+
+    [Fact]
+    public async Task Uploads_can_be_deleted_only_when_nothing_uses_them()
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/media") { Content = new ByteArrayContent(Png) };
+        request.Headers.Add("X-File-Name", "caf%C3%A9.png");
+        var item = await (await _editor.SendAsync(request)).Content.ReadFromJsonAsync<MediaItem>();
+        Assert.Equal("caf\u00e9.png", (await _editor.GetFromJsonAsync<List<MediaItem>>("/api/media"))!.Single().Name);
+
+        await AddScreen("front", new Deck { Name = "Menu", Slides = [new Slide { Id = "s1", BackgroundMediaId = item!.Id }] });
+        await _editor.PostAsJsonAsync("/api/deploy", new { });
+        var inDeck = await _editor.DeleteAsync($"/api/media/{item.Id}");
+        Assert.Equal(HttpStatusCode.Conflict, inDeck.StatusCode);
+        Assert.Contains("Menu", await inDeck.Content.ReadAsStringAsync());
+
+        // Gone from the deck, but the screen still plays it until the next deploy.
+        await AddScreen("front", TextDeck("Plain"));
+        Assert.Equal(HttpStatusCode.Conflict, (await _editor.DeleteAsync($"/api/media/{item.Id}")).StatusCode);
+        await _editor.PostAsJsonAsync("/api/deploy", new { });
+        Assert.True((await _editor.DeleteAsync($"/api/media/{item.Id}")).IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _anyone.GetAsync($"/media/{item.Id}")).StatusCode);
+        Assert.Empty(Directory.GetFiles(Path.Combine(_data, "media-info")));
+    }
+
+    [Fact]
+    public async Task Fonts_are_sent_to_the_screens_that_use_them()
+    {
+        var font = await (await _editor.PostAsync("/api/media", new ByteArrayContent([.. "wOF2"u8, 1, 2, 3]))).Content.ReadFromJsonAsync<MediaItem>();
+        Assert.EndsWith(".woff2", font!.Id);
+        await AddScreen("front", TextDeck("Menu") with { Fonts = [new DeckFont("board-1", "Neon", font.Id)] });
+        await _editor.PostAsJsonAsync("/api/deploy", new { });
+        Assert.Equal(font.Id, (await Released("front"))!.Media.Single().Id);
+    }
+
+    private Task<HttpResponseMessage> Save(string id, Deck deck, string header, string value)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Put, $"/api/decks/{id}") { Content = JsonContent.Create(deck) };
+        request.Headers.TryAddWithoutValidation(header, value);
+        return _editor.SendAsync(request);
+    }
+
+    [Fact]
+    public async Task Two_editors_cannot_overwrite_each_other()
+    {
+        var created = await Save("menu", TextDeck("One"), "If-None-Match", "*");
+        var tag = created.Headers.ETag!.Tag;
+        Assert.Equal(tag, (await _editor.GetAsync("/api/decks/menu")).Headers.ETag!.Tag);
+        Assert.Equal(HttpStatusCode.PreconditionFailed, (await Save("menu", TextDeck("Clash"), "If-None-Match", "*")).StatusCode);
+
+        Assert.True((await Save("menu", TextDeck("Two"), "If-Match", tag)).IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.PreconditionFailed, (await Save("menu", TextDeck("Late"), "If-Match", tag)).StatusCode);
+        Assert.Equal("Two", (await _editor.GetFromJsonAsync<Deck>("/api/decks/menu"))!.Name);
+    }
+
+    [Fact]
+    public async Task A_deck_in_use_cannot_be_deleted()
+    {
+        await AddScreen("front", TextDeck("Front"));
+        Assert.Equal(HttpStatusCode.Conflict, (await _editor.DeleteAsync("/api/decks/front-deck")).StatusCode);
+        Assert.True((await _editor.DeleteAsync("/api/screens/front")).IsSuccessStatusCode);
+        Assert.True((await _editor.DeleteAsync("/api/decks/front-deck")).IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _editor.GetAsync("/api/decks/front-deck")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Screen_list_shows_what_is_playing()
+    {
+        await AddScreen("front", TextDeck("Front"));
+        await _editor.PostAsJsonAsync("/api/deploy", new { });
+        var release = await Released("front");
+        await _anyone.PostAsJsonAsync("/api/screens/front/heartbeat", new Heartbeat(release!.Id, release.Version));
+
+        var screen = (await _editor.GetFromJsonAsync<JsonElement>("/api/screens"))[0];
+        Assert.True(screen.GetProperty("online").GetBoolean());
+        Assert.True(screen.GetProperty("upToDate").GetBoolean());
+    }
+}

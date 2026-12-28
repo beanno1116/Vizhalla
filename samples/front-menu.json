@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "name": "Front counter menu",
+  "slides": [
+    {
+      "id": "menu",
+      "name": "Lunch menu",
+      "durationSeconds": 4,
+      "transition": { "type": "fade", "durationMs": 600 },
+      "backgroundMediaId": "IMAGE_ID",
+      "elements": [
+        { "id": "title", "type": "text", "x": 5, "y": 6, "w": 60, "h": 14, "text": "Lunch Menu", "style": { "fontSize": 10, "fontWeight": 700, "color": "#fef3c7", "verticalAlign": "middle" } },
+        { "id": "panel", "type": "section", "x": 5, "y": 24, "w": 60, "h": 68, "style": { "backgroundColor": "#00000080", "radius": 2 } },
+        { "id": "items", "type": "table", "x": 7, "y": 27, "w": 56, "h": 62, "columns": ["Item", "Price"], "rows": [["Turkey club", "$8.99"], ["Italian sub", "$9.49"], ["Caesar salad", "$7.99"], ["Soup of the day", "$4.99"], ["Fountain drink", "$1.99"]], "style": { "fontSize": 5 } },
+        { "id": "order", "type": "qr", "x": 72, "y": 36, "w": 21, "h": 37, "text": "https://example.com/order" },
+        { "id": "order-label", "type": "text", "x": 70, "y": 76, "w": 25, "h": 10, "text": "Scan to order", "style": { "fontSize": 4.5, "align": "center" } }
+      ]
+    },
+    {
+      "id": "video",
+      "name": "Promo video",
+      "durationSeconds": 4,
+      "transition": { "type": "slide-left", "durationMs": 700 },
+      "backgroundColor": "#111827",
+      "elements": [
+        { "id": "clip", "type": "video", "x": 0, "y": 0, "w": 100, "h": 100, "mediaId": "VIDEO_ID", "fit": "cover" },
+        { "id": "banner", "type": "text", "x": 0, "y": 80, "w": 100, "h": 20, "text": "New this week", "style": { "fontSize": 9, "fontWeight": 700, "align": "center", "verticalAlign": "middle", "backgroundColor": "#000000b3" } }
+      ]
+    }
+  ]
+}

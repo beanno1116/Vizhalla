@@ -1,0 +1,278 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using VideoBoard.Core;
+
+namespace VideoBoard.Server;
+
+public sealed class BoardException(int status, params string[] errors) : Exception(string.Join(" ", errors))
+{
+    public int Status { get; } = status;
+    public string[] Errors { get; } = errors;
+}
+
+public sealed record DeckSummary(string Id, string Name, int Slides);
+
+/// <summary>Keeps decks, screens, media and releases as plain files in one folder.</summary>
+public sealed class BoardStore
+{
+    private readonly string _root;
+    private readonly JsonSerializerOptions _json;
+    private readonly SemaphoreSlim _writes = new(1, 1);
+
+    public BoardStore(string root, JsonSerializerOptions json)
+    {
+        _root = root;
+        _json = json;
+        foreach (var folder in new[] { "decks", "screens", "releases", "media", "media-info" })
+            Directory.CreateDirectory(Path.Combine(root, folder));
+        foreach (var leftover in Directory.GetFiles(Path.Combine(root, "media"), "*.upload"))
+            File.Delete(leftover);
+    }
+
+    public Task<Deck?> GetDeckAsync(string id) => ReadAsync<Deck>("decks", id);
+
+    /// <summary>Changes whenever the saved deck changes. Null if there is no such deck.</summary>
+    public async Task<string?> GetDeckTagAsync(string id)
+    {
+        if (!Ids.IsValid(id) || !File.Exists(PathFor("decks", id))) return null;
+        await using var stream = OpenShared(PathFor("decks", id));
+        return Convert.ToHexStringLower(await SHA256.HashDataAsync(stream));
+    }
+
+    /// <param name="expectedTag">
+    /// The tag of the version being edited, or "*" when the deck must be new. The save is refused if
+    /// someone else got there first. Null saves regardless.
+    /// </param>
+    public async Task<string> SaveDeckAsync(string id, Deck deck, string? expectedTag = null)
+    {
+        RequireId(id);
+        if (DeckValidator.Validate(deck) is { Count: > 0 } errors) throw new BoardException(400, [.. errors]);
+        string? tag = null;
+        await LockedAsync(async () =>
+        {
+            if (expectedTag is not null)
+            {
+                var current = await GetDeckTagAsync(id);
+                if (expectedTag == "*" ? current is not null : current != expectedTag)
+                    throw new BoardException(412, current is null ? "This deck was deleted." : "Someone else changed this deck.");
+            }
+            await WriteAsync(PathFor("decks", id), deck);
+            tag = await GetDeckTagAsync(id);
+        });
+        return tag!;
+    }
+
+    public async Task DeleteDeckAsync(string id)
+    {
+        RequireId(id);
+        await LockedAsync(async () =>
+        {
+            var users = (await ListScreensAsync()).Where(s => s.DeckId == id).Select(s => s.Name).ToList();
+            if (users.Count > 0) throw new BoardException(409, $"This deck is assigned to {string.Join(", ", users)}.");
+            File.Delete(PathFor("decks", id));
+        });
+    }
+
+    public async Task<List<DeckSummary>> ListDecksAsync()
+    {
+        var decks = new List<DeckSummary>();
+        foreach (var id in ListIds("decks").ToList())
+            if (await GetDeckAsync(id) is { } deck) decks.Add(new DeckSummary(id, string.IsNullOrWhiteSpace(deck.Name) ? id : deck.Name, deck.Slides.Count));
+        return decks;
+    }
+
+    public Task<Screen?> GetScreenAsync(string id) => ReadAsync<Screen>("screens", id);
+
+    public async Task<List<Screen>> ListScreensAsync()
+    {
+        var screens = new List<Screen>();
+        foreach (var id in ListIds("screens"))
+            if (await GetScreenAsync(id) is { } screen) screens.Add(screen);
+        return screens;
+    }
+
+    public async Task<Screen> SaveScreenAsync(string id, Screen screen)
+    {
+        RequireId(id);
+        if (screen.DeckId is not null && await GetDeckAsync(screen.DeckId) is null)
+            throw new BoardException(400, $"Deck '{screen.DeckId}' doesn't exist.");
+        var saved = screen with { Id = id, Name = string.IsNullOrWhiteSpace(screen.Name) ? id : screen.Name };
+        await LockedAsync(() => WriteAsync(PathFor("screens", id), saved));
+        return saved;
+    }
+
+    /// <summary>Forgets a screen. Its player keeps showing what it already has.</summary>
+    public async Task DeleteScreenAsync(string id)
+    {
+        RequireId(id);
+        await LockedAsync(() =>
+        {
+            File.Delete(PathFor("screens", id));
+            File.Delete(PathFor("releases", id));
+            return Task.CompletedTask;
+        });
+    }
+
+    public Task<Release?> GetReleaseAsync(string screenId) => ReadAsync<Release>("releases", screenId);
+
+    /// <summary>
+    /// Publishes each screen's current deck. Every screen is checked before any is changed,
+    /// so a mistake in one deck doesn't leave the store half updated.
+    /// </summary>
+    public async Task<List<Release>> DeployAsync(IReadOnlyCollection<string>? screenIds)
+    {
+        var releases = new List<Release>();
+        await LockedAsync(async () =>
+        {
+            var errors = new List<string>();
+            var targets = screenIds is null
+                ? (await ListScreensAsync()).Where(s => s.DeckId is not null).Select(s => s.Id).ToList()
+                : screenIds.Distinct().ToList();
+            if (targets.Count == 0) errors.Add("There are no screens with a deck to deploy.");
+
+            foreach (var screenId in targets)
+            {
+                if (await GetScreenAsync(screenId) is not { } screen) { errors.Add($"Screen '{screenId}' doesn't exist."); continue; }
+                if (screen.DeckId is null || await GetDeckAsync(screen.DeckId) is not { } deck) { errors.Add($"Screen '{screenId}' has no deck."); continue; }
+                if (deck.Slides.Count == 0) { errors.Add($"Deck '{screen.DeckId}' has no slides."); continue; }
+
+                var media = new List<MediaItem>();
+                foreach (var mediaId in DeckValidator.MediaIds(deck))
+                {
+                    if (FindMedia(mediaId) is { } item) media.Add(item);
+                    else errors.Add($"Deck '{screen.DeckId}' uses media '{mediaId}', which isn't uploaded.");
+                }
+
+                var previous = await GetReleaseAsync(screenId);
+                releases.Add(new Release
+                {
+                    Id = Guid.NewGuid().ToString("N"),
+                    Version = (previous?.Version ?? 0) + 1,
+                    ScreenId = screenId,
+                    CreatedAt = DateTimeOffset.UtcNow,
+                    Deck = deck,
+                    Media = media,
+                });
+            }
+
+            if (errors.Count > 0) throw new BoardException(400, [.. errors]);
+            foreach (var release in releases) await WriteAsync(PathFor("releases", release.ScreenId), release);
+        });
+        return releases;
+    }
+
+    /// <summary>Everything uploaded, newest first.</summary>
+    public async Task<List<MediaItem>> ListMediaAsync()
+    {
+        var items = new List<MediaItem>();
+        foreach (var file in new DirectoryInfo(Path.Combine(_root, "media")).EnumerateFiles().Where(f => Ids.IsValidMedia(f.Name)).OrderByDescending(f => f.LastWriteTimeUtc))
+            items.Add(new MediaItem(file.Name, WebFiles.ContentType(file.Name), file.Length, await MediaNameAsync(file.Name)));
+        return items;
+    }
+
+    /// <summary>Deletes an upload, unless a deck or a screen still needs it.</summary>
+    public async Task DeleteMediaAsync(string id)
+    {
+        if (!Ids.IsValidMedia(id)) throw new BoardException(404, "There is no such file.");
+        await LockedAsync(async () =>
+        {
+            var users = new List<string>();
+            foreach (var deckId in ListIds("decks").ToList())
+                if (await GetDeckAsync(deckId) is { } deck && DeckValidator.MediaIds(deck).Contains(id)) users.Add($"the deck {deck.Name}");
+            // A screen that was off may still have to download what was deployed to it.
+            foreach (var screen in await ListScreensAsync())
+                if (await GetReleaseAsync(screen.Id) is { } release && release.Media.Any(m => m.Id == id)) users.Add($"what's playing on {screen.Name}");
+            if (users.Count > 0) throw new BoardException(409, $"This file is used in {string.Join(", ", users)}.");
+            try { File.Delete(MediaPath(id)); }
+            catch (IOException) { throw new BoardException(409, "This file is being read right now. Try again in a moment."); }
+            File.Delete(MediaInfoPath(id));
+        });
+    }
+
+    private string MediaInfoPath(string id) => Path.Combine(_root, "media-info", $"{id}.json");
+
+    private async Task<string?> MediaNameAsync(string id)
+    {
+        if (!File.Exists(MediaInfoPath(id))) return null;
+        await using var stream = OpenShared(MediaInfoPath(id));
+        return (await JsonSerializer.DeserializeAsync<MediaInfo>(stream, _json))?.Name;
+    }
+
+    private sealed record MediaInfo(string Name);
+
+    public MediaItem? FindMedia(string id)
+    {
+        if (!Ids.IsValidMedia(id)) return null;
+        var file = new FileInfo(MediaPath(id));
+        return file.Exists ? new MediaItem(id, WebFiles.ContentType(id), file.Length) : null;
+    }
+
+    public string MediaPath(string id) => Path.Combine(_root, "media", id);
+
+    /// <summary>Stores an upload under its own hash, so the same file is only kept once.</summary>
+    public async Task<MediaItem> AddMediaAsync(Stream content, string? name, CancellationToken ct)
+    {
+        var temp = Path.Combine(_root, "media", $"{Guid.NewGuid():N}.upload");
+        try
+        {
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            var header = new MemoryStream();
+            await using (var file = File.Create(temp))
+            {
+                var buffer = new byte[81920];
+                int read;
+                while ((read = await content.ReadAsync(buffer, ct)) > 0)
+                {
+                    if (header.Length < 16) header.Write(buffer, 0, Math.Min(read, 16 - (int)header.Length));
+                    hash.AppendData(buffer, 0, read);
+                    await file.WriteAsync(buffer.AsMemory(0, read), ct);
+                }
+            }
+
+            var extension = MediaTypes.Detect(header.ToArray())
+                ?? throw new BoardException(415, "Upload a PNG, JPEG, GIF, WebP, MP4 or WebM file, or a WOFF, WOFF2, TTF or OTF font.");
+            var id = $"{Convert.ToHexStringLower(hash.GetHashAndReset())}.{extension}";
+            MediaItem? item = null;
+            await LockedAsync(async () =>
+            {
+                if (!File.Exists(MediaPath(id))) File.Move(temp, MediaPath(id));
+                if (!string.IsNullOrWhiteSpace(name)) await WriteAsync(MediaInfoPath(id), new MediaInfo(name.Trim()[..Math.Min(name.Trim().Length, 200)]));
+                item = FindMedia(id)! with { Name = await MediaNameAsync(id) };
+            });
+            return item!;
+        }
+        finally
+        {
+            File.Delete(temp);
+        }
+    }
+
+    private static void RequireId(string id)
+    {
+        if (!Ids.IsValid(id)) throw new BoardException(400, $"The id must be {Ids.Rule}.");
+    }
+
+    private string PathFor(string folder, string id) => Path.Combine(_root, folder, $"{id}.json");
+
+    private IEnumerable<string> ListIds(string folder) =>
+        Directory.EnumerateFiles(Path.Combine(_root, folder), "*.json").Select(f => Path.GetFileNameWithoutExtension(f)).Order();
+
+    private async Task<T?> ReadAsync<T>(string folder, string id) where T : class
+    {
+        if (!Ids.IsValid(id) || !File.Exists(PathFor(folder, id))) return null;
+        await using var stream = OpenShared(PathFor(folder, id));
+        return await JsonSerializer.DeserializeAsync<T>(stream, _json);
+    }
+
+    /// <summary>Allows the file to be replaced or deleted while it's being read.</summary>
+    public static FileStream OpenShared(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+
+    private Task WriteAsync<T>(string path, T value) => AtomicFile.WriteAsync(path, JsonSerializer.SerializeToUtf8Bytes(value, _json));
+
+    private async Task LockedAsync(Func<Task> action)
+    {
+        await _writes.WaitAsync();
+        try { await action(); }
+        finally { _writes.Release(); }
+    }
+}

@@ -1,0 +1,161 @@
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Http.Json;
+using Microsoft.Extensions.Hosting.WindowsServices;
+using Microsoft.Extensions.Options;
+using VideoBoard.Core;
+using VideoBoard.Server;
+
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args,
+    // A Windows service starts in System32, so point at the program folder instead.
+    ContentRootPath = WindowsServiceHelpers.IsWindowsService() ? AppContext.BaseDirectory : null,
+});
+builder.Services.AddWindowsService(o => o.ServiceName = "GLDS Video Board Server");
+builder.Services.Configure<JsonOptions>(o =>
+{
+    o.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
+    // A misspelled property should be an error, not silently dropped.
+    o.SerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
+    o.SerializerOptions.RespectNullableAnnotations = true;
+});
+
+var dataDirectory = BoardPaths.DataDirectory(builder.Configuration["Board:DataDirectory"], builder.Environment.ContentRootPath, "Server");
+builder.Services.AddSingleton(sp => new BoardStore(dataDirectory, sp.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions));
+
+var app = builder.Build();
+app.Services.GetRequiredService<BoardStore>();
+var editKey = Encoding.UTF8.GetBytes(EditKey(app.Configuration["Board:EditKey"], dataDirectory, app.Logger));
+var players = new ConcurrentDictionary<string, PlayerStatus>();
+
+app.Use(async (context, next) =>
+{
+    try { await next(context); }
+    catch (BoardException e)
+    {
+        context.Response.StatusCode = e.Status;
+        await context.Response.WriteAsJsonAsync(new { errors = e.Errors });
+    }
+    catch (BadHttpRequestException e)
+    {
+        context.Response.StatusCode = e.StatusCode;
+        await context.Response.WriteAsJsonAsync(new { errors = new[] { (e.InnerException as JsonException)?.Message ?? e.Message } });
+    }
+});
+
+// Players: no key, because they only read what their screen shows.
+app.MapGet("/api/screens/{id}/release", async (string id, BoardStore store, HttpContext context) =>
+{
+    if (await store.GetReleaseAsync(id) is not { } release) return Results.NotFound();
+    var tag = $"\"{release.Id}\"";
+    context.Response.Headers.ETag = tag;
+    return context.Request.Headers.IfNoneMatch == tag ? Results.StatusCode(304) : Results.Ok(release);
+});
+app.MapPost("/api/screens/{id}/heartbeat", async (string id, Heartbeat beat, BoardStore store) =>
+{
+    if (await store.GetScreenAsync(id) is null) return Results.NotFound();
+    players[id] = new PlayerStatus(DateTimeOffset.UtcNow, beat.ReleaseId, beat.Version);
+    return Results.NoContent();
+});
+app.MapGet("/media/{id}", (string id, BoardStore store, HttpContext context) =>
+{
+    if (store.FindMedia(id) is not { } item) return Results.NotFound();
+    // The id is the file's hash, so what it points to never changes.
+    context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+    return Results.Stream(BoardStore.OpenShared(store.MediaPath(id)), item.ContentType, enableRangeProcessing: true);
+});
+
+// The editor page itself is open. It asks for the key before it can do anything.
+var page = new WebFiles(typeof(Program).Assembly);
+app.MapGet("/{file=index.html}", (string file, HttpContext context) =>
+{
+    if (page.Open(file) is not { } stream) return Results.NotFound();
+    context.Response.Headers.CacheControl = "no-cache";
+    context.Response.Headers.ContentSecurityPolicy = "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+    return Results.Stream(stream, WebFiles.ContentType(file));
+});
+
+// Editing: everything here needs the key.
+var edit = app.MapGroup("/api").AddEndpointFilter(async (context, next) =>
+{
+    var given = Encoding.UTF8.GetBytes(context.HttpContext.Request.Headers["X-Edit-Key"].ToString());
+    return CryptographicOperations.FixedTimeEquals(given, editKey) ? await next(context) : Results.Unauthorized();
+});
+edit.MapGet("/decks", (BoardStore store) => store.ListDecksAsync());
+edit.MapGet("/decks/{id}", async (string id, BoardStore store, HttpContext context) =>
+{
+    // Read the tag first. If the deck changes in between, the next save is refused instead of undoing that change.
+    var tag = await store.GetDeckTagAsync(id);
+    if (tag is null || await store.GetDeckAsync(id) is not { } deck) return Results.NotFound();
+    context.Response.Headers.ETag = $"\"{tag}\"";
+    return Results.Ok(deck);
+});
+edit.MapPut("/decks/{id}", async (string id, Deck deck, BoardStore store, HttpContext context) =>
+{
+    var headers = context.Request.Headers;
+    var expected = headers.IfNoneMatch == "*" ? "*" : headers.IfMatch.Count > 0 ? headers.IfMatch.ToString().Trim('"') : null;
+    context.Response.Headers.ETag = $"\"{await store.SaveDeckAsync(id, deck, expected)}\"";
+    return Results.NoContent();
+});
+edit.MapDelete("/decks/{id}", async (string id, BoardStore store) => { await store.DeleteDeckAsync(id); return Results.NoContent(); });
+edit.MapGet("/screens", async (BoardStore store) =>
+{
+    var result = new List<object>();
+    foreach (var screen in await store.ListScreensAsync())
+    {
+        var release = await store.GetReleaseAsync(screen.Id);
+        var status = players.GetValueOrDefault(screen.Id);
+        result.Add(new
+        {
+            screen.Id,
+            screen.Name,
+            screen.DeckId,
+            DeployedVersion = release?.Version,
+            PlayingVersion = status?.Version,
+            status?.LastSeen,
+            Online = status is not null && DateTimeOffset.UtcNow - status.LastSeen < TimeSpan.FromSeconds(30),
+            UpToDate = release is not null && status?.ReleaseId == release.Id,
+        });
+    }
+    return result;
+});
+edit.MapPut("/screens/{id}", (string id, Screen screen, BoardStore store) => store.SaveScreenAsync(id, screen));
+edit.MapDelete("/screens/{id}", async (string id, BoardStore store) =>
+{
+    await store.DeleteScreenAsync(id);
+    players.TryRemove(id, out _);
+    return Results.NoContent();
+});
+edit.MapGet("/media", (BoardStore store) => store.ListMediaAsync());
+edit.MapDelete("/media/{id}", async (string id, BoardStore store) => { await store.DeleteMediaAsync(id); return Results.NoContent(); });
+edit.MapPost("/media", async (HttpContext context, BoardStore store, IConfiguration config) =>
+{
+    var limit = context.Features.Get<IHttpMaxRequestBodySizeFeature>();
+    if (limit is { IsReadOnly: false }) limit.MaxRequestBodySize = config.GetValue("Board:MaxUploadMegabytes", 500L) * 1024 * 1024;
+    return await store.AddMediaAsync(context.Request.Body, Uri.UnescapeDataString(context.Request.Headers["X-File-Name"].ToString()), context.RequestAborted);
+});
+edit.MapPost("/deploy", async (DeployRequest request, BoardStore store) =>
+    (await store.DeployAsync(request.Screens)).Select(r => new { r.ScreenId, r.Version, r.Id }));
+
+app.Run();
+
+// Uses the configured key, or makes one on first run and keeps it in the data folder.
+static string EditKey(string? configured, string dataDirectory, ILogger log)
+{
+    if (!string.IsNullOrWhiteSpace(configured)) return configured;
+    var path = Path.Combine(dataDirectory, "edit-key.txt");
+    if (!File.Exists(path)) File.WriteAllText(path, Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16)));
+    log.LogInformation("The edit key is in {Path}", path);
+    return File.ReadAllText(path).Trim();
+}
+
+/// <param name="Screens">Which screens to update. Leave out to update every screen that has a deck.</param>
+internal sealed record DeployRequest(List<string>? Screens = null);
+internal sealed record PlayerStatus(DateTimeOffset LastSeen, string? ReleaseId, int? Version);
+
+public partial class Program;

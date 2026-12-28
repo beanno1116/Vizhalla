@@ -1,0 +1,407 @@
+{
+  "schemaVersion": 1,
+  "name": "Grill menu",
+  "slides": [
+    {
+      "id": "menu",
+      "durationSeconds": 15,
+      "backgroundGradient": { "from": "#5b0f8f", "to": "#2408c9", "angle": 170 },
+      "elements": [
+        {
+          "id": "grill-title",
+          "type": "text",
+          "x": 3,
+          "y": 3,
+          "w": 37,
+          "h": 16,
+          "text": "GET GRILLED",
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 12, "fontWeight": 700, "outline": true, "color": "#ffffff" }
+        },
+        {
+          "id": "grill-sides",
+          "type": "text",
+          "x": 3,
+          "y": 19.5,
+          "w": 37,
+          "h": 12,
+          "runs": [
+            { "text": "SERVED WITH CLASSIC FRIES.\nGARLIC PARM FRIES " },
+            { "text": "0.99", "color": "#ff3b5c" },
+            { "text": "\nCHEESY BACON RANCH FRIES " },
+            { "text": "1.99", "color": "#ff3b5c" }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 3 }
+        },
+        {
+          "id": "chicken",
+          "type": "text",
+          "x": 3,
+          "y": 33,
+          "w": 37,
+          "h": 8,
+          "runs": [
+            { "text": "CRISPY CHICKEN SANDWICH" },
+            { "text": "  10.49", "color": "#ff3b5c", "fontSize": 3.5 }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 5 }
+        },
+        {
+          "id": "chicken-note",
+          "type": "text",
+          "x": 3,
+          "y": 40.5,
+          "w": 37,
+          "h": 5,
+          "runs": [
+            { "text": "ORIGINAL " },
+            { "text": "•", "color": "#ff3b5c" },
+            { "text": " SPICY" }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 3 }
+        },
+        {
+          "id": "burger",
+          "type": "text",
+          "x": 3,
+          "y": 47,
+          "w": 37,
+          "h": 8,
+          "runs": [
+            { "text": "CLASSIC CHEESEBURGER" },
+            { "text": "  11.49", "color": "#ff3b5c", "fontSize": 3.5 }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 5 }
+        },
+        {
+          "id": "burger-note",
+          "type": "text",
+          "x": 3,
+          "y": 54.5,
+          "w": 37,
+          "h": 5,
+          "runs": [
+            { "text": "ADD BACON " },
+            { "text": "1.99", "color": "#ff3b5c" }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 3 }
+        },
+        {
+          "id": "hotdog",
+          "type": "text",
+          "x": 3,
+          "y": 61,
+          "w": 37,
+          "h": 8,
+          "runs": [
+            { "text": "SIGNATURE HOT DOGS" },
+            { "text": "  8.49", "color": "#ff3b5c", "fontSize": 3.5 }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 5 }
+        },
+        {
+          "id": "hotdog-note",
+          "type": "text",
+          "x": 3,
+          "y": 68.5,
+          "w": 37,
+          "h": 5,
+          "runs": [
+            { "text": "ADD CHILI OR CHEESE " },
+            { "text": "0.99", "color": "#ff3b5c" }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 3 }
+        },
+        {
+          "id": "photo",
+          "type": "section",
+          "x": 3,
+          "y": 77,
+          "w": 35,
+          "h": 20,
+          "style": { "backgroundColor": "#ffffff1f", "radius": 2 }
+        },
+        {
+          "id": "photo-note",
+          "type": "text",
+          "x": 3,
+          "y": 77,
+          "w": 35,
+          "h": 20,
+          "text": "Your food photo goes here",
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 3.4, "align": "center", "color": "#ffffffb3" }
+        },
+        {
+          "id": "line-1",
+          "type": "section",
+          "x": 40.5,
+          "y": 4,
+          "w": 0.15,
+          "h": 92,
+          "style": { "backgroundColor": "#ffffff99" }
+        },
+        {
+          "id": "line-2",
+          "type": "section",
+          "x": 72.5,
+          "y": 4,
+          "w": 0.15,
+          "h": 92,
+          "style": { "backgroundColor": "#ffffff99" }
+        },
+        {
+          "id": "pizza-title",
+          "type": "text",
+          "x": 42.5,
+          "y": 3,
+          "w": 28,
+          "h": 16,
+          "text": "PIZZA",
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 12.5, "fontWeight": 700, "outline": true, "color": "#ff8af5", "glow": "#e026d9" }
+        },
+        {
+          "id": "pizza-1",
+          "type": "text",
+          "x": 42.5,
+          "y": 21,
+          "w": 29.5,
+          "h": 8,
+          "runs": [
+            { "text": "16\" CLASSIC CHEESE" },
+            { "text": "  19.49", "color": "#ff3b5c", "fontSize": 3.1 }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 4.5 }
+        },
+        {
+          "id": "pizza-2",
+          "type": "text",
+          "x": 42.5,
+          "y": 30,
+          "w": 29.5,
+          "h": 8,
+          "runs": [
+            { "text": "16\" ORIGINAL PEPPERONI" },
+            { "text": "  21.49", "color": "#ff3b5c", "fontSize": 3.1 }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 4.5 }
+        },
+        {
+          "id": "pizza-3",
+          "type": "text",
+          "x": 42.5,
+          "y": 39,
+          "w": 29.5,
+          "h": 8,
+          "runs": [
+            { "text": "PEPPERONI FLATBREAD" },
+            { "text": "  9.49", "color": "#ff3b5c", "fontSize": 3.1 }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 4.5 }
+        },
+        {
+          "id": "pizza-4",
+          "type": "text",
+          "x": 42.5,
+          "y": 48,
+          "w": 29.5,
+          "h": 8,
+          "runs": [
+            { "text": "CHICKEN BACON RANCH FLATBREAD" },
+            { "text": "  10.49", "color": "#ff3b5c", "fontSize": 2.3 }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 3.3 }
+        },
+        {
+          "id": "toppings",
+          "type": "text",
+          "x": 42.5,
+          "y": 57.5,
+          "w": 29.5,
+          "h": 11,
+          "runs": [
+            { "text": "TOPPINGS 1.99 EACH", "color": "#ff3b5c" },
+            { "text": "\nPEPPERONI • SAUSAGE • BACON\nJALAPEÑOS • EXTRA CHEESE" }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 2.7 }
+        },
+        {
+          "id": "sweet-title",
+          "type": "text",
+          "x": 42.5,
+          "y": 70,
+          "w": 29.5,
+          "h": 12,
+          "text": "SWEET SPOT",
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 9, "fontWeight": 700, "color": "#ffffff", "glow": "#ff2ec4" }
+        },
+        {
+          "id": "sweet-1",
+          "type": "text",
+          "x": 42.5,
+          "y": 82,
+          "w": 29.5,
+          "h": 7,
+          "runs": [
+            { "text": "FUNNEL CAKE FRIES" },
+            { "text": "  3.99", "color": "#ff3b5c", "fontSize": 3.2 }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 4.6 }
+        },
+        {
+          "id": "sweet-2",
+          "type": "text",
+          "x": 42.5,
+          "y": 89.5,
+          "w": 29.5,
+          "h": 7,
+          "runs": [
+            { "text": "JUMBO CHOCOLATE CHIP COOKIE" },
+            { "text": "  2.99", "color": "#ff3b5c", "fontSize": 2.7 }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 3.8 }
+        },
+        {
+          "id": "kids-title",
+          "type": "text",
+          "x": 74.5,
+          "y": 3,
+          "w": 23,
+          "h": 14,
+          "text": "KIDS",
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 12, "fontWeight": 700, "color": "#f4ff5e", "glow": "#b9d400" }
+        },
+        {
+          "id": "kids-note",
+          "type": "text",
+          "x": 74.5,
+          "y": 17.5,
+          "w": 24,
+          "h": 5,
+          "runs": [
+            { "text": "SERVED WITH FRIES AND A DRINK " },
+            { "text": "7.49", "color": "#ff3b5c" }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 2.7 }
+        },
+        {
+          "id": "kids-1",
+          "type": "text",
+          "x": 74.5,
+          "y": 23.0,
+          "w": 24,
+          "h": 6,
+          "runs": [
+            { "text": "CHICKEN TENDERS" }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 4.2 }
+        },
+        {
+          "id": "kids-2",
+          "type": "text",
+          "x": 74.5,
+          "y": 29.5,
+          "w": 24,
+          "h": 6,
+          "runs": [
+            { "text": "CHEESE PIZZA" }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 4.2 }
+        },
+        {
+          "id": "kids-3",
+          "type": "text",
+          "x": 74.5,
+          "y": 36.0,
+          "w": 24,
+          "h": 6,
+          "runs": [
+            { "text": "SIGNATURE HOT DOG" }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 4.2 }
+        },
+        {
+          "id": "lemonade-title",
+          "type": "text",
+          "x": 74.5,
+          "y": 45,
+          "w": 24,
+          "h": 9,
+          "runs": [
+            { "text": "CRAFT ", "color": "#ff6b9a" },
+            { "text": "LEMONADES", "color": "#9fd0ff" }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 5, "fontWeight": 700, "glow": "#2f6bff" }
+        },
+        {
+          "id": "lemonade-price",
+          "type": "text",
+          "x": 74.5,
+          "y": 54,
+          "w": 24,
+          "h": 5,
+          "runs": [
+            { "text": "4.99", "color": "#ff3b5c" }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 3.4 }
+        },
+        {
+          "id": "lemonade-1",
+          "type": "text",
+          "x": 74.5,
+          "y": 59.0,
+          "w": 24,
+          "h": 6,
+          "runs": [
+            { "text": "PASSION FRUIT" }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 4.2 }
+        },
+        {
+          "id": "lemonade-2",
+          "type": "text",
+          "x": 74.5,
+          "y": 65.5,
+          "w": 24,
+          "h": 6,
+          "runs": [
+            { "text": "DRAGON FRUIT" }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 4.2 }
+        },
+        {
+          "id": "lemonade-3",
+          "type": "text",
+          "x": 74.5,
+          "y": 72.0,
+          "w": 24,
+          "h": 6,
+          "runs": [
+            { "text": "COTTON CANDY" }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 4.2 }
+        },
+        {
+          "id": "drinks-title",
+          "type": "text",
+          "x": 74.5,
+          "y": 80,
+          "w": 24,
+          "h": 9,
+          "text": "THINK DRINKS",
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 6.2, "fontWeight": 700, "color": "#ffffff", "glow": "#ff3b5c" }
+        },
+        {
+          "id": "drinks",
+          "type": "text",
+          "x": 74.5,
+          "y": 89,
+          "w": 24,
+          "h": 8,
+          "runs": [
+            { "text": "FOUNTAIN DRINKS • ICED TEA\nSPORTS DRINKS • ENERGY DRINKS" }
+          ],
+          "style": { "fontFamily": "Oswald, sans-serif", "verticalAlign": "middle", "fontSize": 2.7 }
+        }
+      ]
+    }
+  ]
+}
