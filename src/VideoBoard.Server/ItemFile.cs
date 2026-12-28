@@ -142,6 +142,10 @@ public static partial class ItemFile
     public static bool TryPrice(string text, out decimal price) =>
         decimal.TryParse(Price().IsMatch(text) ? text.Replace("$", "").Replace(",", "") : "", System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out price);
 
+    /// <summary>Excel changes 2026-12-31 to 12/31/2026 when it opens a CSV file. Anything else is left for the check afterwards.</summary>
+    public static string Date(string text) =>
+        DateOnly.TryParseExact(text, "M/d/yyyy", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var date) ? date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : text;
+
     [GeneratedRegex(@"\A\$?\s*(\d{1,3}(,\d{3})+|\d+)?(\.\d+)?\z")]
     private static partial Regex Price();
 

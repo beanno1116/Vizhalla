@@ -28,7 +28,7 @@ builder.Services.Configure<JsonOptions>(o =>
 builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true);
 
 var dataDirectory = BoardPaths.DataDirectory(builder.Configuration["Board:DataDirectory"], builder.Environment.ContentRootPath, "Server");
-builder.Services.AddSingleton(sp => new BoardStore(dataDirectory, sp.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions));
+builder.Services.AddSingleton(sp => new BoardStore(dataDirectory, sp.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions, StoreTimeZone(builder.Configuration["Board:TimeZone"])));
 
 var app = builder.Build();
 app.Services.GetRequiredService<BoardStore>();
@@ -117,6 +117,7 @@ edit.MapGet("/screens", async (BoardStore store) =>
             screen.Id,
             screen.Name,
             screen.DeckId,
+            screen.Schedule,
             DeployedVersion = release?.Version,
             PlayingVersion = status?.Version,
             status?.LastSeen,
@@ -144,6 +145,9 @@ edit.MapPost("/media", async (HttpContext context, BoardStore store, IConfigurat
 edit.MapGet("/items", (BoardStore store) => store.ListItemsAsync());
 edit.MapPut("/items/{id}", (string id, Item item, BoardStore store, HttpContext context) => store.SaveItemAsync(id, item, context.Request.Headers.IfNoneMatch == "*"));
 edit.MapDelete("/items/{id}", async (string id, BoardStore store) => { await store.DeleteItemAsync(id); return Results.NoContent(); });
+edit.MapGet("/specials", async (BoardStore store) => new { store.TimeZone, Specials = await store.ListSpecialsAsync() });
+edit.MapPut("/specials/{id}", (string id, Special special, BoardStore store) => store.SaveSpecialAsync(id, special));
+edit.MapDelete("/specials/{id}", async (string id, BoardStore store) => { await store.DeleteSpecialAsync(id); return Results.NoContent(); });
 // Reports what an item file would change. With ?save=true it also saves it.
 edit.MapPost("/item-import", async (HttpContext context, BoardStore store, bool save = false) =>
 {
@@ -158,6 +162,13 @@ edit.MapPost("/deploy", async (DeployRequest request, BoardStore store) =>
     (await store.DeployAsync(request.Screens)).Select(r => new { r.ScreenId, r.Version, r.Id }));
 
 app.Run();
+
+// Players need the name that browsers know. Windows has its own names.
+static string StoreTimeZone(string? configured)
+{
+    var zone = string.IsNullOrWhiteSpace(configured) ? TimeZoneInfo.Local : TimeZoneInfo.FindSystemTimeZoneById(configured);
+    return zone.HasIanaId ? zone.Id : TimeZoneInfo.TryConvertWindowsIdToIanaId(zone.Id, out var name) ? name : "UTC";
+}
 
 // Uses the configured key, or makes one on first run and keeps it in the data folder.
 static string EditKey(string? configured, string dataDirectory, ILogger log)

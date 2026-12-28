@@ -56,6 +56,8 @@ public static class ItemImport
                     case "code": break;
                     case "name": after = after with { Name = value }; break;
                     case "category": after = after with { Category = value }; break;
+                    case "salestart": after = after with { SaleStart = ItemFile.Date(value) }; break;
+                    case "saleend": after = after with { SaleEnd = ItemFile.Date(value) }; break;
                     case "size": after = after with { Size = value }; break;
                     case "description": after = after with { Description = value }; break;
                     case "price" or "saleprice":
@@ -81,7 +83,7 @@ public static class ItemImport
                     report.Warnings.Add($"{row.Label}: {code} is new, but you already have {similar.Id} ({similar.Name}). Excel may have removed the zeros in front.");
                 continue;
             }
-            var names = new[] { "Name", "Category", "Price", "Sale price", "Size", "Description" }.Concat(custom.Values);
+            var names = new[] { "Name", "Category", "Price", "Sale price", "Sale start", "Sale end", "Size", "Description" }.Concat(custom.Values);
             var changes = names.Select(f => new FieldChange(f, ItemFields.Value(before, f), ItemFields.Value(after, f))).Where(c => c.From != c.To).ToList();
             if (changes.Count == 0) { unchanged++; continue; }
             report.Changed.Add(new ItemChange(after.Id, after.Name, changes));

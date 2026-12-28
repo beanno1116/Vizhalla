@@ -1,27 +1,49 @@
 namespace VideoBoard.Core;
 
 /// <summary>
-/// Puts item values into the slides that are linked to them. Screens get the result, so players know nothing about items.
-/// The editor does the same in items.js to show slides as they will look. Keep the two in step.
+/// Puts item values into the slides that are linked to them, to check a deck before it's deployed. The players and the
+/// editor do the same in fill.js, which also knows about sales and specials. Keep the two in step.
 /// </summary>
 public static class ItemFiller
 {
-    public static bool HasLinks(Deck deck) => deck.Slides.SelectMany(s => s.Elements).Any(e => e.ItemId is not null || e.ItemsFrom is not null);
+    public static bool HasLinks(Deck deck) => deck.Slides.SelectMany(s => s.Elements).Any(e => e.ItemId is not null || e.ItemsFrom is not null || e.Special == true);
+
+    public static bool HasSpecials(Deck deck) => deck.Slides.Any(s => s.Elements.Any(e => e.Special == true));
+
+    /// <summary>True if the deck has a place where this special shows.</summary>
+    public static bool Shows(Deck deck, Special special) =>
+        deck.Slides.Any(s => s.Elements.Any(e => e.Special == true && (e.SpecialKind is null || string.Equals(e.SpecialKind, special.Kind, StringComparison.OrdinalIgnoreCase))));
 
     public static IEnumerable<string> ItemIds(Deck deck) => deck.Slides.SelectMany(s => s.Elements).Select(e => e.ItemId).OfType<string>().Distinct();
 
+    /// <summary>The items that a deck is linked to, one by one or through a category.</summary>
+    public static IEnumerable<Item> ItemsIn(Deck deck, IReadOnlyCollection<Item> items)
+    {
+        var elements = deck.Slides.SelectMany(s => s.Elements).ToList();
+        var ids = elements.Select(e => e.ItemId).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var categories = elements.Select(e => e.ItemsFrom?.Category).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return items.Where(i => ids.Contains(i.Id) || i.Category is not null && categories.Contains(i.Category));
+    }
+
     /// <summary>Returns the deck with every link replaced by plain text. Anything that can't be filled in is added to <paramref name="errors"/>.</summary>
-    public static Deck Fill(Deck deck, IReadOnlyCollection<Item> items, List<string> errors)
+    public static Deck Fill(Deck deck, IReadOnlyCollection<Item> items, List<string> errors, IEnumerable<string>? fields = null)
     {
         if (!HasLinks(deck)) return deck;
-        var custom = ItemFields.Custom(items);
-        bool IsKnown(string field) => ItemFields.IsBuiltIn(field) || custom.ContainsKey(ItemFields.Key(field));
+        var custom = (fields ?? ItemFields.Custom(items).Values).Select(ItemFields.Key).ToHashSet();
+        bool IsKnown(string field) => ItemFields.IsBuiltIn(field) || custom.Contains(ItemFields.Key(field));
         var byId = items.ToDictionary(i => i.Id, StringComparer.OrdinalIgnoreCase);
+        bool IsSpecial(Element element, Slide slide, int index)
+        {
+            foreach (var name in element.Special != true ? [] : (element.Runs?.Select(r => r.Text) ?? [element.Text ?? ""]).SelectMany(Fields).Where(f => !IsKnown(f) && ItemFields.Key(f) != "special"))
+                errors.Add($"Deck '{deck.Name}', {slide.Name ?? $"slide {index + 1}"}: items have no '{name}'.");
+            return element.Special == true;
+        }
         return deck with
         {
             Slides = [.. deck.Slides.Select((slide, index) => slide with
             {
-                Elements = [.. slide.Elements.Select(e => FillElement(e, byId, IsKnown, $"Deck '{deck.Name}', {slide.Name ?? $"slide {index + 1}"}", errors))],
+                // Which special it is depends on the time, so only a player can fill that in.
+                Elements = [.. slide.Elements.Where(e => !IsSpecial(e, slide, index)).Select(e => FillElement(e, byId, IsKnown, $"Deck '{deck.Name}', {slide.Name ?? $"slide {index + 1}"}", errors))],
             })],
         };
     }
@@ -52,11 +74,13 @@ public static class ItemFiller
             foreach (var name in Fields(text).Where(f => ItemFields.Value(linked, f) is null)) errors.Add(isKnown(name) ? $"{at}: {linked.Name} has no {Label(name)}." : $"{at}: items have no '{name}'.");
             return Replace(text, linked) ?? text;
         }
+        // Not every item has a description. Leave its line out then, instead of stopping the deploy.
+        bool IsOptional(TextRun run) => run.NewLine == true && Fields(run.Text).Any(f => ItemFields.Value(linked, f) is null) && Fields(run.Text).All(isKnown);
         return element with
         {
             ItemId = null,
             Text = element.Text is null ? null : Text(element.Text),
-            Runs = element.Runs is null ? null : [.. element.Runs.Select(r => r with { Text = Text(r.Text) })],
+            Runs = element.Runs is null ? null : [.. element.Runs.Where((r, i) => i == 0 || !IsOptional(r)).Select(r => r with { Text = Text(r.Text) })],
         };
     }
 

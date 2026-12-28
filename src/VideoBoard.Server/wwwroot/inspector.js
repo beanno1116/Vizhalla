@@ -1,25 +1,28 @@
 import { h } from './dom.js';
 import { around, round } from './canvas.js';
 import { fontStyle, uploadedFonts } from './fonts.js';
-import { categories, fillElement, findItem, linkText, placeholders, unlink } from './items.js';
+import { SHAPES } from './shapes.js';
+import { whenEditor } from './when.js';
+import { categories, fillElement, findItem, linkText, linkToSpecial, placeholders, specialKinds, unlink } from './items.js';
 
 const FONTS = [['', 'Standard'], ['Oswald, sans-serif', 'Oswald (narrow)'], ['Impact, sans-serif', 'Impact'], ['Arial, sans-serif', 'Arial'], ['Verdana, sans-serif', 'Verdana'], ['Georgia, serif', 'Georgia']];
 const TRANSITIONS = [['none', 'None'], ['fade', 'Fade'], ['slide-left', 'Slide left'], ['slide-up', 'Slide up'], ['zoom', 'Zoom']];
 const ENTRANCES = [['', 'None'], ['fade', 'Fade in'], ['from-left', 'Slide from left'], ['from-right', 'Slide from right'], ['from-top', 'Drop from top'], ['from-bottom', 'Rise from bottom'], ['zoom', 'Zoom in'], ['bounce', 'Bounce in'], ['wipe', 'Wipe across'], ['spin', 'Spin in']];
 const LOOPS = [['', 'None'], ['pulse', 'Pulse'], ['float', 'Float'], ['sway', 'Sway'], ['flicker', 'Neon flicker'], ['blink', 'Blink'], ['shake', 'Shake'], ['spin', 'Spin']];
-export const TYPE_NAMES = { text: 'Text', image: 'Image', video: 'Video', table: 'Table', qr: 'QR code', section: 'Box' };
+export const TYPE_NAMES = { text: 'Text', image: 'Image', video: 'Video', table: 'Table', qr: 'QR code', section: 'Box', shape: 'Shape' };
+export const hasLetters = e => ['text', 'table', 'shape'].includes(e.type);
 
 export const describe = element => {
   const e = fillElement(element);
-  const text = e.runs?.map(r => r.text).join('') ?? e.text ?? (e.type === 'table' ? e.rows?.[0]?.join(' ') : '');
-  return `${TYPE_NAMES[e.type] ?? e.type}${text ? `: ${text.replace(/\s+/g, ' ').slice(0, 40)}` : ''}`;
+  const text = e.runs?.map(r => (r.newLine ? ' ' : '') + r.text).join('') ?? e.text ?? (e.type === 'table' ? e.rows?.[0]?.join(' ') : '');
+  return `${SHAPES[e.shape]?.name ?? TYPE_NAMES[e.type] ?? e.type}${text ? `: ${text.replace(/\s+/g, ' ').slice(0, 40)}` : ''}`;
 };
 
 /** The settings panel for the slide or for whatever is selected. */
 export class Inspector {
   #root; #store; #actions;
 
-  /** @param actions { chooseMedia(kind), chooseItem(), duplicate(), remove(), play(elements) } */
+  /** @param actions { chooseMedia(kind), chooseItem(), openSpecials(), duplicate(), remove(), lock(), unlock(), play(elements) } */
   constructor(root, store, actions) {
     this.#root = root;
     this.#store = store;
@@ -49,23 +52,42 @@ export class Inspector {
     const single = elements.length === 1;
     const has = (...types) => elements.every(e => types.includes(e.type));
     return [
-      h('h2', {}, single ? TYPE_NAMES[first.type] : `${elements.length} items selected`),
+      h('h2', {}, single ? SHAPES[first.shape]?.name ?? TYPE_NAMES[first.type] : `${elements.length} items selected`),
       h('div', { class: 'row' },
         h('button', { class: 'small', onclick: this.#actions.duplicate }, 'Duplicate'),
         h('button', { class: 'small', title: 'Draw on top of other items', onclick: () => this.#layer(true) }, 'To front'),
         h('button', { class: 'small', title: 'Draw behind other items', onclick: () => this.#layer(false) }, 'To back'),
         h('button', { class: 'small danger', onclick: this.#actions.remove }, 'Delete')),
+      this.#locked(elements),
       single ? this.#content(first) : this.#arrange(),
-      has('text', 'table') && this.#type(first, has('text')),
+      elements.every(hasLetters) && this.#type(first, has('text', 'shape')),
       this.#animation(first, elements),
-      this.#box(first, has('image', 'video')),
+      this.#box(first, has('image', 'video'), has('shape')),
       single && this.#position(first),
     ].flat();
+  }
+
+  #locked(elements) {
+    const together = this.#store.withLocked(this.#store.selection);
+    if (elements.length === 1) return together.size > 1 && [
+      h('p', { class: 'quiet' }, `Locked together with ${together.size - 1} other ${together.size === 2 ? 'item' : 'items'}. They all move when you drag this one.`),
+      h('div', { class: 'row' },
+        h('button', { class: 'small', onclick: () => this.#store.select(together) }, 'Select them all'),
+        h('button', { class: 'small', onclick: this.#actions.unlock }, 'Unlock this one')),
+    ];
+    const isLocked = elements.every(e => e.group && e.group === elements[0].group);
+    return [
+      isLocked && h('p', { class: 'quiet' }, 'Locked together. Double-click one to change just that one.'),
+      h('div', { class: 'row' },
+        !isLocked && h('button', { class: 'small', title: 'They move as one from now on (Ctrl+G)', onclick: this.#actions.lock }, 'Lock together'),
+        elements.some(e => e.group) && h('button', { class: 'small', title: 'Ctrl+Shift+G', onclick: this.#actions.unlock }, 'Unlock')),
+    ];
   }
 
   #content(element) {
     switch (element.type) {
       case 'text': return [...this.#link(element), ...this.#text(element)];
+      case 'shape': return [...this.#shape(element), ...this.#link(element), ...this.#text(element)];
       case 'qr': return [area('Link or text', element.text, value => this.#set('text', e => { e.text = value; }))];
       case 'table': return [this.#tableSource(element), ...(element.itemsFrom ? this.#itemTable(element) : this.#table(element))];
       case 'image': case 'video': return [
@@ -84,7 +106,19 @@ export class Inspector {
       const item = await this.#actions.chooseItem();
       if (item) this.#set('item', e => linkText(e, item.id), false);
     };
-    if (!element.itemId) return [h('div', { class: 'row' }, h('button', { class: 'small', title: 'Shows the name and price from your item list', onclick: pick }, 'Link to an item'))];
+    if (element.special) return [
+      h('p', {}, "Shows today's special"),
+      this.#specialKind(element),
+      h('div', { class: 'row' },
+        h('button', { class: 'small', onclick: this.#actions.openSpecials }, 'Set the specials'),
+        h('button', { class: 'small', onclick: pick }, 'Link to one item'),
+        h('button', { class: 'small', title: 'Keeps the text as it is now', onclick: () => this.#set('item', unlink, false) }, 'Unlink')),
+      h('p', { class: 'quiet' }, `Filled in from the special: ${placeholders()}. {special} is its kind. On a day without one this item is hidden. Here you see an example.`),
+      check('Skip the slide without a special', !!this.#store.slide.needsSpecial, on => this.#setSlide('needsSpecial', s => assign(s, 'needsSpecial', on || undefined), false)),
+    ];
+    if (!element.itemId) return [h('div', { class: 'row' },
+      h('button', { class: 'small', title: 'Shows the name and price from your item list', onclick: pick }, 'Link to an item'),
+      h('button', { class: 'small', title: 'Shows whatever the special is at that moment', onclick: () => this.#set('item', linkToSpecial, false) }, "Link to today's special"))];
     const item = findItem(element.itemId);
     return [
       h('p', { class: item ? null : 'bad' }, item ? `Linked to ${item.name}` : `Item ${element.itemId} doesn't exist anymore`),
@@ -93,6 +127,23 @@ export class Inspector {
         h('button', { class: 'small', title: 'Keeps the text as it is now', onclick: () => this.#set('item', unlink, false) }, 'Unlink')),
       h('p', { class: 'quiet' }, `Filled in from the item: ${placeholders()}`),
     ];
+  }
+
+  #shape(element) {
+    const shape = SHAPES[element.shape] ?? {};
+    const set = (name, value) => this.#set(name, e => { e[name] = value; });
+    return [
+      select('Shape', element.shape, Object.entries(SHAPES).map(([id, { name }]) => [id, name]), value => this.#set('shape', e => { e.shape = value; delete e.points; delete e.depth; }, false)),
+      shape.points && number(element.shape === 'polygon' ? 'Sides' : 'Points', element.points ?? shape.points, { min: 3, max: 60, step: 1 }, value => set('points', Math.round(value))),
+      shape.depth && number(element.shape === 'arrow' ? 'Head, %' : 'Depth, %', element.depth ?? shape.depth, { min: 1, max: 95, step: 1 }, value => set('depth', value)),
+    ];
+  }
+
+  #specialKind({ specialKind = '' }) {
+    const kinds = specialKinds();
+    if (specialKind && !kinds.some(kind => kind.toLowerCase() === specialKind.toLowerCase())) kinds.push(specialKind);
+    const current = kinds.find(kind => kind.toLowerCase() === specialKind.toLowerCase()) ?? '';
+    return select('Which', current, [['', 'All specials'], ...kinds.map(kind => [kind, `${kind} special`])], kind => this.#set('specialKind', e => assign(e, 'specialKind', kind || undefined), false));
   }
 
   #tableSource(element) {
@@ -132,11 +183,15 @@ export class Inspector {
 
   #text(element) {
     if (!element.runs?.length) return [
-      area('Text', element.text, value => this.#set('text', e => { e.text = value; })),
-      h('div', { class: 'row' }, h('button', { class: 'small', onclick: () => this.#set('runs', e => {
-        e.runs = [{ text: e.text }, { text: ' 0.00', color: '#ff3b5c' }];
+      area(element.style?.list ? 'Entries, one on each line' : 'Text', element.text, value => this.#set('text', e => { e.text = value; })),
+      !element.style?.list && h('div', { class: 'row' }, h('button', { class: 'small', onclick: () => this.#set('runs', e => {
+        e.runs = [{ text: e.text ?? '' }, { text: ' 0.00', color: '#ff3b5c' }];
         delete e.text;
-      }, false) }, 'Add a price or second color')),
+      }, false) }, 'Add a price or second color'),
+      h('button', { class: 'small', title: 'Such as a description, with its own size', onclick: () => this.#set('runs', e => {
+        e.runs = [{ text: e.text ?? '' }, lineBelow(e)];
+        delete e.text;
+      }, false) }, 'Add a line below')),
     ];
     return [
       h('h2', {}, 'Text pieces'),
@@ -154,12 +209,15 @@ export class Inspector {
             } }, LOOPS.map(([id, name]) => h('option', { value: id, selected: id === (run.loop?.type ?? '') }, id ? name : 'Still'))),
             h('button', { class: 'small', title: 'Remove this piece', 'aria-label': `Remove piece ${i + 1}`, onclick: () => this.#set('runs', e => {
               e.runs.splice(i, 1);
+              if (e.runs[0]) delete e.runs[0].newLine;
               // One plain piece left is just text again.
               if (e.runs.length === 1 && Object.keys(e.runs[0]).length === 1 && e.runs[0].text) { e.text = e.runs[0].text; delete e.runs; }
               else if (e.runs.length === 0) { e.text = 'Text'; delete e.runs; }
-            }, false) }, '\u2715')));
+            }, false) }, '\u2715')),
+          i > 0 && h('label', { class: 'quiet' }, h('input', { type: 'checkbox', checked: !!run.newLine, 'aria-label': `Piece ${i + 1} on a new line`, onchange: event => this.#set('newLine', e => assign(e.runs[i], 'newLine', event.target.checked || undefined), false) }), ' On a new line'));
       }),
-      h('div', { class: 'row' }, h('button', { class: 'small', onclick: () => this.#set('runs', e => e.runs.push({ text: ' more' }), false) }, 'Add a piece')),
+      h('div', { class: 'row' }, h('button', { class: 'small', onclick: () => this.#set('runs', e => e.runs.push({ text: ' more' }), false) }, 'Add a piece'),
+        h('button', { class: 'small', title: 'Such as a description, with its own size', onclick: () => this.#set('runs', e => e.runs.push(lineBelow(e)), false) }, 'Add a line below')),
     ];
   }
 
@@ -189,6 +247,8 @@ export class Inspector {
 
   #type(element, isText) {
     const style = element.style ?? {};
+    const every = this.#store.selected;
+    const [below] = every.every(e => linesBelow(e).length) ? linesBelow(element) : [];
     const fonts = [...FONTS, ...uploadedFonts().map(font => [fontStyle(font), font.name])];
     if (!fonts.some(([value]) => value === (style.fontFamily ?? ''))) fonts.push([style.fontFamily, style.fontFamily]);
     return [
@@ -200,22 +260,27 @@ export class Inspector {
         if (font) this.#style('fontFamily', fontStyle(font), false);
       } }, 'Add your own font')),
       number('Size', style.fontSize ?? 4, { min: 0.5, max: 100, step: 0.1 }, value => this.#resizeText(value)),
+      below && number('Description size', below.fontSize ?? style.fontSize ?? 4, { min: 0.5, max: 100, step: 0.1 }, value => this.#set('belowSize', e => { for (const run of linesBelow(e)) run.fontSize = value; })),
+      every.every(e => e.itemId || e.itemsFrom || e.special) && select('During a sale', style.sale ?? '', [['', 'Cross out the regular price'], ['only', 'Only the sale price']], value => this.#style('sale', value || undefined, false)),
       color('Color', style.color, value => this.#style('color', value)),
       check('Bold', style.fontWeight >= 600, on => this.#style('fontWeight', on ? 700 : undefined, false)),
       isText && [
+        every.every(e => e.type === 'text' && !e.runs?.length) && select('List', style.list ?? '', [['', 'None'], ['bullet', 'Bullets'], ['number', 'Numbers']], value => this.#style('list', value || undefined, false)),
         select('Align', style.align ?? 'left', [['left', 'Left'], ['center', 'Center'], ['right', 'Right']], value => this.#style('align', value, false)),
         select('Vertical', style.verticalAlign ?? 'top', [['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']], value => this.#style('verticalAlign', value, false)),
+        every.every(e => e.runs?.length > 1) && check('Price at right', !!style.spread, on => this.#style('spread', on || undefined, false)),
         check('Outline only', !!style.outline, on => this.#style('outline', on || undefined, false)),
         color('Glow', style.glow, value => this.#style('glow', value)),
       ],
     ].flat();
   }
 
-  // Pieces with their own size keep their proportion to the rest.
+  // Pieces with their own size keep their proportion to the rest. Lines below have their own setting.
   #resizeText(size) {
     this.#set('fontSize', e => {
+      const below = linesBelow(e);
       const before = e.style?.fontSize ?? 4;
-      for (const run of e.runs ?? []) if (run.fontSize) run.fontSize = Math.min(100, Math.max(0.1, round(run.fontSize * size / before)));
+      for (const run of e.runs ?? []) if (run.fontSize && !below.includes(run)) run.fontSize = Math.min(100, Math.max(0.1, round(run.fontSize * size / before)));
       (e.style ??= {}).fontSize = size;
     });
   }
@@ -254,15 +319,20 @@ export class Inspector {
     });
   }
 
-  #box(element, isMedia) {
+  #box(element, isMedia, isShape) {
     const style = element.style ?? {};
     return [
-      h('h2', {}, element.type === 'section' ? 'Look' : 'Background'),
+      h('h2', {}, element.type === 'section' || isShape ? 'Look' : 'Background'),
       !isMedia && color('Fill', style.backgroundColor, value => this.#style('backgroundColor', value)),
-      number('Rounding', style.radius ?? 0, { min: 0, max: 50, step: 0.5 }, value => this.#style('radius', value || undefined)),
+      isShape && [
+        color('Border', style.borderColor, value => this.#style('borderColor', value)),
+        number('Border width', style.borderWidth ?? 0.4, { min: 0, max: 20, step: 0.1 }, value => this.#style('borderWidth', value)),
+        number('Turn, degrees', style.rotate ?? 0, { min: -360, max: 360, step: 5 }, value => this.#style('rotate', value || undefined)),
+      ],
+      (!isShape || element.shape === 'square') && number('Rounding', style.radius ?? 0, { min: 0, max: 50, step: 0.5 }, value => this.#style('radius', value || undefined)),
       element.type !== 'section' && number('Padding', style.padding ?? 0, { min: 0, max: 50, step: 0.5 }, value => this.#style('padding', value || undefined)),
       number('Opacity %', Math.round((style.opacity ?? 1) * 100), { min: 0, max: 100, step: 5 }, value => this.#style('opacity', value === 100 ? undefined : value / 100)),
-    ];
+    ].flat();
   }
 
   #position(element) {
@@ -318,6 +388,10 @@ export class Inspector {
       })),
       select('Enters with', transition.type ?? 'fade', TRANSITIONS, value => this.#setSlide('transition', s => { s.transition = { durationMs: 600, ...s.transition, type: value }; }, false)),
       transition.type !== 'none' && number('Speed, sec', (transition.durationMs ?? 600) / 1000, { min: 0, max: Math.min(10, slide.durationSeconds ?? 10), step: 0.1 }, value => this.#setSlide('speed', s => { s.transition = { type: 'fade', ...s.transition, durationMs: Math.round(value * 1000) }; })),
+      h('h2', {}, 'Schedule'),
+      check('Only at certain times', !!slide.when, on => this.#setSlide('when', s => { if (on) s.when = {}; else delete s.when; }, false)),
+      (slide.needsSpecial || slide.elements.some(e => e.special)) && check('Skip without a special', !!slide.needsSpecial, on => this.#setSlide('needsSpecial', s => assign(s, 'needsSpecial', on || undefined), false)),
+      slide.when && whenEditor(slide.when, value => this.#setSlide('when', s => { s.when = value; })),
       h('h2', {}, 'Slide background'),
       check('Blend two colors', !!gradient, on => this.#setSlide('gradient', s => {
         if (on) s.backgroundGradient = { from: '#5b0f8f', to: '#2408c9', angle: 180 }; else delete s.backgroundGradient;
@@ -339,6 +413,13 @@ export class Inspector {
     ].flat();
   }
 }
+
+/** The pieces from the first new line on, such as a description. */
+function linesBelow(element) {
+  const start = element.runs?.findIndex(run => run.newLine) ?? -1;
+  return start < 0 ? [] : element.runs.slice(start);
+}
+const lineBelow = e => ({ text: e.itemId ? '{description}' : 'Description', newLine: true, fontSize: round((e.style?.fontSize ?? 4) * 0.55) });
 
 function assign(target, name, value) {
   if (value === undefined) delete target[name]; else target[name] = value;

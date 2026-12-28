@@ -1,0 +1,18 @@
+[Unit]
+Description=GLDS Video Board Player
+
+[Service]
+User=videoboard
+EnvironmentFile=/etc/videoboard/player.env
+WorkingDirectory=/opt/videoboard/app
+ExecStart=/opt/videoboard/app/VideoBoard.Player
+StateDirectory=videoboard
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

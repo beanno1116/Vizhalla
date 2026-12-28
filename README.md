@@ -9,7 +9,10 @@ Menu, sale and announcement slides for store screens. One board server runs in t
 | `src/VideoBoard.Core` | The slide format and its checks. |
 | `src/web` | Draws slides. The editor and the players share it, so what you see while editing is what the screen shows. |
 | `samples` | Example decks. |
+| `install` | Installers for the board server and for Raspberry Pi players. |
 | `tests` | Automated tests, and browser tests of the editor and of two screens. |
+
+To set up a store, see [install/README.md](install/README.md).
 
 ## Try it with two screens
 
@@ -46,20 +49,30 @@ Open <http://localhost:5210> for the front menu and <http://localhost:5211> for 
 ## Editing
 
 - Every change is saved right away, but screens only change when you press **Deploy**.
-- Click an item to select it, Shift+click for several, or drag across empty space. Drag to move, and drag a handle to resize.
+- **Slides** and **Settings**, at the ends of the row above the slide, close and open the side panels to make the slide bigger. Double-clicking text opens the settings again.
+- Click an item to select it, Ctrl+click for several, or drag across empty space. Drag to move, and drag a handle to resize.
 - Items snap to each other and to the slide's edges and center. Hold Alt to turn that off. Hold Shift while dragging a corner to keep the shape.
+- **Lock together** makes the selected items move as one, such as the headings of three columns. Clicking one selects them all. Double-click one to change or resize just that one.
 - Double-click text to edit it. **Add a price or second color** splits a line into pieces with their own color and size.
+- The menus above the slide hold everything you can add: **Text**, **List**, **Media**, **Layout**, **Shapes** and **QR code**.
+- In a list, every line you type is an entry. **List** under **Lettering** turns any plain text into one.
+- Shapes are drawn as vectors, so they stay sharp at any size. Set the fill, border and turn, and for some the number of points, their depth or the length of an arrow's head. **Shape** swaps one for another.
+- A shape can have text inside, which can also be linked to an item. A price tag starts with a price.
+- **Menu item** adds a name, a price at the right edge and a description below. **Description size** changes only the description.
+- **Price at right** does the same for any line with a price: the name stays left, the price stays right, and widening the item widens the gap.
+- **Add a line below** gives any text a second line with its own size.
 - Drop pictures and videos from your computer onto the slide.
 - Under **Animation**, choose how an item appears and what it keeps doing. With several items selected, **One after another** brings them in from top to bottom. Each piece of a line has its own choice too, so just the price can pulse.
 - **Add your own font** uploads a WOFF, WOFF2, TTF or OTF file. Screens download the fonts their slides use. Check that the font's license allows this.
 - To delete an upload, open the image, video or font window. A file that a deck or screen still uses can't be deleted.
-- **Deploy** is also where you add screens and choose which deck each one plays.
+- **Deploy** is also where you add screens and choose which deck each one plays. The button says **Done** once every screen that is on shows the new version.
 
 | Keys | What they do |
 | --- | --- |
 | Ctrl+Z, Ctrl+Y | Undo, redo |
 | Ctrl+D | Duplicate. The copy goes right below, which suits menu lists. |
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste, also between slides |
+| Ctrl+G, Ctrl+Shift+G | Lock together, unlock |
 | Arrow keys | Nudge. Add Shift for bigger steps. |
 | Delete | Remove |
 
@@ -72,7 +85,19 @@ Press **Items** to keep a list of what the store sells: code, name, category, pr
 - In linked text, `{name}`, `{price}`, `{salePrice}`, `{size}` and `{description}` stand for the item's values. Type around them as you like, such as `2 for ${price}`.
 - A table can show a whole category. Choose it under **Rows**. Items you add to that category later appear by themselves.
 - Screens keep their prices until you press **Update prices on screens** in the item list. That only changes item values. Slides you're still editing aren't published. **Deploy** sends the current prices too.
+- A line below that shows something an item doesn't have, such as a description, is left out for that item.
 - An item that a slide or screen is linked to can't be deleted.
+
+### Sales and daily specials
+
+- **A sale:** give an item a sale price and the first and last day. On those days its price is crossed out with the sale price next to it, everywhere it's linked. **During a sale** under **Lettering** can show only the sale price.
+- **A special:** press **Specials**, pick a day or a date, and choose an item. It uses the item's sale price unless you enter another. It can have hours, such as 11 to 2, and there can be several at once.
+- **Today's special** in the **List** menu shows whatever is on special at that moment. Without one it's hidden, and **Skip the slide without a special** leaves out the whole slide.
+- Give specials a **Kind**, such as Lunch, Drink or Dessert, when there are several. When you add **Today's special** you choose which kind it shows, or all of them. **Which** in the settings changes it, and `{special}` shows the kind.
+- A special's price applies everywhere the item is linked, on every screen, and goes before a sale. With two specials for one item at the same time, the lowest price shows everywhere. A price that's typed in by hand doesn't change; **Week** points those out.
+- A sale price without dates is only used for specials, and for text that has `{salePrice}`.
+- Screens get new sales and specials with **Update prices on screens** or **Deploy**. After that they change by themselves, also without the server.
+- The board only shows prices. Set the same ones in the register.
 
 ### Item files
 
@@ -83,6 +108,7 @@ Press **Items** to keep a list of what the store sells: code, name, category, pr
 | `code` | Needed. A UPC or your own code. `upc` and `id` work too. |
 | `name` | Needed for a new item. |
 | `price`, `sale price` | Such as `8.99`. |
+| `sale start`, `sale end` | The first and last day of the sale, such as `2026-12-31` or `12/31/2026`. |
 | `category`, `size`, `description` | Text. |
 | Anything else | Becomes a field of your own. |
 
@@ -94,6 +120,20 @@ Press **Items** to keep a list of what the store sells: code, name, category, pr
 - **Download list** saves your items as CSV in this same layout.
 
 A script can send a file to `POST /api/item-import?save=true`. Without `save` it only reports what would change.
+
+### Scheduling
+
+- **A slide:** with nothing selected, turn on **Only at certain times** in the settings. Pick days, times and dates. What you leave empty is no limit.
+- **A screen:** press **Deploy**, then **Schedule** under the screen's deck, and add the decks to show at certain times. The rest of the time it shows its usual deck.
+- When two overlap, one with dates goes first, so a holiday wins from the ordinary week. After that the higher one in the list goes first.
+- For a range past midnight, set **To** earlier than **From**. It belongs to the day it starts on.
+- A schedule needs a **Deploy** like any other change. After that the screens follow it by themselves, also without the server.
+- When no slide of a scheduled deck has its time, the usual deck shows.
+- **Preview** plays every slide, whatever its schedule.
+- **Week**, next to **Schedule**, shows what a screen will do day by day. Click a block, or pick a date and time, to see it play. **Next change** jumps ahead.
+- It also warns about slides and decks that never show, and times when the screen would be empty. **Deploy** says so too.
+
+Times are the store's own, in the time zone of the board server's computer. Set `Board:TimeZone`, such as `America/New_York`, to use another one. Players follow the server's clock.
 
 ### Animated sample
 
@@ -129,11 +169,16 @@ Invoke-RestMethod "$board/deploy" -Method Post -Headers $key -ContentType "appli
 - `x`, `y`, `w` and `h` are percentages of the screen, so a slide adapts to any resolution.
 - `fontSize`, `padding` and `radius` are percentages of the screen's shorter side.
 - A `text` element holds either `text`, or `runs` when one line mixes colors or sizes, such as an item and its price.
+- A piece in `runs` with `newLine` starts a new line. `spread` in the style puts the last piece of each line at the right edge.
 - `glow` and `outline` make neon-style headings. `backgroundGradient` blends two colors behind a slide.
 - `animation.enter` plays once and `animation.loop` repeats. A piece in `runs` can have its own `loop`.
 - Oswald is built in, and uploaded fonts are sent to the screens. Any other font must be installed on the screen's computer.
 - `itemId` links a `text` element to an item. `itemsFrom` fills a `table` with a category, instead of `rows`. The server replaces both with plain text when it deploys, so players never see them.
-- Element types: `text`, `image`, `video`, `table`, `qr`, `section`.
+- `when` on a slide limits when it shows: `days` (`mon` to `sun`), `from`, `to` (`18:30`), `startDate` and `endDate` (`2026-12-31`). A screen's `schedule` is a list of `deckId` and `when`.
+- Element types: `text`, `image`, `video`, `table`, `qr`, `section`, `shape`.
+- `shape` is one of `square`, `circle`, `triangle`, `diamond`, `polygon`, `star`, `burst`, `heart`, `tag`, `arrow`, `bubble`, `ribbon`. `points` and `depth` adjust it. `borderColor`, `borderWidth` and `rotate` go in its style.
+- `special` on a `text` or `shape` element shows the special of the moment, and `specialKind` limits it to one kind. `needsSpecial` skips a slide without one. `sale` in the style, `only`, leaves out the regular price.
+- `list` in the style of a `text` element, `bullet` or `number`, makes every line an entry.
 - Transitions: `none`, `fade`, `slide-left`, `slide-up`, `zoom`.
 
 ## Settings
@@ -153,6 +198,10 @@ dotnet test
 node tests/e2e/two-screens.mjs
 node tests/e2e/editor.mjs
 node tests/e2e/items.mjs
+node tests/e2e/shapes.mjs
+node tests/e2e/schedule.mjs
+node tests/e2e/specials.mjs
+node tests/e2e/week.mjs
 ```
 
-The last three need a Debug build, Node, Playwright, ffmpeg and Chrome. Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`.
+The last seven need a Debug build, Node, Playwright, ffmpeg and Chrome. Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`.

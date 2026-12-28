@@ -6,7 +6,7 @@ using VideoBoard.Core;
 namespace VideoBoard.Player;
 
 /// <summary>Checks the board server for new releases. When it can't be reached, the saved release keeps playing.</summary>
-public sealed class SyncWorker(ReleaseCache cache, IHttpClientFactory clients, IOptions<PlayerOptions> options, ILogger<SyncWorker> log) : BackgroundService
+public sealed class SyncWorker(ReleaseCache cache, StoreClock clock, IHttpClientFactory clients, IOptions<PlayerOptions> options, ILogger<SyncWorker> log) : BackgroundService
 {
     private string? _lastProblem;
 
@@ -36,6 +36,7 @@ public sealed class SyncWorker(ReleaseCache cache, IHttpClientFactory clients, I
         using var request = new HttpRequestMessage(HttpMethod.Get, $"{screen}/release");
         if (cache.Active is { } active) request.Headers.TryAddWithoutValidation("If-None-Match", $"\"{active.Id}\"");
         using var response = await client.SendAsync(request, ct);
+        clock.Set(response.Headers.Date);
 
         if (response.StatusCode == HttpStatusCode.OK)
         {

@@ -1,5 +1,6 @@
-// Draws a slide. Shared by the player and, later, the editor's preview.
+// Draws a slide. Shared by the player and the editor.
 import qrcode from './qrcode.js';
+import { drawShape, SHAPES } from './shapes.js';
 
 const ALIGN = { left: 'left', center: 'center', right: 'right' };
 const VERTICAL = { top: 'flex-start', middle: 'center', bottom: 'flex-end' };
@@ -41,13 +42,14 @@ export function renderElement(element, mediaUrl) {
   box.className = `element ${element.type}-element`;
   box.dataset.elementId = element.id;
   const style = element.style ?? {};
+  const isShape = element.type === 'shape';
   Object.assign(box.style, {
     left: `${element.x}%`, top: `${element.y}%`, width: `${element.w}%`, height: `${element.h}%`,
     ...font(style),
-    backgroundColor: style.backgroundColor ?? '',
+    backgroundColor: isShape ? '' : style.backgroundColor ?? '',
     textShadow: style.glow ? `0 0 0.06em ${style.glow}, 0 0 0.18em ${style.glow}, 0 0 0.4em ${style.glow}` : '',
     padding: style.padding == null ? '' : `${style.padding}cqmin`,
-    borderRadius: style.radius == null ? '' : `${style.radius}cqmin`,
+    borderRadius: isShape || style.radius == null ? '' : `${style.radius}cqmin`,
     opacity: style.opacity ?? '',
     textAlign: ALIGN[style.align] ?? '',
     justifyContent: VERTICAL[style.verticalAlign] ?? '',
@@ -74,17 +76,62 @@ function font(style) {
 }
 
 const CONTENT = {
+  shape(element, mediaUrl) {
+    const { style = {} } = element;
+    const turn = document.createElement('div');
+    turn.className = 'turn';
+    if (style.rotate) turn.style.rotate = `${style.rotate}deg`;
+    const drawing = drawShape(element.shape, element, {
+      fill: style.backgroundColor,
+      border: style.borderColor,
+      borderWidth: `${style.borderWidth ?? 0.4}cqmin`,
+      radius: style.radius && `${style.radius}cqmin`,
+    });
+    const label = document.createElement('div');
+    label.className = 'label';
+    label.style.inset = SHAPES[element.shape]?.room ?? '0';
+    if (element.text || element.runs?.length) label.append(CONTENT.text(element, mediaUrl));
+    if (drawing) turn.append(drawing);
+    turn.append(label);
+    return turn;
+  },
   text(element) {
     const text = document.createElement('div');
     text.className = 'text';
-    if (!element.runs?.length) text.textContent = element.text;
-    else for (const run of element.runs) {
+    if (!element.runs?.length) {
+      const kind = { bullet: 'ul', number: 'ol' }[element.style?.list];
+      if (!kind) { text.textContent = element.text; return text; }
+      // Every line is an entry.
+      const list = document.createElement(kind);
+      for (const entry of element.text.split('\n').filter(line => line.trim())) list.append(Object.assign(document.createElement('li'), { textContent: entry }));
+      text.append(list);
+      return text;
+    }
+    const lines = [];
+    for (const run of element.runs) {
       const span = document.createElement('span');
-      span.textContent = run.text;
+      write(span, run);
       Object.assign(span.style, font(run));
       // Inline text can't be scaled or moved, only blocks can.
       if (run.loop) span.style.display = 'inline-block';
-      text.append(span);
+      if (!lines.length || run.newLine) lines.push([]);
+      lines.at(-1).push([span, run]);
+    }
+    const spread = element.style?.spread;
+    if (lines.length === 1 && !(spread && lines[0].length > 1)) text.append(...lines[0].map(([span]) => span));
+    else for (const pieces of lines) {
+      const line = document.createElement('div');
+      if (pieces[0][1].gap) line.style.marginTop = '0.35em';
+      const spans = pieces.map(([span]) => span);
+      // A line of small text should be as low as that text, not as high as the element's own size.
+      if (pieces.every(([, run]) => run.fontSize)) line.style.fontSize = `${Math.max(...pieces.map(([, run]) => run.fontSize))}cqmin`;
+      if (spread && spans.length > 1) {
+        line.className = 'spread';
+        const start = document.createElement('div');
+        start.append(...spans.slice(0, -1));
+        line.append(start, spans.at(-1));
+      } else line.append(...spans);
+      text.append(line);
     }
     return text;
   },
@@ -122,10 +169,21 @@ function row(cells, tag) {
   const tr = document.createElement('tr');
   for (const value of cells) {
     const cell = document.createElement(tag);
-    cell.textContent = value;
+    write(cell, typeof value === 'string' ? { text: value } : value);
     tr.append(cell);
   }
   return tr;
+}
+
+/** Puts in a text, with the regular price crossed out if there's an offer. */
+function write(node, { text, parts }) {
+  if (!parts) { node.textContent = text; return; }
+  for (const part of parts) {
+    if (!part.was) { node.append(part.text); continue; }
+    const was = document.createElement('s');
+    was.textContent = part.was;
+    node.append(was);
+  }
 }
 
 function fitted(element, mediaUrl) {
@@ -222,7 +280,7 @@ export function animate(box, element) {
   const delay = type ? entrance.delayMs ?? 0 : 0, duration = type ? entrance.durationMs ?? 600 : 0;
   if (type) animations.push(box.animate(type.frames, { delay, duration, easing: type.easing ?? 'cubic-bezier(0.2, 0.8, 0.3, 1)', fill: 'backwards' }));
   if (loop && LOOPS[loop.type]) animations.push(box.animate(LOOPS[loop.type](element), { delay: delay + duration, duration: loop.durationMs ?? 2000, iterations: Infinity }));
-  const pieces = box.querySelectorAll('.text > span');
+  const pieces = box.querySelectorAll('.text span');
   for (const [i, run] of (element?.runs ?? []).entries())
     if (run.loop && LOOPS[run.loop.type]) animations.push(pieces[i].animate(LOOPS[run.loop.type]({}), { delay: delay + duration, duration: run.loop.durationMs ?? 2000, iterations: Infinity }));
   return animations;

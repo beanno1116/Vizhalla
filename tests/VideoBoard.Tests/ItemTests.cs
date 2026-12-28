@@ -123,6 +123,26 @@ public sealed class ItemTests : IDisposable
     }
 
     [Fact]
+    public async Task A_description_line_is_left_out_when_the_item_has_none()
+    {
+        var line = new Element { Id = "e1", Type = "text", W = 10, H = 10, ItemId = "0001", Style = new ElementStyle { Spread = true }, Runs = [new TextRun { Text = "{name}" }, new TextRun { Text = "{price}" }, new TextRun { Text = "{description}", NewLine = true }] };
+        await Save(Burger);
+        await SaveDeck(DeckOf(line));
+        (await Deploy()).EnsureSuccessStatusCode();
+        Assert.Equal("Burger|8.50", await Pieces());
+
+        await Save(Burger with { Description = "With pickles" });
+        (await UpdateScreens()).EnsureSuccessStatusCode();
+        Assert.Equal("Burger|8.50|With pickles", await Pieces());
+
+        // A field that no item has is a typing mistake, not a missing description.
+        await SaveDeck(DeckOf(line with { Runs = [new TextRun { Text = "{name}" }, new TextRun { Text = "{descripton}", NewLine = true }] }));
+        Assert.Equal(HttpStatusCode.BadRequest, (await Deploy()).StatusCode);
+
+        async Task<string> Pieces() => string.Join("|", (await Released()).Deck.Slides[0].Elements[0].Runs!.Select(r => r.Text));
+    }
+
+    [Fact]
     public async Task A_price_that_was_removed_stops_the_update()
     {
         await Save(Burger);
@@ -153,6 +173,8 @@ public sealed class ItemTests : IDisposable
     [InlineData("a%20b", """{"name":"x"}""", "code must be")]
     [InlineData("a", """{"name":"x","price":-1}""", "price must be")]
     [InlineData("a", """{"name":"x","salePrice":1.005}""", "sale price must be")]
+    [InlineData("a", """{"name":"x","saleEnd":"2026-12-31"}""", "needs a sale price")]
+    [InlineData("a", """{"name":"x","salePrice":1,"saleStart":"2026-12-31","saleEnd":"2026-12-01"}""", "before the first day")]
     [InlineData("a", """{"name":"x","fields":{"Sale price":"1"}}""", "already has a field")]
     [InlineData("a", """{"name":"x","fields":{"{x}":"1"}}""", "be a field name")]
     [InlineData("a", """{"name":"x","fields":{"Spice level":"1","spice_level":"2"}}""", "more than once")]
@@ -271,5 +293,99 @@ public sealed class ItemTests : IDisposable
     {
         await Save(Burger);
         Assert.Contains("you already have 0001 (Burger)", (await Import("code,name\n1,Burger", save: false)).Report!.Warnings.Single());
+    }
+
+    private static readonly Special Tuesday = new() { ItemId = "0001", Price = 5m, When = new When { Days = ["tue"] } };
+    private Task<HttpResponseMessage> SaveSpecial(Special special, string id = "s1") => _editor.PutAsJsonAsync($"/api/specials/{id}", special);
+
+    [Fact]
+    public async Task Specials_go_to_the_screens_that_show_their_item()
+    {
+        await Save(Burger);
+        await Save(new Item { Id = "0002", Name = "Soup", Price = 4m });
+        await SaveDeck(DeckOf(Line("0001")));
+        (await SaveSpecial(Tuesday)).EnsureSuccessStatusCode();
+        (await SaveSpecial(Tuesday with { ItemId = "0002" }, "s2")).EnsureSuccessStatusCode();
+        (await Deploy()).EnsureSuccessStatusCode();
+        Assert.Equal("0001", (await Released()).Specials!.Single().ItemId);
+        // Players from before there were specials keep the regular price.
+        Assert.Equal("Burger $8.50", await Shown());
+
+        // A slide for today's special needs them all.
+        await SaveDeck(DeckOf(new Element { Id = "e1", Type = "text", W = 1, H = 1, Special = true, Text = "{name} {price}" }));
+        (await Deploy()).EnsureSuccessStatusCode();
+        var release = await Released();
+        Assert.Equal(2, release.Specials!.Count);
+        Assert.Equal("Burger,Soup", string.Join(",", release.Items!.Select(i => i.Name).Order()));
+        Assert.Empty(release.Deck.Slides[0].Elements);
+    }
+
+    [Fact]
+    public async Task A_place_for_one_kind_of_special_gets_only_those()
+    {
+        await Save(Burger);
+        await Save(new Item { Id = "0002", Name = "Pie", Price = 4m });
+        await SaveSpecial(Tuesday with { Kind = " Lunch " });
+        await SaveSpecial(Tuesday with { ItemId = "0002", Kind = "Dessert" }, "s2");
+        await SaveDeck(DeckOf(new Element { Id = "e1", Type = "text", W = 1, H = 1, Special = true, SpecialKind = "dessert", Text = "{special}: {name}" }));
+        (await Deploy()).EnsureSuccessStatusCode();
+        Assert.Equal("Dessert", (await Released()).Specials!.Single().Kind);
+        // Another lunch doesn't concern this screen, another dessert does.
+        await SaveSpecial(Tuesday with { Kind = "Lunch", Price = 4m });
+        Assert.Equal(0, await OldScreens());
+        await SaveSpecial(Tuesday with { ItemId = "0002", Kind = "Dessert", Price = 3m }, "s2");
+        Assert.Equal(1, await OldScreens());
+    }
+
+    [Fact]
+    public async Task Changed_specials_wait_for_the_button()
+    {
+        await Save(Burger);
+        await Save(new Item { Id = "0002", Name = "Soup", Price = 4m, SalePrice = 3m });
+        await SaveDeck(DeckOf(Line("0001")));
+        await Deploy();
+        Assert.Equal(0, await OldScreens());
+        // Nothing on this screen is about soup.
+        await SaveSpecial(Tuesday with { ItemId = "0002" }, "s2");
+        Assert.Equal(0, await OldScreens());
+
+        await SaveSpecial(Tuesday);
+        Assert.Equal(1, await OldScreens());
+        (await UpdateScreens()).EnsureSuccessStatusCode();
+        Assert.Equal(0, await OldScreens());
+        Assert.Equal(5m, (await Released()).Specials!.Single().Price);
+        await _editor.DeleteAsync("/api/specials/s1");
+        Assert.Equal(1, await OldScreens());
+
+        await UpdateScreens();
+        await Save(Burger with { SalePrice = 7m });
+        Assert.Equal(0, await OldScreens());
+        await Save(Burger with { SalePrice = 7m, SaleEnd = "2026-12-31" });
+        Assert.Equal(1, await OldScreens());
+    }
+
+    [Fact]
+    public async Task A_special_needs_an_item_and_a_price()
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, (await SaveSpecial(Tuesday)).StatusCode);
+        await Save(Burger);
+        Assert.Contains("no sale price", await (await SaveSpecial(Tuesday with { Price = null })).Content.ReadAsStringAsync());
+        await Save(Burger with { SalePrice = 7m });
+        (await SaveSpecial(Tuesday with { Price = null })).EnsureSuccessStatusCode();
+        Assert.Contains("the specials", await (await _editor.DeleteAsync("/api/items/0001")).Content.ReadAsStringAsync());
+
+        // Taking the sale price away later is caught before it reaches a screen.
+        await SaveDeck(DeckOf(Line("0001")));
+        await Save(Burger);
+        Assert.Contains("has no price", await (await Deploy()).Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Sale_dates_can_be_imported_as_Excel_writes_them()
+    {
+        var (_, _, report) = await Import("code,name,price,sale price,sale start,Sale_End\n1,Soup,4,3,12/1/2026,2026-12-31");
+        Assert.Empty(report!.NewFields);
+        var soup = (await Items()).Single();
+        Assert.Equal(("2026-12-01", "2026-12-31"), (soup.SaleStart, soup.SaleEnd));
     }
 }

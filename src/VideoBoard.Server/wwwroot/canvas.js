@@ -12,6 +12,8 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 /** The slide being edited: shows it with the real renderer, and handles selecting, moving and resizing. */
 export class Canvas {
   #store; #stage; #overlay; #frame; #viewport;
+  /** Called before someone types in the settings of an item they double-clicked. */
+  onEdit = () => {};
   #aspect = 16 / 9;
   #nodes = new Map();
   #background = { json: '', node: null };
@@ -26,7 +28,12 @@ export class Canvas {
     viewport.append(this.#frame);
     viewport.addEventListener('pointerdown', event => this.#press(event));
     viewport.addEventListener('dblclick', event => {
-      if (event.target.closest('.element')) document.querySelector('#inspector [data-main]')?.focus();
+      const id = event.target.closest('.element')?.dataset.elementId;
+      if (!id) return;
+      // The way to one item among several that are locked together.
+      if (this.#store.withLocked([id]).size > 1) this.#store.select([id]);
+      this.onEdit();
+      document.querySelector('#inspector [data-main]')?.focus();
     });
     new ResizeObserver(() => this.#fit()).observe(viewport);
   }
@@ -58,7 +65,7 @@ export class Canvas {
     const kept = new Map();
     let before = this.#background.node.querySelector(':scope > .backdrop');
     for (const element of elements.map(fillElement)) {
-      const { x, y, w, h: height, ...look } = element;
+      const { x, y, w, h: height, group, ...look } = element;
       const lookJson = JSON.stringify(look);
       let entry = this.#nodes.get(element.id);
       if (entry?.look !== lookJson) {
@@ -78,7 +85,7 @@ export class Canvas {
 
   /** Plays the animations of these items once, then shows them as they normally look. */
   play(elements) {
-    for (const element of elements) {
+    for (const element of elements.map(fillElement)) {
       const { node } = this.#nodes.get(element.id);
       for (const animation of node.getAnimations({ subtree: true })) animation.cancel();
       for (const animation of animate(node, element)) {
@@ -91,7 +98,14 @@ export class Canvas {
 
   #drawOverlay(guides = [], band = null) {
     const chosen = this.#store.selected;
+    const together = this.#store.withLocked(this.#store.selection);
     this.#overlay.replaceChildren(
+      // What will move along, when only one of the locked items is selected.
+      ...(this.#store.slide?.elements ?? []).filter(e => together.has(e.id) && !this.#store.selection.has(e.id)).map(element => {
+        const box = h('div', { class: 'box along' });
+        place(box, this.#live?.get(element.id) ?? element);
+        return box;
+      }),
       ...chosen.map(element => {
         const box = h('div', { class: 'box' });
         place(box, this.#live?.get(element.id) ?? element);
@@ -119,22 +133,22 @@ export class Canvas {
     if (event.button !== 0 || !slide) return;
     // Finish any typing first, so its change isn't lost or merged into this one.
     document.activeElement?.blur();
+    const adding = event.shiftKey || event.ctrlKey || event.metaKey;
     const handle = event.target.closest('.handle')?.dataset.handle;
     const id = event.target.closest('.element')?.dataset.elementId;
     if (handle) return this.#track(event, this.#resizer(handle));
     if (!id) {
-      if (!event.shiftKey) this.#store.select([]);
+      if (!adding) this.#store.select([]);
       return this.#track(event, this.#bander(event));
     }
     const { selection } = this.#store;
-    if (event.shiftKey) {
-      const next = new Set(selection);
-      if (!next.delete(id)) next.add(id);
-      this.#store.select(next);
-      if (!next.has(id)) return;
-    } else if (!selection.has(id)) this.#store.select([id]);
-    // Pressing one of several selected items may start a drag of them all. If it turns out to be a click, pick just that one.
-    const click = () => { if (!event.shiftKey && this.#store.selection.size > 1) this.#store.select([id]); };
+    const picked = this.#store.withLocked([id]);
+    if (adding) {
+      this.#store.select(selection.has(id) ? selection.difference(picked) : selection.union(picked));
+      if (!this.#store.selection.has(id)) return;
+    } else if (!selection.has(id)) this.#store.select(picked);
+    // Pressing one of several selected items may start a drag of them all. If it turns out to be a click, pick just that one, with what it's locked to.
+    const click = () => { if (!adding && this.#store.selection.size > 1) this.#store.select(picked); };
     this.#track(event, { ...this.#mover(), click });
   }
 
@@ -171,8 +185,10 @@ export class Canvas {
   };
 
   #mover() {
-    const start = this.#store.selected.map(boxOf);
-    const ids = this.#store.selected.map(e => e.id);
+    const together = this.#store.withLocked(this.#store.selection);
+    const moving = this.#store.slide.elements.filter(e => together.has(e.id));
+    const start = moving.map(boxOf);
+    const ids = moving.map(e => e.id);
     const outer = around(start);
     const lines = this.#snapLines(ids);
     return {
@@ -230,7 +246,7 @@ export class Canvas {
       },
       done: () => {
         const inside = this.#store.slide.elements.filter(e => e.x >= band.x && e.y >= band.y && e.x + e.w <= band.x + band.w && e.y + e.h <= band.y + band.h);
-        this.#store.select([...already, ...inside.map(e => e.id)]);
+        this.#store.select([...already, ...this.#store.withLocked(inside.map(e => e.id))]);
       },
     };
   }

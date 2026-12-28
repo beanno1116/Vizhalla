@@ -1,7 +1,7 @@
 // Uses the editor the way a person would, down to rebuilding the sample menu by hand, and deploys it to a real player.
 // Usage: node tests/e2e/editor.mjs [screenshot folder]   (same needs as two-screens.mjs)
 import { join } from 'node:path';
-import { check, setUp, until } from './harness.mjs';
+import { check, insertTool, setUp, until } from './harness.mjs';
 
 const { server, shot, sample, startServer, startPlayer, launch, makeMedia, edit, printLogs, cleanUp } = setUp(5300);
 const menu = JSON.parse(sample('grill-menu.json'));
@@ -20,6 +20,7 @@ try {
   page.setDefaultTimeout(8000);
 
   const button = name => page.getByRole('button', { name, exact: true });
+  const insert = name => insertTool(page, name);
   const panel = page.locator('#inspector');
   const setting = name => panel.getByLabel(name, { exact: true });
   const deck = async id => edit('GET', `/api/decks/${id}`);
@@ -36,7 +37,7 @@ try {
   await until('first deck', async () => await page.locator('#deck-name').inputValue() === 'My first board');
   check('asks for the key and starts with an empty deck', true);
 
-  await button('Text').click();
+  await insert('Text');
   await setting('Text').fill('Hello');
   const frame = await page.locator('#frame').boundingBox();
   const item = page.locator('#frame .element').first();
@@ -64,13 +65,13 @@ try {
 
   // Pictures, videos, tables and QR codes on a second slide.
   await button('Add slide').click();
-  await button('Image').click();
+  await insert('Image');
   await page.getByLabel('Upload a file').setInputFiles(files.image);
   await until('image placed', async () => await page.locator('#frame img').count() === 1);
-  await button('Video').click();
+  await insert('Video');
   await page.getByLabel('Upload a file').setInputFiles(files.video);
   await until('video placed', async () => await page.locator('#frame video').count() === 1);
-  await button('Table').click();
+  await insert('Table');
   await setting('Row 1, column 1').fill('Soup');
   await button('Add row').click();
   await setting('Row 3, column 2').fill('$3.00');
@@ -81,7 +82,7 @@ try {
   const picture = second.find(e => e.type === 'image');
   check('pictures keep their shape', Math.abs(picture.w * 16 / (picture.h * 9) - 16 / 9) < 0.02);
   check('tables and QR codes can be edited', second.find(e => e.type === 'table').rows[0][0] === 'Soup' && second.find(e => e.type === 'table').rows[2][1] === '$3.00' && second.find(e => e.type === 'qr').text.endsWith('/menu'));
-  await button('Image').click();
+  await insert('Image');
   await page.getByRole('button', { name: 'Use backdrop.png' }).click();
   await until('image reused', async () => await page.locator('#frame img').count() === 2);
   await page.screenshot({ path: shot('editor-mixed.png') });
@@ -89,13 +90,13 @@ try {
 
   // Deleting uploads: refused while in use, allowed once nothing needs the file.
   const uploads = async () => (await edit('GET', '/api/media')).map(m => m.name).sort().join();
-  await button('Image').click();
+  await insert('Image');
   await button('Delete backdrop.png').click();
   await button('Delete').last().click();
   await page.getByText('This file is used in the deck My first board').waitFor();
   await button('Cancel').last().click();
   for (const i of [2, 1]) { await page.locator('#inspector .layers button').getByText('Image').count() || await page.keyboard.press('Escape'); await page.locator('#inspector .layers button').getByText('Image').first().click(); await panel.getByRole('button', { name: 'Delete', exact: true }).click(); }
-  await button('Image').click();
+  await insert('Image');
   await button('Delete backdrop.png').click();
   await button('Delete').last().click();
   await until('deleted', async () => await uploads() === 'clip.mp4');
@@ -107,9 +108,9 @@ try {
   await page.getByLabel('Name', { exact: true }).last().fill('Lively');
   await button('Create').click();
   await until('lively deck', async () => await page.locator('#deck-name').inputValue() === 'Lively');
-  await button('Item + price').click();
-  await button('Item + price').click();
-  await button('Item + price').click();
+  await insert('Item + price');
+  await insert('Item + price');
+  await insert('Item + price');
   await page.keyboard.press('Control+a');
   await button('Add your own font').click();
   await page.getByLabel('Upload a file').setInputFiles(fontFile);
@@ -173,7 +174,7 @@ try {
     if (value.length === 9) await setting(`${name}, how solid`).fill(String(Math.round(parseInt(value.slice(7), 16) / 2.55)));
   };
   for (const e of slide.elements) {
-    await button(e.type === 'section' ? 'Box' : 'Text').click();
+    await insert(e.type === 'section' ? 'Box' : 'Text');
     const s = e.style;
     if (e.runs) {
       await setting('Text').fill(e.runs[0].text);
@@ -210,20 +211,36 @@ try {
   await button('Add').click();
   await page.getByText('ScreenId set to "front-counter"').waitFor();
   await button('Deploy to 1 screen').click();
+  await button('Deploying\u2026').waitFor();
+  await page.screenshot({ path: shot('editor-deploying.png') });
+  await button('Done').waitFor();
+  check('the deploy button says when the screen has it', (await edit('GET', '/api/screens'))[0].upToDate);
   await until('screen reports back', () => page.locator('[data-screen=front-counter] .state').getByText('Up to date').isVisible());
   await page.screenshot({ path: shot('editor-deploy.png') });
+  await page.locator('[data-screen=front-counter] input').click();
+  await page.locator('[data-screen=front-counter] input').click();
+  check('and is ready for the next deploy when the choice changes', await button('Deploy to 1 screen').isEnabled());
+  await edit('PUT', '/api/screens/patio', { name: 'Patio', deckId: 'rebuilt-menu' });
   await button('Close').click();
+  await button('Deploy').click();
+  await button('Deploy to 2 screens').click();
+  await page.getByText("Patio hasn't connected yet.").waitFor({ timeout: 15000 });
+  check('it does not keep waiting for a screen without a player', await button('Done').isVisible());
+  await edit('DELETE', '/api/screens/patio');
+  await button('Done').click();
+  await until('window closed', async () => await page.locator('dialog').count() === 0);
+  check('Done closes the window', true);
   const player = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   await until('player has the menu', async () => (await (await fetch('http://127.0.0.1:5301/local/release')).json()).deck.name === 'Rebuilt menu');
   await player.goto(`http://127.0.0.1:5301/`);
   const showing = async id => { await until('player shows it', async () => await player.evaluate(() => document.body.dataset.release) === String(id)); await player.waitForTimeout(1200); return player.screenshot(); };
-  const mine = await showing(1);
+  const mine = await showing(2);
   check('a new screen can be added and deployed to from the editor', true);
 
   await edit('PUT', '/api/decks/original', menu);
   await edit('PUT', '/api/screens/front-counter', { name: 'Front counter', deckId: 'original' });
   await edit('POST', '/api/deploy', { screens: ['front-counter'] });
-  const original = await showing(2);
+  const original = await showing(3);
   const different = await player.evaluate(async images => {
     const [a, b] = await Promise.all(images.map(async src => {
       const image = new Image(); image.src = `data:image/png;base64,${src}`; await image.decode();
@@ -245,6 +262,86 @@ try {
   await page.reload();
   await until('reopens', async () => await page.locator('#deck-name').inputValue() === 'Rebuilt menu');
   check('remembers the key and the deck', true);
+
+  // Three headings above three columns: select with Ctrl, lock, and move them as one.
+  await button('New').click();
+  await page.getByLabel('Name', { exact: true }).last().fill('Columns');
+  await button('Create').click();
+  await until('columns deck', async () => await page.locator('#deck-name').inputValue() === 'Columns');
+  for (const left of [5, 37, 69]) {
+    await page.keyboard.press('Escape');
+    await insert('Heading');
+    await setting('Left').fill(String(left));
+    await setting('Width').fill('26');
+  }
+  await page.keyboard.press('Escape');
+  await insert('Text');
+  await setting('Top').fill('60');
+  await saved();
+  const items = () => page.locator('#frame .element');
+  const boxes = async () => (await deck('columns')).slides[0].elements;
+  const selectedCount = () => page.locator('#overlay .box:not(.along)').count();
+  const control = { modifiers: ['Control'] };
+  await page.locator('#viewport').click({ position: { x: 5, y: 5 } });
+  await items().nth(0).click();
+  await items().nth(1).click(control);
+  await items().nth(3).click(control);
+  await items().nth(3).click(control);
+  await items().nth(2).click(control);
+  const drift = await page.evaluate(() => {
+    const last = document.querySelectorAll('#frame .element')[2];
+    last.scrollIntoView({ inline: 'center' });
+    return last.getBoundingClientRect().left - document.querySelectorAll('#overlay .box')[2].getBoundingClientRect().left;
+  });
+  check('items stay inside their selection boxes', Math.abs(drift) < 3);
+  check('Ctrl+click adds and removes items', await selectedCount() === 3);
+  const area = await page.locator('#frame').boundingBox();
+  const moveBy = async (index, dx, dy) => { const before = await boxes(); await page.keyboard.down('Alt'); await drag(await center(items().nth(index)), area.width * dx / 100, area.height * dy / 100); await page.keyboard.up('Alt'); await saved(); return (await boxes()).map((e, i) => [Math.round(e.x - before[i].x), Math.round(e.y - before[i].y)].join()).join(' '); };
+  check('what was picked with Ctrl moves together', await moveBy(1, 3, 10) === '3,10 3,10 3,10 0,0');
+
+  await button('Lock together').click();
+  await page.locator('#viewport').click({ position: { x: 5, y: 5 } });
+  check('locked items move together when one is dragged', await moveBy(2, -2, 5) === '-2,5 -2,5 -2,5 0,0' && await selectedCount() === 3);
+  await page.screenshot({ path: shot('editor-locked.png') });
+  await items().nth(1).dblclick();
+  check('a double-click picks one of them', await selectedCount() === 1 && await page.locator('#overlay .along').count() === 2);
+  await page.keyboard.type('BURGERS');
+  await saved();
+  check('and it can be typed in', (await boxes())[1].text.includes('BURGERS') && !(await boxes())[0].text.includes('BURGERS'));
+  await page.screenshot({ path: shot('editor-locked-one.png') });
+  check('dragging that one still moves them all', await moveBy(1, 1, 4) === '1,4 1,4 1,4 0,0');
+  await button('Select them all').click();
+  const beforeNudge = await boxes();
+  await page.keyboard.press('Shift+ArrowDown');
+  await saved();
+  check('arrow keys move them together', (await boxes()).every((e, i) => e.y - beforeNudge[i].y === (i < 3 ? 5 : 0)));
+  await page.keyboard.press('Control+d');
+  await saved();
+  const groups = (await boxes()).map(e => e.group);
+  check('a copy is locked to itself, not to the original', groups.length === 7 && new Set(groups.slice(0, 3)).size === 1 && new Set(groups.slice(4)).size === 1 && groups[0] !== groups[4] && !groups[3]);
+  await page.keyboard.press('Control+Shift+G');
+  await saved();
+  check('unlocking lets go', (await boxes()).slice(4).every(e => !e.group) && (await boxes())[0].group);
+  await page.keyboard.press('Control+z');
+  await saved();
+  check('and can be undone', (await boxes())[4].group !== undefined);
+
+  const frameWidth = async () => (await page.locator('#frame').boundingBox()).width;
+  const both = await frameWidth();
+  await button('Slides').click();
+  const wider = await until('more room', async () => await frameWidth() > both + 100).then(frameWidth);
+  await button('Settings').click();
+  await until('even more room', async () => await frameWidth() > wider + 100);
+  check('closing the side panels makes the slide bigger', !await page.locator('#slides').isVisible() && !await page.locator('#inspector').isVisible());
+  await page.screenshot({ path: shot('editor-wide.png') });
+  await page.reload();
+  await until('reopened', async () => await page.locator('#frame .element').count() > 0);
+  check('they stay closed after a reload', !await page.locator('#slides').isVisible() && !await page.locator('#inspector').isVisible());
+  await page.locator('#frame .element').last().dblclick();
+  check('double-clicking text opens the settings to type in', await page.locator('#inspector [data-main]').evaluate(box => box === document.activeElement));
+  await button('Slides').click();
+  await until('back to normal', async () => Math.abs(await frameWidth() - both) < 2);
+  check('and they open again', await page.locator('#slides').isVisible());
   if (errors.length) console.error(errors);
   check('no page errors', errors.length === 0);
 } catch (error) {

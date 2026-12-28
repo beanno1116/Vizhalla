@@ -1,72 +1,66 @@
 import { api } from './api.js';
 import { askDialog, confirmDialog, h, openDialog } from './dom.js';
+import { byName, customFields as customFieldsOf, FIELD, FIELDS, fillElement as fill, keyOf, same, valueOf } from './fill.js';
+import { describeWhen, storeTime } from './schedule.js';
 
-const FIELDS = [['name', 'Name'], ['price', 'Price'], ['salePrice', 'Sale price'], ['size', 'Size'], ['description', 'Description']];
-const FIELD = /\{(\p{L}[\p{L}\p{N} _-]{0,39})\}/gu;
-/** Upper and lower case, spaces, hyphens and underscores make no difference in a field's name. The same as ItemFields.Key on the server. */
-const keyOf = field => field.replace(/[ _-]/g, '').toLowerCase();
-let items = [];
+let items = [], specialList = [], timeZone;
 
-export async function loadItems() { items = (await api('GET', 'items')).data; }
+export async function loadItems() {
+  const [list, offers] = await Promise.all([api('GET', 'items'), api('GET', 'specials')]);
+  items = list.data;
+  ({ specials: specialList, timeZone } = offers.data);
+}
+export const allItems = () => items;
+export const specials = () => specialList;
+/** The store's date, weekday and time now. */
+export const storeNow = () => storeTime(Date.now(), timeZone);
+/** The kinds of specials in use, such as "Lunch" and "Dessert". */
+export const specialKinds = () => [...new Map(specialList.filter(s => s.kind).map(s => [s.kind.toLowerCase(), s.kind])).values()].sort((a, b) => a.localeCompare(b));
+export const storeZone = () => timeZone;
 export const findItem = id => items.find(i => same(i.id, id));
 export const categories = () => [...new Map(items.filter(i => i.category).map(i => [i.category.toLowerCase(), i.category])).values()].sort((a, b) => a.localeCompare(b));
 
-/** The names of the store's own fields, such as "Calories". */
-const customFields = () => [...new Map(items.flatMap(i => Object.keys(i.fields ?? {})).map(name => [keyOf(name), name]).reverse()).values()].sort((a, b) => a.localeCompare(b));
+const customFields = () => customFieldsOf(items);
 /** What can be typed on a slide to show a value of an item. */
 export const placeholders = () => [...FIELDS.map(([name]) => name), ...customFields()].map(name => `{${name}}`).join(' ');
 
-const same = (a, b) => (a ?? '').toLowerCase() === (b ?? '').toLowerCase();
-const byName = (a, b) => compare(a.name.toUpperCase(), b.name.toUpperCase()) || compare(a.id.toUpperCase(), b.id.toUpperCase());
-const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
-
-// ---- Showing item values on slides. The server does the same when deploying, in ItemFiller.cs and ItemFields.cs. Keep the two in step.
-
-function valueOf(item, field) {
-  const key = keyOf(field);
-  if (key === 'code' || key === 'upc') return item.id;
-  const own = Object.keys(item).find(name => name !== 'fields' && keyOf(name) === key);
-  const value = own ? item[own] : Object.entries(item.fields ?? {}).find(([name]) => keyOf(name) === key)?.[1];
-  return typeof value === 'number' ? value.toFixed(2) : value;
-}
-// A value that's missing stays visible as {price}, so it gets noticed before deploying.
-const fillText = (text, item) => text?.replace(FIELD, (field, name) => valueOf(item, name) ?? field);
-const fillCell = (cell, item) => {
-  const missing = [...cell.matchAll(FIELD)].some(([, name]) => valueOf(item, name) == null);
-  return missing ? '' : fillText(cell, item);
-};
+// ---- Items on slides
 
 /** An element as the screen will show it: with item values instead of links. */
-export function fillElement(element) {
-  const { itemId, itemsFrom, ...rest } = element;
-  if (itemsFrom) {
-    const found = items.filter(i => i.category && same(i.category, itemsFrom.category)).sort(byName);
-    if (itemsFrom.sort === 'price') found.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
-    return { ...rest, rows: found.map(item => itemsFrom.cells.map(cell => fillCell(cell, item))) };
-  }
-  const item = itemId && findItem(itemId);
-  if (!item) return element;
-  if (rest.runs) rest.runs = rest.runs.map(run => ({ ...run, text: fillText(run.text, item) }));
-  else rest.text = fillText(rest.text, item);
-  return rest;
-}
+export const fillElement = element => fill(element, { items, specials: specialList, now: storeNow(), sample: true });
 export const fillSlide = slide => ({ ...slide, elements: slide.elements.map(fillElement) });
+
+/** Shows whatever the special is at the moment. */
+export function linkToSpecial(element) {
+  linkText(element, '');
+  delete element.itemId;
+  element.special = true;
+}
 
 /** Links text to an item. Text that doesn't use the item yet becomes its name, and a piece that looks like a price becomes its price. */
 export function linkText(element, id) {
+  delete element.special;
+  delete element.specialKind;
   element.itemId = id;
-  const texts = element.runs?.map(r => r.text) ?? [element.text];
+  const texts = element.runs?.map(r => r.text) ?? [element.text ?? ''];
   if (texts.some(text => text.match(FIELD))) return;
-  if (!element.runs) { element.text = '{name}'; return; }
+  if (!element.runs) { element.text = element.type === 'shape' ? '${price}' : '{name}'; return; }
   const price = element.runs.findIndex(run => /^\s*\$?\s*\d*[.,]?\d+\s*$/.test(run.text));
   if (price >= 0) element.runs[price].text = element.runs[price].text.replace(/\d*[.,]?\d+/, '{price}');
   const name = element.runs.findIndex((run, i) => i !== price);
   if (name >= 0) element.runs[name].text = '{name}';
+  const below = element.runs.find((run, i) => run.newLine && i !== price && i !== name);
+  if (below) below.text = '{description}';
 }
 
 /** Cuts the link but keeps what the text says now. */
 export function unlink(element) {
-  const filled = fillElement(element);
+  // With regular prices, because plain text can't change back after a sale.
+  const filled = fill(element, { items, specials: specialList, sample: true });
+  for (const run of filled.runs ?? []) delete run.gap;
+  if (element.special) delete element.text;
+  delete element.special;
+  delete element.specialKind;
   delete element.itemId;
   delete element.itemsFrom;
   Object.assign(element, filled);
@@ -74,7 +68,7 @@ export function unlink(element) {
 
 // ---- Windows
 
-const money = value => value == null ? '' : value.toFixed(2);
+export const money = value => value == null ? '' : value.toFixed(2);
 const matches = (item, words) => words.toLowerCase().split(/\s+/).every(word => [item.id, item.name, item.category, ...Object.values(item.fields ?? {})].some(text => text?.toLowerCase().includes(word)));
 const searchBox = change => h('input', { type: 'search', placeholder: 'Search by name, code or category', 'aria-label': 'Search items', autofocus: true, oninput: change });
 const shown = search => items.filter(i => matches(i, search.value.trim())).sort(byName);
@@ -89,10 +83,12 @@ function editItem(item) {
       name: input('name', { required: true }),
       category: input('category', { list: 'item-categories' }),
       price: price('price'), salePrice: price('salePrice'),
+      saleStart: input('saleStart', { type: 'date' }), saleEnd: input('saleEnd', { type: 'date' }),
       size: input('size'), description: input('description'),
     };
     (item ? boxes.name : boxes.id).autofocus = true;
-    const labels = { id: 'UPC or code', name: 'Name', category: 'Category', price: 'Price', salePrice: 'Sale price', size: 'Size', description: 'Description' };
+    const labels = { id: 'UPC or code', name: 'Name', category: 'Category', price: 'Price', salePrice: 'Sale price', saleStart: 'Sale starts', saleEnd: 'Sale ends', size: 'Size', description: 'Description' };
+    boxes.saleStart.title = boxes.saleEnd.title = 'The sale price shows on these days, next to the regular price. Without dates it is only used for specials.';
     const note = h('p', { class: 'bad', role: 'status' });
     const own = h('div');
     const addField = (name, value = '') => own.append(h('label', { class: 'field' }, h('span', {}, name), h('input', { value, 'data-field': name })));
@@ -190,7 +186,7 @@ function importFile() {
       } catch (error) { fail(error); }
     });
     return [
-      h('p', {}, 'A CSV, JSON or XML file. Each item needs a ', h('b', {}, 'code'), ' and a ', h('b', {}, 'name'), '. It can also have a price, sale price, category, size and description. Anything else becomes a field of your own.'),
+      h('p', {}, 'A CSV, JSON or XML file. Each item needs a ', h('b', {}, 'code'), ' and a ', h('b', {}, 'name'), '. It can also have a price, sale price, sale start, sale end, category, size and description. Anything else becomes a field of your own.'),
       h('p', { class: 'quiet' }, 'Items are matched by code. What the file leaves out stays as it is. You see the changes before anything is saved.'),
       picker, report,
       h('div', { class: 'actions' }, h('button', { onclick: () => close() }, 'Cancel'), save),
@@ -201,12 +197,33 @@ function importFile() {
 function downloadItems() {
   const custom = customFields();
   const cell = value => /[",;\t\r\n]|^\s|\s$/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
-  const lines = [['code', 'name', 'category', 'price', 'sale price', 'size', 'description', ...custom],
-    ...items.toSorted(byName).map(item => ['code', 'name', 'category', 'price', 'salePrice', 'size', 'description', ...custom].map(field => valueOf(item, field) ?? ''))];
+  const lines = [['code', 'name', 'category', 'price', 'sale price', 'sale start', 'sale end', 'size', 'description', ...custom],
+    ...items.toSorted(byName).map(item => ['code', 'name', 'category', 'price', 'salePrice', 'saleStart', 'saleEnd', 'size', 'description', ...custom].map(field => valueOf(item, field) ?? ''))];
   // The mark at the start tells Excel that it's UTF-8.
   const url = URL.createObjectURL(new Blob(['\ufeff', lines.map(line => line.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }));
   h('a', { href: url, download: 'items.csv' }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** The line at the bottom of a window that says which screens show older prices, with the button that updates them. */
+export function updateBar(close) {
+  const note = h('p', { role: 'status' });
+  const say = (text, bad = false) => { note.textContent = text; note.className = bad ? 'bad' : 'quiet'; };
+  const waiting = h('span', { class: 'waiting' });
+  const attempt = action => async () => { try { await action(); } catch (error) { say(error.message, true); } };
+  const check = attempt(async () => {
+    const { data } = await api('GET', 'item-updates');
+    update.disabled = data.length === 0;
+    waiting.textContent = data.length ? `Showing older values: ${data.map(s => s.name).join(', ')}` : 'Screens are up to date with this list.';
+  });
+  const update = h('button', { class: 'primary', disabled: true, onclick: attempt(async () => {
+    update.disabled = true;
+    try {
+      const { data } = await api('POST', 'item-updates');
+      say(`Updated ${data.length === 1 ? '1 screen' : `${data.length} screens`}. Screens that are on change within a few seconds.`);
+    } finally { await check(); }
+  }) }, 'Update prices on screens');
+  return { nodes: [note, h('div', { class: 'actions' }, waiting, h('button', { onclick: () => close() }, 'Close'), update)], say, attempt, check };
 }
 
 /** The item list, with the button that sends changed values to the screens. */
@@ -214,16 +231,12 @@ export async function showItems(changed) {
   await loadItems();
   await openDialog('Items', close => {
     const body = h('tbody');
-    const note = h('p', { role: 'status' });
-    const say = (text, bad = false) => { note.textContent = text; note.className = bad ? 'bad' : 'quiet'; };
-    const waiting = h('span', { class: 'waiting' });
-    const update = h('button', { class: 'primary', disabled: true }, 'Update prices on screens');
-    const attempt = action => async () => { try { await action(); } catch (error) { say(error.message, true); } };
+    const { nodes, say, attempt, check } = updateBar(close);
     const draw = () => {
       const found = shown(search);
       body.replaceChildren(...found.map(item => h('tr', { 'data-item': item.id },
         h('td', { class: 'quiet' }, item.id), h('td', {}, item.name, item.size && h('span', { class: 'quiet' }, ` ${item.size}`)), h('td', {}, item.category ?? ''),
-        h('td', { class: 'money' }, money(item.price)), h('td', { class: 'money' }, money(item.salePrice)),
+        h('td', { class: 'money' }, money(item.price)), h('td', { class: 'money' }, money(item.salePrice), (item.saleStart || item.saleEnd) && h('div', { class: 'quiet' }, describeWhen({ startDate: item.saleStart, endDate: item.saleEnd }))),
         h('td', {}, h('button', { class: 'small', 'aria-label': `Change ${item.name}`, onclick: attempt(async () => { if (await editItem(item)) await refresh(`${item.name} is saved.`); }) }, 'Change'), ' ',
           h('button', { class: 'small danger', 'aria-label': `Delete ${item.name}`, onclick: attempt(async () => {
             if (!await confirmDialog(`Delete ${item.name}?`, "It can't be brought back.", 'Delete')) return;
@@ -234,28 +247,15 @@ export async function showItems(changed) {
       if (!found.length) body.append(h('tr', {}, h('td', { colSpan: 6, class: 'quiet' }, items.length ? 'Nothing matches.' : 'There are no items yet.')));
     };
     const search = searchBox(draw);
-    const check = async () => {
-      const { data } = await api('GET', 'item-updates');
-      update.disabled = data.length === 0;
-      waiting.textContent = data.length ? `Showing older values: ${data.map(s => s.name).join(', ')}` : 'Screens are up to date with this list.';
-    };
     const refresh = async text => { draw(); say(text); changed(); await check(); };
-    update.addEventListener('click', attempt(async () => {
-      update.disabled = true;
-      try {
-        const { data } = await api('POST', 'item-updates');
-        say(`Updated ${data.length === 1 ? '1 screen' : `${data.length} screens`}. Screens that are on change within a few seconds.`);
-      } finally { await check(); }
-    }));
     draw();
-    attempt(check)();
+    check();
     return [
       h('div', { class: 'row' }, search, h('button', { onclick: attempt(async () => { const item = await editItem(); if (item) await refresh(`${item.name} is added.`); }) }, 'Add an item'),
         h('button', { onclick: attempt(async () => { const done = await importFile(); if (done) await refresh(done); }) }, 'Import a file'),
         h('button', { title: 'As CSV, in the layout that Import a file reads', disabled: !items.length, onclick: downloadItems }, 'Download list')),
       h('div', { class: 'item-table' }, h('table', { class: 'screens' }, h('thead', {}, h('tr', {}, ['Code', 'Name', 'Category', 'Price', 'Sale price', ''].map(t => h('th', {}, t)))), body)),
-      note,
-      h('div', { class: 'actions' }, waiting, h('button', { onclick: () => close() }, 'Close'), update),
+      ...nodes,
     ];
   });
   changed();

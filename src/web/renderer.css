@@ -2,17 +2,33 @@
 @font-face { font-family: "Oswald"; font-weight: 400; src: url("/oswald-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Oswald"; font-weight: 700; src: url("/oswald-latin-700-normal.woff2") format("woff2"); }
 
+/* "clip" and not "hidden", because a browser can still scroll what is hidden and then items show in the wrong place. */
 /* Positions are percentages of the stage. Text sizes use cqmin, the stage's shorter side. */
-.stage { position: relative; overflow: hidden; container-type: size; background: #000; }
-.slide { position: absolute; inset: 0; overflow: hidden; background: #000; }
+.stage { position: relative; overflow: clip; container-type: size; background: #000; }
+.slide { position: absolute; inset: 0; overflow: clip; background: #000; }
 .slide > .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.element { position: absolute; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; color: #fff; font-family: "Segoe UI", system-ui, sans-serif; font-size: 4cqmin; line-height: 1.2; }
+.element { position: absolute; box-sizing: border-box; overflow: clip; display: flex; flex-direction: column; color: #fff; font-family: "Segoe UI", system-ui, sans-serif; font-size: 4cqmin; line-height: 1.2; }
 /* Let a glow, or a line that is a little too long, show instead of being cut off. */
-.text-element { overflow: visible; }
+.text-element, .shape-element { overflow: visible; }
 .element > img, .element > video { width: 100%; height: 100%; min-height: 0; }
 .element > svg { width: 100%; height: 100%; min-height: 0; background: #fff; }
-.element > .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.element .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.text > ul, .text > ol { margin: 0; padding-left: 1.4em; white-space: normal; }
+.text > ul { list-style: disc; }
+.text > ol { list-style: decimal; }
+/* A shape is drawn behind its text, and both turn together. */
+.turn, .turn > .label, .turn > .shape { position: absolute; inset: 0; }
+.turn, .label { display: flex; flex-direction: column; justify-content: inherit; }
+.label { padding: inherit; }
+.turn { padding: inherit; }
+.shape { overflow: visible; }
+.text > .spread { display: flex; align-items: baseline; justify-content: space-between; }
+.spread > div { min-width: 0; text-align: left; }
+.spread > span { flex: none; }
 .element > table { width: 100%; border-collapse: collapse; }
 .element th, .element td { padding: 0.35em 0.5em; text-align: left; border-bottom: 0.06em solid color-mix(in srgb, currentColor 30%, transparent); }
 .element th { font-weight: 700; }
 .element th:last-child:not(:first-child), .element td:last-child:not(:first-child) { text-align: right; }
+
+/* The regular price, next to a sale price. */
+.element s { margin-right: 0.35em; font-size: 0.72em; opacity: 0.65; text-decoration-thickness: 0.09em; }
