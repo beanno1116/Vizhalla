@@ -291,8 +291,8 @@ GitHub runs all of these on every pull request to `master`, on Linux and the fir
 | --- | --- | --- |
 | `VideoBoard.Core` | 90% | 79% |
 | `VideoBoard.Player` | 44% | 43% |
-| `VideoBoard.Server` | 94% | 82% |
-| **All** | 88% | 79% |
+| `VideoBoard.Server` | 95% | 83% |
+| **All** | 89% | 79% |
 
 <!-- /coverage -->
 
