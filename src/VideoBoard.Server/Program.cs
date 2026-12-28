@@ -43,6 +43,12 @@ app.Use(async (context, next) =>
         context.Response.StatusCode = e.Status;
         await context.Response.WriteAsJsonAsync(new { errors = e.Errors });
     }
+    // The disk is full, by its Windows and Linux numbers.
+    catch (IOException e) when (!context.Response.HasStarted && (e.HResult & 0xFFFF) is 0x27 or 0x70 or 28)
+    {
+        context.Response.StatusCode = 507;
+        await context.Response.WriteAsJsonAsync(new { errors = new[] { "There isn't enough room on the board server's disk." } });
+    }
     catch (BadHttpRequestException e)
     {
         context.Response.StatusCode = e.StatusCode;
@@ -71,6 +77,10 @@ app.MapGet("/media/{id}", (string id, BoardStore store, HttpContext context) =>
     context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
     return Results.Stream(BoardStore.OpenShared(store.MediaPath(id)), item.ContentType, enableRangeProcessing: true);
 });
+
+// A backup that was just made. Its id can't be guessed, and it's gone after an hour, so the browser can download it by itself.
+app.MapGet("/backup/{id}", (string id, BoardStore store) =>
+    store.FindWork(id) is { } path ? Results.File(path, "application/zip", BoardStore.BackupName(DateTimeOffset.Now), enableRangeProcessing: true) : Results.NotFound());
 
 // The editor page itself is open. It asks for the key before it can do anything.
 var page = new WebFiles(typeof(Program).Assembly);
@@ -158,6 +168,17 @@ edit.MapPost("/item-import", async (HttpContext context, BoardStore store, bool 
 // Which screens show older prices, and the button that updates them.
 edit.MapGet("/item-updates", (BoardStore store) => store.ScreensWithOldItemsAsync());
 edit.MapPost("/item-updates", async (BoardStore store) => (await store.UpdateItemsOnScreensAsync()).Select(r => new { r.ScreenId, r.Version, r.Id }));
+edit.MapGet("/backup", (BoardStore store) => store.BackupStatus());
+edit.MapPost("/backup", (BoardStore store) => store.MakeBackupAsync());
+// Restoring takes two steps: send the file to see what it would do, and then choose. Nothing changes in the first.
+edit.MapPost("/restore", async (HttpContext context, BoardStore store) =>
+{
+    var limit = context.Features.Get<IHttpMaxRequestBodySizeFeature>();
+    if (limit is { IsReadOnly: false }) limit.MaxRequestBodySize = null;
+    return await store.CheckBackupAsync(context.Request.Body, context.RequestAborted);
+});
+edit.MapPost("/restore/undo", (BoardStore store) => store.UndoRestoreAsync());
+edit.MapPost("/restore/{id}", (string id, BoardStore store, bool replace = false) => store.RestoreAsync(id, replace));
 edit.MapPost("/deploy", async (DeployRequest request, BoardStore store) =>
     (await store.DeployAsync(request.Screens)).Select(r => new { r.ScreenId, r.Version, r.Id }));
 

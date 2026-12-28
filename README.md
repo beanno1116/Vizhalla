@@ -135,6 +135,17 @@ A script can send a file to `POST /api/item-import?save=true`. Without `save` it
 
 Times are the store's own, in the time zone of the board server's computer. Set `Board:TimeZone`, such as `America/New_York`, to use another one. Players follow the server's clock.
 
+### Backup and restore
+
+**Backup**, in the top row, saves the whole store as one zip file: decks, schedules, items, specials, screens, pictures, videos and fonts. Keep it on another computer or a USB stick. The edit key is not in it.
+
+To restore, choose the file. It shows what would change, and nothing happens until you pick one:
+
+- **Replace everything** makes this server like the backup, for a new or broken computer.
+- **Add what isn't here yet** brings decks, items and specials to another store. Nothing that is there changes: an item with the same code keeps its own price, and a deck that differs comes in as "Lunch (2)". Screens are left alone.
+
+Screens that already show something keep it until the next **Deploy**. **Undo it** goes back to how things were before the last restore.
+
 ### Animated sample
 
 This adds a deck named "Grill menu, animated" to the editor. It doesn't change what's on your screens.
@@ -202,6 +213,7 @@ node tests/e2e/shapes.mjs
 node tests/e2e/schedule.mjs
 node tests/e2e/specials.mjs
 node tests/e2e/week.mjs
+node tests/e2e/backup.mjs
 ```
 
-The last seven need a Debug build, Node, Playwright, ffmpeg and Chrome. Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`.
+The last eight need a Debug build, Node, Playwright, ffmpeg and Chrome. Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`.

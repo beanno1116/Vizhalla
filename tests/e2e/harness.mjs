@@ -31,6 +31,8 @@ export function setUp(port) {
     shot: name => join(shots, name),
     sample: name => readFileSync(join(root, 'samples', name), 'utf8'),
     startServer: (...more) => start('VideoBoard.Server', [`--Urls=${server}`, `--Board:DataDirectory=${work}/server`, '--Board:EditKey=e2e', ...more]),
+    /** A second store, with its own data. */
+    startOtherServer: offset => start('VideoBoard.Server', [`--Urls=http://127.0.0.1:${port + offset}`, `--Board:DataDirectory=${work}/other-server`, '--Board:EditKey=other']),
     startPlayer: (screen, offset, serverUrl = server) => start('VideoBoard.Player', [`--Urls=http://127.0.0.1:${port + offset}`, `--Player:ServerUrl=${serverUrl}`, `--Player:ScreenId=${screen}`, '--Player:PollSeconds=1', `--Player:DataDirectory=${work}/${screen}`]),
     launch: () => chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] }),
     /** Makes a short test clip and a picture. */

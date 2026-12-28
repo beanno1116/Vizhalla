@@ -1,4 +1,5 @@
 import { api, idFrom, isFont, isVideo, mediaUrl, upload } from './api.js';
+import { showBackup } from './backup.js';
 import { around, Canvas, round } from './canvas.js';
 import { askDialog, confirmDialog, h, openDialog } from './dom.js';
 import { fontStyle, loadFonts, uploadedFonts } from './fonts.js';
@@ -48,6 +49,7 @@ $('bar').append(deckPicker, deckName,
   h('button', { class: 'danger', onclick: guard(deleteDeck) }, 'Delete'),
   h('button', { title: 'Your items and their prices', onclick: guard(async () => { await store.save(); await showItems(redraw); }) }, 'Items'),
   h('button', { title: 'Daily specials and their prices', onclick: guard(openSpecials) }, 'Specials'),
+  h('button', { title: 'Save everything to a file, or bring it back', onclick: guard(openBackup) }, 'Backup'),
   undoButton, redoButton, status, h('span', { class: 'space' }), shape,
   h('button', { onclick: guard(preview) }, 'Preview'),
   h('button', { class: 'primary', onclick: guard(showScreens) }, 'Deploy'));
@@ -115,6 +117,14 @@ function redraw() {
   canvas.render();
   inspector.render();
   renderSlides(true);
+}
+
+async function openBackup() {
+  await store.save();
+  const before = JSON.stringify((await api('GET', 'backup')).data.canUndo);
+  await showBackup();
+  // The window can also be closed with Esc, so ask the server whether something was restored.
+  if (JSON.stringify((await api('GET', 'backup')).data.canUndo) !== before) location.reload();
 }
 
 async function openSpecials() {
