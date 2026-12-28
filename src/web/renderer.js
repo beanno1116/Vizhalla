@@ -51,6 +51,7 @@ export function renderElement(element, mediaUrl) {
     textShadow: isDressed(element) ? '' : textShadows(style),
     padding: style.padding == null ? '' : `${style.padding}cqmin`,
     borderRadius: isShape || style.radius == null ? '' : `${style.radius}cqmin`,
+    boxShadow: boxShadow(element),
     opacity: style.opacity ?? '',
     textAlign: ALIGN[style.align] ?? '',
     justifyContent: VERTICAL[style.verticalAlign] ?? '',
@@ -70,11 +71,25 @@ export function renderElement(element, mediaUrl) {
 
 // ---- Shadows, blended colors and inset letters
 
-/** The angle is clockwise from straight up, like that of a gradient. Sizes are percentages of the letter size. */
-function shadowPlace({ distance = 6, angle = 135 }) {
+/** The angle is clockwise from straight up, like that of a gradient. */
+function offset(distance, angle, unit) {
   const turn = angle * Math.PI / 180;
-  return `${(Math.sin(turn) * distance / 100).toFixed(4)}em ${(-Math.cos(turn) * distance / 100).toFixed(4)}em`;
+  return `${(Math.sin(turn) * distance).toFixed(4)}${unit} ${(-Math.cos(turn) * distance).toFixed(4)}${unit}`;
 }
+
+/** Sizes are percentages of the letter size. */
+const shadowPlace = ({ distance = 6, angle = 135 }) => offset(distance / 100, angle, 'em');
+
+/** The shadow of a box itself. Sizes are percentages of the screen's shorter side, like the rounding of its corners. */
+function boxShadow({ type, style }) {
+  const shadow = type === 'section' && style?.boxShadow;
+  if (!shadow) return '';
+  const { color = '#000000', distance = 1, angle = 135, blur = 2 } = shadow;
+  return `${offset(distance, angle, 'cqmin')} ${blur}cqmin ${color}`;
+}
+
+/** How far that shadow can stick out of the box. */
+const shadowReach = ({ style }) => style?.boxShadow ? `${(style.boxShadow.distance ?? 1) + (style.boxShadow.blur ?? 2)}cqmin` : '0px';
 
 function textShadows({ glow, textShadow: shadow }) {
   return [
@@ -397,17 +412,20 @@ export async function enter(stage, root, transition) {
 }
 
 // Frames without an end point finish at the item's normal look, whatever that is.
-// Distances use cqw and cqh, percentages of the stage, so items start just outside it.
+// Distances use cqw and cqh, percentages of the stage, so items start just outside it, with their shadow.
 const ENTRANCES = {
   fade: () => ({ frames: [start({ opacity: 0 })] }),
-  'from-left': e => ({ frames: [start({ transform: `translateX(${-(e.x + e.w)}cqw)` })] }),
-  'from-right': e => ({ frames: [start({ transform: `translateX(${100 - e.x}cqw)` })] }),
-  'from-top': e => ({ frames: [start({ transform: `translateY(${-(e.y + e.h)}cqh)` })] }),
-  'from-bottom': e => ({ frames: [start({ transform: `translateY(${100 - e.y}cqh)` })] }),
+  'from-left': e => ({ frames: [start({ transform: `translateX(calc(${-(e.x + e.w)}cqw - ${shadowReach(e)}))` })] }),
+  'from-right': e => ({ frames: [start({ transform: `translateX(calc(${100 - e.x}cqw + ${shadowReach(e)}))` })] }),
+  'from-top': e => ({ frames: [start({ transform: `translateY(calc(${-(e.y + e.h)}cqh - ${shadowReach(e)}))` })] }),
+  'from-bottom': e => ({ frames: [start({ transform: `translateY(calc(${100 - e.y}cqh + ${shadowReach(e)}))` })] }),
   zoom: () => ({ frames: [start({ transform: 'scale(0)', opacity: 0 })] }),
   bounce: () => ({ easing: 'ease-out', frames: [start({ transform: 'scale(0)' }), { transform: 'scale(1.15)', offset: 0.6 }, { transform: 'scale(0.94)', offset: 0.8 }] }),
-  // Leave room around the box, so a glow isn't cut off.
-  wipe: () => ({ easing: 'ease-in-out', frames: [{ clipPath: 'inset(-50% 150% -50% -50%)' }, { clipPath: 'inset(-50%)' }] }),
+  // Leave room around the box, so a glow or a shadow isn't cut off.
+  wipe: e => {
+    const room = `calc(-50% - ${shadowReach(e)})`;
+    return { easing: 'ease-in-out', frames: [{ clipPath: `inset(${room} calc(150% + ${shadowReach(e)}) ${room} ${room})` }, { clipPath: `inset(${room})` }] };
+  },
   spin: () => ({ frames: [start({ transform: 'rotate(-360deg) scale(0)', opacity: 0 })] }),
 };
 // One letter only comes from nearby. From the edge of the screen, they'd fly through the ones that are already there.

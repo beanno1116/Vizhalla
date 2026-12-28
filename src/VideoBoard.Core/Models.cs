@@ -252,6 +252,9 @@ public sealed record ElementStyle
 
     /// <summary>For "shape": degrees clockwise.</summary>
     public double? Rotate { get; init; }
+
+    /// <summary>For "section": a shadow behind the box.</summary>
+    public BoxShadow? BoxShadow { get; init; }
 }
 
 /// <summary>Distance and blur are percentages of the letter size. The angle is clockwise from straight up, so 135 is to the bottom right.</summary>
@@ -261,6 +264,15 @@ public sealed record TextShadow
     public double Distance { get; init; } = 6;
     public double Angle { get; init; } = 135;
     public double Blur { get; init; } = 6;
+}
+
+/// <summary>Like <see cref="TextShadow"/>, but distance and blur are percentages of the screen's shorter side.</summary>
+public sealed record BoxShadow
+{
+    public string Color { get; init; } = "#000000";
+    public double Distance { get; init; } = 1;
+    public double Angle { get; init; } = 135;
+    public double Blur { get; init; } = 2;
 }
 
 public sealed record Screen
