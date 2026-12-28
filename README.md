@@ -235,7 +235,12 @@ GitHub runs all of these on every pull request to `master`, on Linux and the fir
 
 <!-- coverage -->
 
-The first merge fills this in.
+| C# code | Lines tested | Branches tested |
+| --- | --- | --- |
+| `VideoBoard.Core` | 89% | 77% |
+| `VideoBoard.Player` | 44% | 43% |
+| `VideoBoard.Server` | 96% | 84% |
+| **All** | 88% | 79% |
 
 <!-- /coverage -->
 
