@@ -263,7 +263,7 @@ GitHub runs all of these on every pull request to `master`, on Linux and the fir
 
 | C# code | Lines tested | Branches tested |
 | --- | --- | --- |
-| `VideoBoard.Core` | 89% | 78% |
+| `VideoBoard.Core` | 89% | 79% |
 | `VideoBoard.Player` | 44% | 43% |
 | `VideoBoard.Server` | 96% | 81% |
 | **All** | 88% | 78% |
