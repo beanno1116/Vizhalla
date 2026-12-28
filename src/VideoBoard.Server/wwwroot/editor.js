@@ -2,8 +2,9 @@ import { api, idFrom, isFont, isVideo, mediaUrl, upload } from './api.js';
 import { showBackup } from './backup.js';
 import { around, Canvas, round } from './canvas.js';
 import { askDialog, confirmDialog, h, openDialog } from './dom.js';
+import { recoverDeck, undoDeploy } from './earlier.js';
 import { fontStyle, loadFonts, uploadedFonts } from './fonts.js';
-import { chooseItem, fillSlide, findItem, loadItems, setPicture, showItems } from './items.js';
+import { chooseItem, fillSlide, findItem, loadItems, setPicture, showItems, storeNow } from './items.js';
 import { hasLetters, Inspector } from './inspector.js';
 import { chooseMedia } from './media.js';
 import { enter, renderSlide, whenReady } from './renderer.js';
@@ -91,9 +92,18 @@ async function addDeck(name, deck) {
 }
 
 async function newDeck() {
-  const deck = await chooseNewDeck({ blank: blankDeck, taken: decks.map(d => d.name), upright: shapeOf(store.deck) === '9:16' });
-  if (deck) await addDeck(deck.name, deck);
+  const deck = await chooseNewDeck({ blank: blankDeck, taken: decks.map(d => d.name), upright: shapeOf(store.deck) === '9:16', recover: await recovering() });
+  if (deck) await openNew(deck);
 }
+
+/** How to bring back a deleted deck from the window for a new one. Undefined if there are none. */
+async function recovering() {
+  const deleted = (await api('GET', 'deleted-decks')).data;
+  if (deleted.length) return { count: deleted.length, choose: () => recoverDeck(deleted) };
+}
+
+/** @param deck a new one, or { recovered } with the id of one that was brought back */
+const openNew = deck => deck.recovered ? openDeck(deck.recovered) : addDeck(deck.name, deck);
 
 async function copyDeck() {
   const name = await askDialog('Copy this deck', 'Name for the copy', 'Copy', { value: `${store.deck.name} copy` });
@@ -101,7 +111,7 @@ async function copyDeck() {
 }
 
 async function deleteDeck() {
-  if (!await confirmDialog('Delete this deck?', `"${store.deck.name}" can't be brought back.`, 'Delete')) return;
+  if (!await confirmDialog('Delete this deck?', `You can bring "${store.deck.name}" back for 90 days, with Deleted decks in the New window.`, 'Delete')) return;
   await store.save().catch(() => {});
   await api('DELETE', `decks/${store.deckId}`);
   store.close();
@@ -117,8 +127,8 @@ async function openFirst() {
   if (id) { await openDeck(id); return; }
   const first = 'My first board';
   // The editor can't do anything without a deck, so closing the window also makes one.
-  const deck = await chooseNewDeck({ title: 'Make your first deck', message: 'A deck is a set of slides that plays in a loop. Start with a blank one, or with a template that you make your own.', name: first, blank: blankDeck, taken: [] }) ?? blankDeck(first);
-  await addDeck(deck.name, deck);
+  const deck = await chooseNewDeck({ title: 'Make your first deck', message: 'A deck is a set of slides that plays in a loop. Start with a blank one, or with a template that you make your own.', name: first, blank: blankDeck, taken: [], recover: await recovering() }) ?? blankDeck(first);
+  await openNew(deck);
 }
 
 // ---- Adding items
@@ -752,7 +762,16 @@ async function showScreens() {
         await refresh();
       }) }, name, h('button', {}, 'Add')),
       note,
-      h('div', { class: 'actions' }, h('span', { class: 'quiet version' }, `Board server ${version}`), h('button', { onclick: () => close() }, 'Close'), deploy),
+      h('div', { class: 'actions' }, h('span', { class: 'quiet version' }, `Board server ${version}`),
+        h('button', { title: 'Put the slides from before a deploy back on the screens', onclick: attempt(async () => {
+          note.textContent = '';
+          const names = await undoDeploy({ addDeck, preview: (source, name) => { const { date, minutes } = storeNow(); return previewAt(source, name, new Date(Date.parse(`${date}T00:00Z`) + minutes * 60_000).toISOString().slice(0, 16)); } });
+          // It may have put decks in the editor, or given screens their old deck back.
+          // With nothing chosen, a habitual press on Deploy can't send the mistake again.
+          if (names) chosen.clear();
+          await refresh();
+          if (names) note.textContent = `${names.join(', ')} ${names.length === 1 ? 'goes' : 'go'} back to the earlier slides. The list shows when ${names.length === 1 ? "it's" : "they're"} there. To take this back, press Undo a deploy again.`;
+        }) }, 'Undo a deploy'), h('button', { onclick: () => close() }, 'Close'), deploy),
     ];
   });
   clearTimeout(timer);

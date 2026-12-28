@@ -56,7 +56,10 @@ public sealed class NightlyBackup : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         // So that a server that is off every night still knows, after a restart, that it missed one.
-        await SaveAsync(_state);
+        // Waits its turn, or it could undo settings that someone saves at that very moment.
+        await _one.WaitAsync(stoppingToken);
+        try { await SaveAsync(_state); }
+        finally { _one.Release(); }
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
         try
         {

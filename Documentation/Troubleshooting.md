@@ -14,12 +14,14 @@ Find what you see, and try the steps in order. Steps on the server need a Window
 - [A heading looks plain on the TV](#a-heading-looks-plain-on-the-tv)
 - [The shadow of a box doesn't show](#the-shadow-of-a-box-doesnt-show)
 - [A video doesn't play or stutters](#a-video-doesnt-play-or-stutters)
+- [The wrong slides were deployed](#the-wrong-slides-were-deployed)
 
 **The editor**
 - [The editor doesn't open](#the-editor-doesnt-open)
 - [The edit key is lost or doesn't work](#the-edit-key-is-lost-or-doesnt-work)
 - [The edit key must change](#the-edit-key-must-change)
 - [A template doesn't look right](#a-template-doesnt-look-right)
+- [A deck is gone](#a-deck-is-gone)
 - [Backup failed](#backup-failed)
 - [Messages in the editor](#messages-in-the-editor)
 
@@ -144,6 +146,18 @@ If only the TV doesn't show it:
 2. Use 1920 × 1080 or smaller, and keep the file as small as you can.
 3. Videos always play without sound. That's normal.
 
+### The wrong slides were deployed
+
+Press **Deploy**, then **Undo a deploy**, and go back on the screens that are wrong. See the [user guide](User-Guide.md#undo-a-deploy).
+
+| What you see | What to do |
+| --- | --- |
+| **There is nothing to go back to yet** | Earlier slides are kept from version 1.1.3 on, starting with your first deploy after the update. For older ones, restore a [backup](User-Guide.md#make-a-backup). |
+| **(a file in it was deleted)** behind the slides, or **… can't go back to this deploy** | A picture, video or font on them was deleted from the editor. Choose others. |
+| **… item '…' doesn't exist** | The earlier slides show an item that was deleted. Add it to the item list again with that code, or choose other slides. |
+| The mistake is back after the next deploy | Going back doesn't change the decks in the editor. Correct the deck, or use **Copy to the editor** and give the screen that copy. |
+| The prices aren't those of then | Items from the item list always show the prices of now. Change them under **Items**. |
+
 ---
 
 ## The editor
@@ -179,6 +193,12 @@ For example, because someone who knew it left. On the server, run the setup prog
 | A long name runs into the line below | Make the text smaller, or shorten the name in **Items** |
 | A price didn't change with the item list | The line isn't linked. Click it and press **Link to an item**. |
 | The TV shows example prices or an example web address | Change them in the editor, and deploy again |
+
+### A deck is gone
+
+Press **New**, then **Deleted decks** at the bottom left. A deck stays there for 90 days after it was deleted. See the [user guide](User-Guide.md#bring-back-a-deleted-deck).
+
+If it isn't there, a restore may have replaced it. Press **Backup**, and use **Undo it** or look at a nightly backup.
 
 ### Backup failed
 

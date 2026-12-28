@@ -10,6 +10,8 @@ For the people in the store who make the slides and keep the prices up to date.
 - [Dress up a heading](#dress-up-a-heading)
 - [Give a box a shadow](#give-a-box-a-shadow)
 - [Put it on the screens](#put-it-on-the-screens)
+- [Undo a deploy](#undo-a-deploy)
+- [Bring back a deleted deck](#bring-back-a-deleted-deck)
 - [Items and prices](#items-and-prices)
 - [Sold out](#sold-out)
 - [Sales](#sales)
@@ -119,7 +121,7 @@ Every template also comes in an upright version, with the same slides in a layou
 - Ctrl+click selects several things at once, to move or change them together. **Lock together** keeps them together from then on.
 - **Duplicate** puts a copy right below, which is handy for menu lines.
 - Under **Animation** you choose how something appears, and whether it keeps moving. Used sparingly it draws attention.
-- **Undo** goes back a step, as often as you like until you close the page or open another deck.
+- **Undo** goes back a step, as often as you like until you close the page or open another deck. It only changes the editor. For the TVs, see [Undo a deploy](#undo-a-deploy).
 - **Preview** plays the whole deck full screen. Press Esc to go back.
 
 To start a whole new set of slides, press **New** in the top row, and choose **Blank** or a [template](#start-from-a-template). **Copy** makes a copy of the deck you have open.
@@ -212,6 +214,39 @@ To get the looks in the picture above:
 | **Online, nothing deployed yet** | The player is on and waits for its first deck |
 
 Below the status is the version of the player. A red line that says to update it is for your technician. The TV keeps playing in the meantime.
+
+## Undo a deploy
+
+Deployed too early, or the wrong deck? Put the slides from before back on the TVs.
+
+1. Press **Deploy**, then **Undo a deploy**.
+2. The screens of your last deploy are already checked, each with the slides it showed before that. Uncheck a screen that should stay as it is, or choose slides from longer ago under **Go back to**.
+3. Press **Preview** if you want to see them first.
+4. Press **Go back on … screens**. The TVs that are on change within a few seconds.
+
+![The window to undo a deploy](images/undo-deploy.png)
+
+**What changes, and what doesn't:**
+
+- **Prices stay current.** Items from your item list show the prices, specials and sold out marks of now, not those of then. Prices that were typed on a slide come back as they were.
+- **Your decks in the editor don't change.** They still have your latest work, and the mistake too. Correct it before you deploy again.
+- If you had given a screen the wrong deck or schedule, it gets its earlier one back.
+- Changed your mind? Press **Undo a deploy** again. The slides you just took off are the first in the list.
+
+**To work on the earlier slides,** press **Copy to the editor** in the same window. It makes a new deck of them, named after the day they were deployed. The TV stays as it is.
+
+The last 10 different sets of slides are kept for each screen. Updating prices, turning on **Sold out** and deploying the same slides again don't count. If you delete a picture or video from the editor, slides with it can no longer be put back. The question before you delete it says so.
+
+## Bring back a deleted deck
+
+A deck stays for 90 days after you delete it.
+
+1. Press **New** in the top row, then **Deleted decks** at the bottom left. The button is only there if there are any.
+2. Press **Bring back** next to the deck. It opens right away.
+
+![The deleted decks](images/deleted-decks.png)
+
+If another deck has the same name by now, the one that comes back is called "Lunch (2)". A deck that was deleted before version 1.1.3 isn't in the list. Look for it in a [backup](#make-a-backup).
 
 ## Items and prices
 
@@ -354,6 +389,8 @@ If the computer is off at that time, the backup is made once it's on again. If i
 ![The Backup window](images/backup.png)
 
 **To restore,** choose the file in the same window, or pick a nightly backup from the list and press **Look at this one**. You see what would change before anything happens. **Undo it** goes back to how things were before the last restore.
+
+The slides for [Undo a deploy](#undo-a-deploy) and the deleted decks are only on the server itself, not in a backup.
 
 ## Keyboard shortcuts
 

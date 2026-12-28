@@ -27,7 +27,7 @@ public sealed partial class BoardStore
         _timeZone = timeZone;
         _root = root;
         _json = json;
-        foreach (var folder in new[] { "decks", "screens", "releases", "media", "media-info" })
+        foreach (var folder in new[] { "decks", "screens", "releases", "media", "media-info", DeletedFolder })
             Directory.CreateDirectory(Path.Combine(root, folder));
         foreach (var leftover in Directory.GetFiles(Path.Combine(root, "media"), "*.upload"))
             File.Delete(leftover);
@@ -74,6 +74,7 @@ public sealed partial class BoardStore
         {
             var users = (await ListScreensAsync()).Where(s => s.DeckIds().Contains(id)).Select(s => s.Name).ToList();
             if (users.Count > 0) throw new BoardException(409, $"This deck is used by {string.Join(", ", users)}.");
+            await KeepDeletedAsync(id);
             File.Delete(PathFor("decks", id));
         });
     }
@@ -120,6 +121,8 @@ public sealed partial class BoardStore
         {
             File.Delete(PathFor("screens", id));
             File.Delete(PathFor("releases", id));
+            var earlier = Path.Combine(_root, EarlierFolder(id));
+            if (Directory.Exists(earlier)) Directory.Delete(earlier, recursive: true);
             return Task.CompletedTask;
         });
     }
@@ -158,7 +161,7 @@ public sealed partial class BoardStore
             }
 
             if (errors.Count > 0) throw new BoardException(400, [.. errors.Distinct()]);
-            foreach (var release in releases) await WriteAsync(PathFor("releases", release.ScreenId), release);
+            await PublishAsync(releases);
         });
         return releases;
     }

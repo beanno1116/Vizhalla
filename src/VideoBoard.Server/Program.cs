@@ -122,6 +122,8 @@ edit.MapPut("/decks/{id}", async (string id, Deck deck, BoardStore store, HttpCo
     return Results.NoContent();
 });
 edit.MapDelete("/decks/{id}", async (string id, BoardStore store) => { await store.DeleteDeckAsync(id); return Results.NoContent(); });
+edit.MapGet("/deleted-decks", (BoardStore store) => store.ListDeletedDecksAsync());
+edit.MapPost("/deleted-decks/{id}", (string id, BoardStore store) => store.RecoverDeckAsync(id));
 edit.MapGet("/screens", async (BoardStore store) =>
 {
     var result = new List<object>();
@@ -154,6 +156,8 @@ edit.MapDelete("/screens/{id}", async (string id, BoardStore store) =>
 });
 edit.MapGet("/media", (BoardStore store) => store.ListMediaAsync());
 edit.MapDelete("/media/{id}", async (string id, BoardStore store) => { await store.DeleteMediaAsync(id); return Results.NoContent(); });
+// Earlier slides and deleted decks don't stop that, but the editor tells which can't be brought back afterwards.
+edit.MapGet("/media/{id}/lost", (string id, BoardStore store) => store.LostWithoutAsync(id));
 edit.MapPost("/media", async (HttpContext context, BoardStore store, IConfiguration config) =>
 {
     var limit = context.Features.Get<IHttpMaxRequestBodySizeFeature>();
@@ -198,6 +202,10 @@ edit.MapPost("/restore", async (HttpContext context, BoardStore store) =>
 edit.MapPost("/restore/undo", (BoardStore store) => store.UndoRestoreAsync());
 edit.MapPost("/restore/{id}", (string id, BoardStore store, bool replace = false) => store.RestoreAsync(id, replace));
 edit.MapPost("/deploy", async (DeployRequest request, BoardStore store) => Changed(await store.DeployAsync(request.Screens)));
+// What screens showed before, and the way back to it.
+edit.MapGet("/earlier-deploys", (BoardStore store) => store.ListDeploysAsync());
+edit.MapGet("/earlier-deploys/{screen}/{id}", async (string screen, string id, BoardStore store) => await store.GetEarlierDeployAsync(screen, id) is { } slides ? Results.Ok(slides) : Results.NotFound());
+edit.MapPost("/earlier-deploys", async (GoBackRequest request, BoardStore store) => Changed(await store.GoBackAsync(request.Screens ?? [])));
 
 app.Run();
 
@@ -222,6 +230,8 @@ static string EditKey(string? configured, string dataDirectory, ILogger log)
 
 /// <param name="Screens">Which screens to update. Leave out to update every screen that has a deck.</param>
 internal sealed record DeployRequest(List<string>? Screens = null);
+/// <param name="Screens">The id of an earlier deploy for each screen.</param>
+internal sealed record GoBackRequest(Dictionary<string, string>? Screens = null);
 internal sealed record SoldOutRequest(bool SoldOut);
 /// <param name="Version">Of the slides it plays.</param>
 /// <param name="PlayerVersion">Of the program itself. Null for players from before they told.</param>

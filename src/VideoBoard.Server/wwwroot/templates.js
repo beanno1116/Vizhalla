@@ -33,8 +33,9 @@ const picture = slide => h('div', { class: 'stage', 'aria-hidden': 'true' }, ren
  * Asks for a name and what to start with. Resolves with the new deck, or null.
  * @param blank makes an empty deck  @param taken the names of the other decks
  * @param upright starts with decks for upright screens
+ * @param recover how many deleted decks there are, and `choose` to pick one. The result is then { recovered: id }.
  */
-export async function chooseNewDeck({ title = 'New deck', message, name = '', blank, taken, upright = false }) {
+export async function chooseNewDeck({ title = 'New deck', message, name = '', blank, taken, upright = false, recover }) {
   const choices = [
     { label: 'Blank', about: 'One empty slide, to make your own', wide: blank(''), tall: { ...blank(''), screenShape: '9:16' } },
     ...await Promise.all(TEMPLATES.map(async ([id, label, about]) => {
@@ -77,7 +78,10 @@ export async function chooseNewDeck({ title = 'New deck', message, name = '', bl
       cards,
       about,
       slides,
-      h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => close() }, 'Cancel'), h('button', { class: 'primary' }, 'Create')));
+      h('div', { class: 'actions' },
+        recover && h('button', { type: 'button', onclick: async () => { const id = await recover.choose(); if (id) close({ recovered: id }); } }, `Deleted decks (${recover.count})`),
+        h('span', { class: 'space' }),
+        h('button', { type: 'button', onclick: () => close() }, 'Cancel'), h('button', { class: 'primary' }, 'Create')));
     draw();
     return form;
   });

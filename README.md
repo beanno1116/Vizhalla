@@ -96,6 +96,18 @@ Open <http://localhost:5210> for the front menu and <http://localhost:5211> for 
 
 A template is an ordinary deck in `src/VideoBoard.Server/wwwroot/template-{name}.json`, with `template-{name}-upright.json` for upright screens, listed in `templates.js`. To make or change one, design it in the editor without uploads and links to items, and save what `GET /api/decks/{deck}` returns as that file. Then build the server again.
 
+### Undo a deploy, and deleted decks
+
+**Undo a deploy**, in the **Deploy** window, puts earlier slides back on the screens you choose.
+
+- The server keeps the last 10 different sets of slides for each screen, with their schedule. Deploying the same slides again, updating prices and the sold out switch don't add one.
+- Going back publishes a new release from the earlier decks with the items, specials and sold out marks of now. It checks every screen first, like a deploy.
+- The decks in the editor don't change. A screen gets its earlier deck and schedule back, unless someone chose others since the last deploy, or one of those decks was deleted. **Copy to the editor** makes new decks of the earlier slides.
+- A deleted deck is kept for 90 days, under **Deleted decks** in the **New** window.
+- Both are small files, in `earlier-deploys` and `deleted-decks` in the data folder. They refer to pictures and videos and don't copy them, so they take hardly any room. They don't stop anyone from deleting an upload either. The editor first says what can't be brought back without it.
+- They aren't in a backup, and restoring one leaves them alone. Removing a screen also removes its earlier slides.
+- A script can use `GET /api/earlier-deploys`, and `POST /api/earlier-deploys` with `{"screens": {"front": "ID"}}`. For decks, `GET /api/deleted-decks` and `POST /api/deleted-decks/{id}`.
+
 ### Items and prices
 
 Press **Items** to keep a list of what the store sells: code, name, category, price, sale price, size and description.
@@ -275,6 +287,7 @@ v1.0.2 - Add shadow option for the box element
 v1.1.0 - Add a sold out switch for items. Players need this version to show "Sold out".
 v1.1.1 - Add starter templates for new decks. Only the server changes.
 v1.1.2 - Add templates for upright screens. A deck remembers the shape of its screens. Only the server changes.
+v1.1.3 - Undo a deploy and bring back deleted decks. Only the server changes.
 
 ## Tests
 
@@ -292,9 +305,10 @@ node tests/e2e/pictures.mjs
 node tests/e2e/lettering.mjs
 node tests/e2e/sold-out.mjs
 node tests/e2e/templates.mjs
+node tests/e2e/earlier.mjs
 ```
 
-The last twelve need a Debug build, Node, Playwright, ffmpeg and Chrome. Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`.
+The last thirteen need a Debug build, Node, Playwright, ffmpeg and Chrome. Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`.
 
 GitHub runs all of these on every pull request to `master`, on Linux and the first one also on Windows. After a merge it updates this table:
 

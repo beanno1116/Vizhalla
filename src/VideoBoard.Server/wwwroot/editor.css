@@ -157,6 +157,9 @@ dialog input[type=search] { min-width: 280px; }
 .rules .when .pair { grid-template-columns: 1fr 1fr; }
 .screens td > div > button { margin-top: 5px; }
 dialog .actions .space { flex: 1; }
+.earlier select { max-width: 360px; }
+.earlier td { vertical-align: top; }
+.earlier-buttons { margin-top: 5px; }
 .week { width: min(820px, 88vw); max-height: 56vh; overflow-y: auto; }
 .week section { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: start; padding: 8px 0; border-top: 1px solid var(--line); }
 .week h2 { margin: 6px 0 0; }
