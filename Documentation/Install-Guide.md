@@ -175,6 +175,7 @@ Until you deploy to it, the TV says which screen it is:
 - [ ] Restart the server computer. The editor works again without anyone signing in to Windows.
 - [ ] In the editor, press **Backup**, then **Download a backup**. Store the file somewhere else than on the server.
 - [ ] In the same window, under **Every night**, enter a folder on a USB drive that stays in the server, such as `E:\Backups`, and press **Save and make one now**. Without this, the nightly backups are on the server's own disk only.
+- [ ] Does the store want an email when a TV goes offline? In the editor, press **Alerts**, fill it in and press **Save and send a test**. See the [user guide](User-Guide.md#get-an-email-when-a-tv-goes-offline).
 - [ ] The store has the editor's address, the edit key and the [User guide](User-Guide.md).
 
 ## Updating
@@ -197,7 +198,7 @@ You need a backup file from the old server. If the old one still works, make a n
 1. If the old computer still runs the board server, turn it off or remove the server from it. Otherwise two computers want the same address.
 2. Install the server on the new computer, as in step 1. It gets a **new edit key**, because the key isn't in the backup. Choose **Use my own key** if the store wants to keep the old one.
 3. In the editor press **Backup**, choose the backup file and pick **Replace everything**.
-   Set the folder for the nightly backups again under **Every night**. That setting isn't in the backup.
+   Set the folder for the nightly backups again under **Every night**, and the emails under **Alerts**. Those settings aren't in the backup.
 4. In the router, give the new computer the address that the old one had. The players then find it by themselves.
 
    If that isn't possible, enter the new address on each player. On a Windows computer run `VideoBoardPlayerSetup.exe` again, and on a Pi `sudo bash videoboard-player/install.sh`.

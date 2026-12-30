@@ -19,6 +19,7 @@ For the people in the store who make the slides and keep the prices up to date.
 - [Pictures and videos](#pictures-and-videos)
 - [Show things at certain times](#show-things-at-certain-times)
 - [Make a backup](#make-a-backup)
+- [Get an email when a TV goes offline](#get-an-email-when-a-tv-goes-offline)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 
 ## The basics
@@ -48,7 +49,7 @@ Anyone with the edit key can change the screens, so only share it with people wh
 
 ![The editor](images/editor.jpg)
 
-- **Top row:** choose a deck, change its name, and open **Items**, **Specials** and **Backup**. **Preview** and **Deploy** are at the right.
+- **Top row:** choose a deck, change its name, and open **Items**, **Specials**, **Backup** and **Alerts**. **Preview** and **Deploy** are at the right.
 - **Left:** the slides in this deck. Drag them to change their order. The small buttons below a slide move, copy or delete it.
 - **Second row:** everything you can add to a slide.
 - **Middle:** the slide you're working on.
@@ -391,6 +392,43 @@ If the computer is off at that time, the backup is made once it's on again. If i
 **To restore,** choose the file in the same window, or pick a nightly backup from the list and press **Look at this one**. You see what would change before anything happens. **Undo it** goes back to how things were before the last restore.
 
 The slides for [Undo a deploy](#undo-a-deploy) and the deleted decks are only on the server itself, not in a backup.
+
+## Get an email when a TV goes offline
+
+The board server can send an email when it doesn't hear from a TV's player for a while. This is off until you set it up.
+
+**You need a mail account that may send email from a program.** Ask your mail service for the name of its mail server, the port, and whether you need an **app password**. An account just for the board is best.
+
+1. Press **Alerts** in the top row.
+2. Check **Send an email when a screen goes offline**.
+3. Enter who gets it under **Send to**. Put a comma between two addresses.
+4. Under **When the screens should be on**, choose the days and hours that every TV is normally on.
+5. Fill in the mail account, and press **Save and send a test**. Look in the spam folder too.
+
+![The settings for the emails](images/alerts.png)
+
+| Setting | What it does |
+| --- | --- |
+| **After, min** | How long a TV must be offline before there is an email. It starts at 10 minutes, so a restart doesn't cause one. |
+| **Store name** | What the emails call your store. Without it they use the name of the computer. |
+| **When the screens should be on** | There are no emails outside these times. It starts at every day from 9 to 5. No days picked means every day, and empty times mean the whole day. |
+| **Security** and **Port** | Usually **STARTTLS** with 587, or **SSL/TLS** with 465 |
+| **From address** | Only needed if it's different from the user name |
+
+**When you get one:**
+
+- **You turn the TVs off at night?** That gives no email, as long as it's outside those times. A TV that is still off after opening does give one.
+- TVs that go off together are in one email. If it's all of them, the email says to check the power and the network first.
+- There is one email for each time that a TV goes offline. The next one only comes after it has been back on for a while.
+- A TV that never had a working player gives no email.
+
+**When you don't:**
+
+- The board server notices that a **player** is off or has no network. It can't see that only the TV itself is off, or on another HDMI input.
+- If the board server's own computer is off, or the store has no internet, it can't send anything. It tries again when the internet is back.
+- If an email can't be sent, the button in the top row turns into a red **Email failed**. Press it to see why, or see [Troubleshooting](Troubleshooting.md#email-failed).
+
+These settings are only on the server itself, not in a backup.
 
 ## Keyboard shortcuts
 

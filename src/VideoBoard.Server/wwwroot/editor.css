@@ -19,7 +19,7 @@ p { margin: 0 0 10px; }
 #bar { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
 #bar .space { flex: 1; }
 #deck-name { width: 200px; }
-#status { font-size: 12px; color: var(--quiet); max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#status { min-width: 52px; font-size: 12px; color: var(--quiet); max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #status.bad { color: var(--bad); }
 
 body.no-slides { --slides: 0px; }
@@ -143,6 +143,9 @@ dialog input[type=search] { min-width: 280px; }
 .import-report ul { margin: 0; padding-left: 18px; }
 .import-report h2.bad { color: var(--bad); }
 .nightly { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.alerts { width: min(520px, 84vw); }
+.alerts .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.alerts .two .field:last-child { grid-template-columns: 34px minmax(0, 1fr); }
 .days { display: flex; gap: 4px; margin-bottom: 8px; }
 .day { flex: 1; position: relative; text-align: center; cursor: pointer; }
 .day input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }

@@ -10,7 +10,7 @@ This will software that can be used to display visuals on a screen at a store fo
 
 ##### Where it stands
 
-Last updated 2026-12-28. The current version is 1.1.3.
+Last updated 2026-12-28. The current version is 1.1.4.
 
 The video board works from start to finish: a technician installs the server and the players with setup programs, the store makes slides and prices in the editor, and the TVs follow by themselves. What's left before selling it is mainly licensing.
 
@@ -22,6 +22,7 @@ The video board works from start to finish: a technician installs the server and
 | Sold out switch | Built, not tried on the test PC yet. Players need version 1.1.0. |
 | Starter templates, wide and upright | Built, not tried on the test PC yet. Only the server needs version 1.1.2. |
 | Undo a deploy, and bring back deleted decks | Built, not tried on the test PC yet. Only the server needs version 1.1.3. |
+| Email when a TV goes offline | Built, not tried on the test PC or with a real mail service yet. Only the server needs version 1.1.4. |
 | Upright TVs | Built, not tried on a real upright TV yet |
 | Scheduling | Done |
 | Backup and restore | Done, tried on the test PC |
@@ -87,6 +88,8 @@ Added along the way:
 - [x] A backup every night by itself, with a choice of time, folder and how many to keep. The editor shows it when one fails.
 
 - [x] Undo a deploy: the slides from before go back on the TVs, with the prices of now. Deleted decks can be brought back for 90 days.
+
+- [x] An email when a TV goes offline during store hours, through the store's own mail account
 
 - [x] One version number for the server, players and setup programs. The editor says which player needs an update.
 

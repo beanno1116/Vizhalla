@@ -1,8 +1,8 @@
 import { h, openDialog } from './dom.js';
 import { DAYS, describeWhen } from './schedule.js';
 
-/** Controls for when something shows. Calls `change` with the new value after every edit. */
-export function whenEditor(value, change) {
+/** Controls for when something shows. Calls `change` with the new value after every edit. @param dates false leaves out the first and last day */
+export function whenEditor(value, change, { dates = true } = {}) {
   const when = structuredClone(value ?? {});
   const summary = h('p', { class: 'quiet when-summary', role: 'status' });
   const describe = () => { summary.textContent = describeWhen(when); };
@@ -21,7 +21,7 @@ export function whenEditor(value, change) {
   return h('div', { class: 'when' },
     h('div', { class: 'days', role: 'group', 'aria-label': 'Days', title: 'None picked means every day' }, days),
     h('div', { class: 'pair' }, box('From', 'from', 'time'), box('To', 'to', 'time')),
-    box('First day', 'startDate', 'date'), box('Last day', 'endDate', 'date'),
+    dates && box('First day', 'startDate', 'date'), dates && box('Last day', 'endDate', 'date'),
     summary);
 }
 

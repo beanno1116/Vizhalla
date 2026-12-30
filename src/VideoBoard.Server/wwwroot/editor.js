@@ -1,3 +1,4 @@
+import { showAlerts } from './alerts.js';
 import { api, idFrom, isFont, isVideo, mediaUrl, upload } from './api.js';
 import { showBackup } from './backup.js';
 import { around, Canvas, round } from './canvas.js';
@@ -51,13 +52,14 @@ const undoButton = h('button', { title: 'Undo (Ctrl+Z)', onclick: () => store.un
 const redoButton = h('button', { title: 'Redo (Ctrl+Y)', onclick: () => store.redo() }, 'Redo');
 const shape = h('select', { 'aria-label': 'Screen shape', title: 'The screens this deck is made for', onchange: () => store.change(deck => { if (shape.value === SCREEN_SHAPES[0][0]) delete deck.screenShape; else deck.screenShape = shape.value; }) }, SCREEN_SHAPES.map(([value, name]) => h('option', { value }, name)));
 const backupButton = h('button', { onclick: guard(openBackup) });
+const alertsButton = h('button', { onclick: guard(() => showAlerts(showAlertsProblem)) });
 $('bar').append(deckPicker, deckName,
   h('button', { onclick: guard(newDeck) }, 'New'),
   h('button', { onclick: guard(copyDeck) }, 'Copy'),
   h('button', { class: 'danger', onclick: guard(deleteDeck) }, 'Delete'),
   h('button', { title: 'Your items and their prices', onclick: guard(async () => { await store.save(); await showItems(redraw); }) }, 'Items'),
   h('button', { title: 'Daily specials and their prices', onclick: guard(openSpecials) }, 'Specials'),
-  backupButton,
+  backupButton, alertsButton,
   undoButton, redoButton, status, h('span', { class: 'space' }), shape,
   h('button', { onclick: guard(preview) }, 'Preview'),
   h('button', { class: 'primary', onclick: guard(showScreens) }, 'Deploy'));
@@ -147,10 +149,20 @@ function showBackupProblem({ problem }) {
   backupButton.title = problem ?? 'Save everything to a file, or bring it back';
 }
 showBackupProblem({});
-async function watchBackup() {
+/** The same for the emails about screens that are offline. */
+function showAlertsProblem({ problem }) {
+  alertsButton.className = problem ? 'danger' : '';
+  alertsButton.textContent = problem ? 'Email failed' : 'Alerts';
+  alertsButton.title = problem ?? 'Get an email when a screen goes offline';
+}
+showAlertsProblem({});
+async function watchProblems() {
   // Without a server there are other signs of that.
-  try { showBackupProblem((await api('GET', 'nightly-backup')).data); } catch { /* the next try may work */ }
-  setTimeout(watchBackup, 5 * 60000);
+  try {
+    showBackupProblem((await api('GET', 'nightly-backup')).data);
+    showAlertsProblem((await api('GET', 'alerts')).data);
+  } catch { /* the next try may work */ }
+  setTimeout(watchProblems, 5 * 60000);
 }
 
 async function openBackup() {
@@ -812,4 +824,4 @@ store.addEventListener('conflict', guard(async () => {
 window.addEventListener('beforeunload', event => { if (store.dirty) event.preventDefault(); });
 
 showShape();
-guard(openFirst)().then(watchBackup);
+guard(openFirst)().then(watchProblems);

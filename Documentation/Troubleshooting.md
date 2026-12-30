@@ -23,6 +23,8 @@ Find what you see, and try the steps in order. Steps on the server need a Window
 - [A template doesn't look right](#a-template-doesnt-look-right)
 - [A deck is gone](#a-deck-is-gone)
 - [Backup failed](#backup-failed)
+- [Email failed](#email-failed)
+- [An email about a TV is wrong, or didn't come](#an-email-about-a-tv-is-wrong-or-didnt-come)
 - [Messages in the editor](#messages-in-the-editor)
 
 **Installing and network**
@@ -211,6 +213,31 @@ The button says this when the last nightly backup didn't work. Press it to see t
 | It can't use a folder on another computer | Is that computer on? The board server has no user name or password, so this only works when both computers are in the same Windows domain. Give the server's computer, such as `STORE\BOARDSERVER$`, the right to change files, both under Sharing and under Security. Without a domain, use a USB drive. |
 | There isn't enough room | Lower **Keep the last**, delete old files there, or use a larger drive. Each backup has all your pictures and videos in it. On its own disk the server always leaves 1 GB free. |
 | Older ones can't be deleted | Delete the oldest `video-board-nightly` files there yourself, and check the rights as above. |
+
+### Email failed
+
+The button says this when the last email about an offline TV didn't go out, or a test didn't. Press it to see the reason. The board server tries again by itself, first after 5 minutes and later every hour. After you fix it, press **Save and send a test** to check.
+
+| What it says | What to do |
+| --- | --- |
+| It doesn't accept this user name and password | Many mail services refuse the password you sign in with, and want an **app password** that you make in the settings of the account. Some, often with Microsoft accounts, don't allow passwords from programs at all, or only after their administrator turns it on. Use an account at another mail service then. |
+| There is no secure connection, it broke off the connection, or it doesn't work this way | **Security** and **Port** don't belong together. Try **STARTTLS** with 587, and then **SSL/TLS** with 465. |
+| The board server can't find it | Check the name of the mail server for a typing mistake. Then check that the server's computer has internet. |
+| It doesn't answer | Check the port. A firewall, a virus scanner or the internet provider may also block email from this computer. |
+| It doesn't let this account send from … | Leave **From address** empty, or enter the address of the account itself |
+| It doesn't accept … The others got the email. | Correct that address under **Send to** |
+| The password was saved on another computer | The data folder was copied to this computer. Enter the password again. |
+| Enter the password again, when you save | You changed the mail server, port, security or user name. The saved password is only used where you entered it for. |
+
+### An email about a TV is wrong, or didn't come
+
+| What you see | Usual cause |
+| --- | --- |
+| An email every evening or every morning | The TVs are turned off before **To**, or on after **From**. Change the times under **Alerts**. |
+| An email on a day that the store is closed | Pick only the days that you're open. For a holiday, uncheck **Send an email** until you're back. |
+| The TV is dark, but there is no email | The player behind it still works. Only the TV is off, or on another HDMI input. |
+| A TV is offline, but there is no email | It's outside the hours, it hasn't been offline long enough, or there already was an email and it hasn't been back since. A player that just got new slides gets an extra hour, because it's quiet while it downloads videos. |
+| The test works, but not every address gets it | Look in the spam folder |
 
 ### Messages in the editor
 
