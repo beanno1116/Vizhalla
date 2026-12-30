@@ -321,6 +321,19 @@ public sealed partial class BoardStore
         return report!;
     }
 
+    /// <summary>Lets someone decide about an import while nothing else can change the items.</summary>
+    /// <param name="decide">Gets the items as they are now. Returns the new list, or null to leave it alone, and whatever the caller wants to know.</param>
+    public async Task<T> ImportItemsAsync<T>(Func<List<Item>, (List<Item>? Items, T Result)> decide)
+    {
+        T result = default!;
+        await LockedAsync(async () =>
+        {
+            (var items, result) = decide(await ListItemsAsync());
+            if (items is not null) await WriteAsync(ItemsPath, items);
+        });
+        return result;
+    }
+
     /// <summary>Deletes an item, unless a slide or a screen is linked to it.</summary>
     public async Task DeleteItemAsync(string id) => await LockedAsync(async () =>
     {

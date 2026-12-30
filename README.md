@@ -172,6 +172,24 @@ The switch in the item list marks an item as sold out on every screen that shows
 
 A script can send a file to `POST /api/item-import?save=true`. Without `save` it only reports what would change.
 
+### Import from a folder
+
+**From a folder**, in the **Import a file** window, imports the files that another system or a person puts in a folder, and sends the new prices to the screens. It's off until someone sets it up.
+
+- The server looks every minute. It takes a file once that's the same as a minute ago and no program has it open, oldest first. `.csv`, `.txt`, `.json` and `.xml` files count, up to 30 MB.
+- **Set up the columns** matches the names in a sample file with the fields of an item. Without it, the files must use the names above. With it, other columns are left out, column names can be anything, CSV files can come without headings, and the list of items can be anywhere inside a JSON or XML file. If a column is missing later, the file fails.
+- Values in a CSV file can be separated by commas, semicolons, tabs or `|`.
+- The same rules apply as for **Import a file**, with two differences. Zeros in front of a code don't count if that leaves only one item it can be. And with columns set up, a sale price of 0 means no sale.
+- A file waits for someone's OK if it changes a price by more than 50%, or makes one zero or empty. A first sale price is compared with the regular price. The percentage can be changed, and 0 turns it off. Someone approves exactly what they saw: if the items changed in between, they have to look again.
+- A newer file with the same name replaces one that waits.
+- Files move to `Done`, `Problems` or `Waiting` in that folder, with the time in their name. A file in `Problems` gets a note with the mistakes. Files that the server put in `Done` and `Problems` are deleted after 30 days.
+- New prices go out like with **Update prices on screens**, so item changes that were saved and not sent yet go along. If that fails, the server tries again every minute.
+- **Items** in the top row turns into a red **Prices to check** or **Import failed**. If the emails under **Alerts** are on, those people also get one about it, at most once an hour. A folder that can't be reached gives an email after a day.
+- The service uses its own account, `NT SERVICE\GldsVideoBoardServer`, which must be allowed to change files there. For a folder on another computer the same goes as for [nightly backups](#backup-and-restore).
+- Owners and support set it up. Everyone who can sign in may approve or refuse a file.
+- The settings are in `folder-import.json` in the data folder, and not in a backup.
+- A script can use `GET` and `PUT /api/folder-import`, `POST /api/folder-import/columns`, and `GET`, `POST` and `DELETE /api/folder-import/waiting/{id}`.
+
 ### Scheduling
 
 - **A slide:** with nothing selected, turn on **Only at certain times** in the settings. Pick days, times and dates. What you leave empty is no limit.
@@ -192,7 +210,7 @@ A store starts with one edit key that opens everything. **People**, in the top r
 
 | Role | What it may do |
 | --- | --- |
-| Prices only (`prices`) | Items, prices, specials, sold out and item files, and **Update prices on screens**. Not the picture of an item. |
+| Prices only (`prices`) | Items, prices, specials, sold out and item files, also those that wait for an OK, and **Update prices on screens**. Not the picture of an item. |
 | Editor (`editor`) | Also decks, uploads, schedules, which deck a screen plays, deploying and undoing a deploy |
 | Owner (`owner`) | Everything |
 
@@ -307,6 +325,7 @@ Set these in `appsettings.json` or on the command line.
 - **`Board:EditKey`**: opens everything, and is the only way in until there are [people](#signing-in). If it's empty, the server makes one and saves it as `edit-key.txt` in its data folder.
 - **`Board:TimeZone`**: the store's time zone, such as `America/New_York`. If it's empty, that of the server's computer.
 - **`Board:MaxUploadMegabytes`**: the largest picture or video that can be uploaded. 500, if left out.
+- **`Board:ImportSeconds`**: how often the server looks in the folder for item files. 60, if left out.
 - **`DataDirectory`** (both programs): defaults to `C:\ProgramData\GLDS\VideoBoard` on Windows.
 - **`Player:ServerUrl`** and **`Player:ScreenId`**: which server to follow, and which screen this is.
 
@@ -321,6 +340,7 @@ v1.1.2 - Add templates for upright screens. A deck remembers the shape of its sc
 v1.1.3 - Undo a deploy and bring back deleted decks. Only the server changes.
 v1.1.4 - Send an email when a screen goes offline. Only the server changes.
 v1.1.5 - Give everyone their own sign-in, with a role, and let support in with a code. Only the server changes.
+v1.1.6 - Import price files from a folder, from any system, and check prices that look wrong first. Only the server changes.
 
 ## Tests
 
@@ -340,10 +360,11 @@ node tests/e2e/sold-out.mjs
 node tests/e2e/templates.mjs
 node tests/e2e/earlier.mjs
 node tests/e2e/people.mjs
+node tests/e2e/folder-import.mjs
 node tests/e2e/alerts.mjs
 ```
 
-The last fifteen need a Debug build, Node, Playwright, ffmpeg and Chrome, and the last one also openssl. Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`.
+The last sixteen need a Debug build, Node, Playwright, ffmpeg and Chrome, and the last one also openssl. Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`.
 
 GitHub runs all of these on every pull request to `master`, on Linux and the first one also on Windows. After a merge it updates this table:
 

@@ -26,6 +26,7 @@ Find what you see, and try the steps in order. Steps on the server need a Window
 - [A template doesn't look right](#a-template-doesnt-look-right)
 - [A deck is gone](#a-deck-is-gone)
 - [Backup failed](#backup-failed)
+- [A price file isn't imported](#a-price-file-isnt-imported)
 - [Email failed](#email-failed)
 - [An email about a TV is wrong, or didn't come](#an-email-about-a-tv-is-wrong-or-didnt-come)
 - [Messages in the editor](#messages-in-the-editor)
@@ -240,9 +241,32 @@ The button says this when the last nightly backup didn't work. Press it to see t
 | There isn't enough room | Lower **Keep the last**, delete old files there, or use a larger drive. Each backup has all your pictures and videos in it. On its own disk the server always leaves 1 GB free. |
 | Older ones can't be deleted | Delete the oldest `video-board-nightly` files there yourself, and check the rights as above. |
 
+### A price file isn't imported
+
+Press **Items**, **Import a file**, **From a folder…**. Under **Last files** you see what happened to each file. A file in the folder **Problems** has a note next to it with all the mistakes. Correct the file and put it in the folder above **Problems** again.
+
+| What you see | What to do |
+| --- | --- |
+| The file stays in the folder, and nothing happens | Wait two minutes. Then check that the import is on, that it's the right folder, and that the file is a `.csv`, `.txt`, `.json` or `.xml` file. |
+| **There is no column …** | The other system changed its files. Press **Set up the columns** and choose a new file. |
+| **This file has … columns, and it was …** | The same, for files without names above the columns. A comma inside a name also does this. The system must put quotes around such a text. |
+| **None of the codes in this file are in your item list** | The wrong column was chosen as the code, or the other system uses other codes than your item list |
+| **… isn't a price. Write it like 8.99.** | The price has letters in it, or a comma instead of a point |
+| **… is also on line …** | The same item is in the file twice, such as with two prices. Have the other system send only one of them. |
+| It can't find the folder | Is the drive connected? A drive letter that stands for a folder on another computer doesn't work. Enter `\\computer\folder` instead. |
+| It isn't allowed to read and move files there | In the folder's Properties, Security, give `NT SERVICE\GldsVideoBoardServer` the right to **Modify** |
+| It can't use a folder on another computer | The board server has no user name or password, so this only works when both computers are in the same Windows domain. Give the server's computer, such as `STORE\BOARDSERVER$`, the right to change files, both under Sharing and under Security. Without a domain, share a folder on the board server's computer instead, and let the other system save there. |
+| **… another program keeps it open** | The program that makes the file didn't close it. Restart that program. |
+| **… can't be moved to the folder Done** | It was imported, and isn't imported again. Delete it yourself, and check the rights as above. |
+| **… can't be sent to the screens** | The items are saved, but something on a slide or a special stops them, such as a special without a price. The message says what. After you fix it, the prices go out by themselves. |
+
+**A wrong price is on the TVs?** Correct it in the item list and press **Update prices on screens**. Correct it in the other system too, or the next file brings it back.
+
+**A file came in half?** The board waits until a file hasn't changed for a minute and no program has it open. A system that takes longer breaks between two parts should save the file under another name, such as `prices.tmp`, and rename it when it's finished.
+
 ### Email failed
 
-The button says this when the last email about an offline TV didn't go out, or a test didn't. Press it to see the reason. The board server tries again by itself, first after 5 minutes and later every hour. After you fix it, press **Save and send a test** to check.
+The button says this when the last email about an offline TV or a price file didn't go out, or a test didn't. Press it to see the reason. The board server tries again by itself, first after 5 minutes and later every hour. After you fix it, press **Save and send a test** to check.
 
 | What it says | What to do |
 | --- | --- |

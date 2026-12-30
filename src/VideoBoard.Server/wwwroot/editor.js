@@ -1,5 +1,6 @@
 import { showAlerts } from './alerts.js';
 import { api, idFrom, isFont, isVideo, mediaUrl, upload } from './api.js';
+import { attention } from './folder.js';
 import { showBackup } from './backup.js';
 import { around, Canvas, round } from './canvas.js';
 import { askDialog, confirmDialog, h, openDialog } from './dom.js';
@@ -53,13 +54,14 @@ const status = h('span', { id: 'status', role: 'status' });
 const undoButton = h('button', { title: 'Undo (Ctrl+Z)', onclick: () => store.undo() }, 'Undo');
 const redoButton = h('button', { title: 'Redo (Ctrl+Y)', onclick: () => store.redo() }, 'Redo');
 const shape = h('select', { 'aria-label': 'Screen shape', title: 'The screens this deck is made for', onchange: () => store.change(deck => { if (shape.value === SCREEN_SHAPES[0][0]) delete deck.screenShape; else deck.screenShape = shape.value; }) }, SCREEN_SHAPES.map(([value, name]) => h('option', { value }, name)));
+const itemsButton = h('button', { onclick: guard(async () => { await store.save(); await showItems(redraw); await checkFolder(); }) });
 const backupButton = h('button', { onclick: guard(openBackup) });
 const alertsButton = h('button', { onclick: guard(() => showAlerts(showAlertsProblem)) });
 $('bar').append(deckPicker, deckName,
   h('button', { onclick: guard(newDeck) }, 'New'),
   h('button', { onclick: guard(copyDeck) }, 'Copy'),
   h('button', { class: 'danger', onclick: guard(deleteDeck) }, 'Delete'),
-  h('button', { title: 'Your items and their prices', onclick: guard(async () => { await store.save(); await showItems(redraw); }) }, 'Items'),
+  itemsButton,
   h('button', { title: 'Daily specials and their prices', onclick: guard(openSpecials) }, 'Specials'),
   // What someone may not do isn't there. The board server checks it too.
   ...(may('support') ? [backupButton, alertsButton] : []),
@@ -161,12 +163,23 @@ function showAlertsProblem({ problem }) {
   alertsButton.title = problem ?? 'Get an email when a screen goes offline';
 }
 showAlertsProblem({});
+/** And for price files from a folder, in the window with the items. */
+function showFolderNews(status) {
+  const news = status && attention(status);
+  itemsButton.className = news ? 'danger' : '';
+  itemsButton.textContent = news?.text ?? 'Items';
+  itemsButton.title = news?.why ?? 'Your items and their prices';
+}
+showFolderNews(null);
+const checkFolder = async () => showFolderNews((await api('GET', 'folder-import')).data);
 async function watchProblems() {
-  if (!may('support')) return;
   // Without a server there are other signs of that.
   try {
-    showBackupProblem((await api('GET', 'nightly-backup')).data);
-    showAlertsProblem((await api('GET', 'alerts')).data);
+    await checkFolder();
+    if (may('support')) {
+      showBackupProblem((await api('GET', 'nightly-backup')).data);
+      showAlertsProblem((await api('GET', 'alerts')).data);
+    }
   } catch { /* the next try may work */ }
   setTimeout(watchProblems, 5 * 60000);
 }

@@ -32,6 +32,8 @@ builder.Services.AddSingleton<NightlyBackup>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<NightlyBackup>());
 builder.Services.AddSingleton<Players>();
 builder.Services.AddSingleton<ScreenAlerts>();
+builder.Services.AddSingleton<FolderImport>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<FolderImport>());
 builder.Services.AddSingleton(sp => new People(dataDirectory, EditKey(builder.Configuration["Board:EditKey"], dataDirectory, sp.GetRequiredService<ILogger<People>>()), sp.GetRequiredService<ILogger<People>>()));
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ScreenAlerts>());
 
@@ -212,6 +214,22 @@ edit.MapPost("/item-import", async (HttpContext context, BoardStore store, bool 
     await context.Request.Body.CopyToAsync(file, context.RequestAborted);
     return await store.ImportItemsAsync(file.ToArray(), save);
 }).For(Role.Prices);
+// Item files that another system or a person puts in a folder.
+edit.MapGet("/folder-import", (FolderImport import) => import.Status()).For(Role.Prices);
+edit.MapPut("/folder-import", (FolderRequest request, FolderImport import) => import.ChangeAsync(request)).For(Role.Support);
+// Tells which columns a sample has, to match them with the fields of an item. Nothing is kept.
+edit.MapPost("/folder-import/columns", async (HttpContext context, bool headings = true) =>
+{
+    var file = new MemoryStream();
+    await context.Request.Body.CopyToAsync(file, context.RequestAborted);
+    return ItemColumns.Look(file.ToArray(), headings);
+}).For(Role.Support);
+// A file that waits for someone's OK: what it would do, and yes or no.
+edit.MapGet("/folder-import/waiting/{id}", (string id, FolderImport import) => import.LookAsync(id)).For(Role.Prices);
+edit.MapPost("/folder-import/waiting/{id}", (string id, ApproveRequest request, FolderImport import) => import.ApproveAsync(id, request.Tag, DateTimeOffset.UtcNow)).For(Role.Prices);
+edit.MapDelete("/folder-import/waiting/{id}", (string id, FolderImport import) => import.RejectAsync(id, DateTimeOffset.UtcNow)).For(Role.Prices);
+// Someone has seen which files failed.
+edit.MapDelete("/folder-import/failed", (FolderImport import) => import.SeenAsync()).For(Role.Prices);
 // Which screens show older prices, and the button that updates them.
 edit.MapGet("/item-updates", (BoardStore store) => store.ScreensWithOldItemsAsync()).For(Role.Prices);
 edit.MapPost("/item-updates", async (BoardStore store) => Changed(await store.UpdateItemsOnScreensAsync())).For(Role.Prices);
@@ -270,6 +288,8 @@ internal sealed record DeployRequest(List<string>? Screens = null);
 /// <param name="Screens">The id of an earlier deploy for each screen.</param>
 internal sealed record GoBackRequest(Dictionary<string, string>? Screens = null);
 internal sealed record SoldOutRequest(bool SoldOut);
+/// <param name="Tag">From the report that was looked at, so nobody approves something else than they saw.</param>
+internal sealed record ApproveRequest(string Tag);
 internal sealed record PasswordRequest(string Before, string After);
 
 internal static class ForRole

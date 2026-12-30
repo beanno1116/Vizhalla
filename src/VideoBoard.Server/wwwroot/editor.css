@@ -207,3 +207,13 @@ body.prices-only { display: block; height: auto; min-height: 100vh; }
 #prices .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 #prices .item-table, #prices .week { width: auto; max-height: none; }
 #prices input[type=search] { min-width: 280px; }
+.folder { width: min(640px, 84vw); }
+.folder .row { align-items: center; }
+.folder .row input[type=number] { width: 66px; }
+.folder .import-report { max-height: 26vh; }
+.folder .import-report td, .columns td { vertical-align: top; }
+.folder .import-report .when { white-space: nowrap; }
+.columns { width: min(640px, 84vw); max-height: 48vh; overflow-y: auto; }
+.columns td { overflow-wrap: anywhere; }
+.folder-news p { margin: 0 0 8px; padding: 7px 10px; border: 1px solid var(--bad); border-radius: 6px; }
+.folder-news p:empty { display: none; }

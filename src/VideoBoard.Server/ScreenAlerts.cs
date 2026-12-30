@@ -162,13 +162,15 @@ public sealed class ScreenAlerts : BackgroundService
             await SaveAsync(_state with { Screens = screens, Last = now, LastAbout = subject, ProblemAt = problem is null ? null : now, Problem = problem });
             _log.LogInformation("Sent an email: {Subject}", subject);
         }
-        catch (BoardException e)
-        {
-            // Not too often: some mail services lock an account after many wrong passwords.
-            _nextTry = now + TimeSpan.FromMinutes(Math.Min(60, 5 << Math.Min(_failures++, 4)));
-            _log.LogError("The email '{Subject}' can't be sent. {Problem}", subject, e.Message);
-            await SaveAsync(_state with { ProblemAt = now, Problem = e.Message });
-        }
+        catch (BoardException e) { await FailedAsync(subject, e, now); }
+    }
+
+    private async Task FailedAsync(string subject, BoardException e, DateTimeOffset now)
+    {
+        // Not too often: some mail services lock an account after many wrong passwords.
+        _nextTry = now + TimeSpan.FromMinutes(Math.Min(60, 5 << Math.Min(_failures++, 4)));
+        _log.LogError("The email '{Subject}' can't be sent. {Problem}", subject, e.Message);
+        await SaveAsync(_state with { ProblemAt = now, Problem = e.Message });
     }
 
     private static string? Partly(List<string> refused) => refused.Count == 0 ? null : $"The mail server doesn't accept {string.Join(", ", refused)}. The others got the email.";
@@ -283,6 +285,32 @@ public sealed class ScreenAlerts : BackgroundService
             _failures = 0;
             await SaveAsync(_state with { ProblemAt = problem is null ? null : now, Problem = problem });
             return Status();
+        }
+        finally { _one.Release(); }
+    }
+
+    /// <summary>Sends news about something else than screens, to the same people. The hours that screens should be on don't matter for it.</summary>
+    /// <returns>Null if these emails are off, and false if it can't be sent now.</returns>
+    public async Task<bool?> TellAsync(string subject, string body, DateTimeOffset now, CancellationToken ct = default)
+    {
+        await _one.WaitAsync(ct);
+        try
+        {
+            if (!_state.Settings.On) return null;
+            if (now < _nextTry) return false;
+            subject = $"{subject} ({StoreName})";
+            try
+            {
+                var problem = Partly(await Mailer.SendAsync(_state.Settings.Mail, ReadPassword(), _state.Settings.To, subject, $"{body}{Environment.NewLine}The board server on {Environment.MachineName} sent this.{Environment.NewLine}", ct));
+                _failures = 0;
+                await SaveAsync(_state with { Last = now, LastAbout = subject, ProblemAt = problem is null ? null : now, Problem = problem });
+                return true;
+            }
+            catch (BoardException e)
+            {
+                await FailedAsync(subject, e, now);
+                return false;
+            }
         }
         finally { _one.Release(); }
     }
