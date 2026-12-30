@@ -2,8 +2,11 @@
   <ItemGroup>
     <ProjectReference Include="../VideoBoard.Core/VideoBoard.Core.csproj" />
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.*" />
+    <PackageReference Include="MailKit" Version="5.2.*" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.*" />
     <EmbeddedResource Include="../web/**" LogicalName="web/%(Filename)%(Extension)" />
     <EmbeddedResource Include="wwwroot/**" LogicalName="web/%(Filename)%(Extension)" />
     <Content Remove="wwwroot/**" />
+    <None Include="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

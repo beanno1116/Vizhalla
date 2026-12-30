@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -31,12 +30,15 @@ var dataDirectory = BoardPaths.DataDirectory(builder.Configuration["Board:DataDi
 builder.Services.AddSingleton(sp => new BoardStore(dataDirectory, sp.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions, StoreTimeZone(builder.Configuration["Board:TimeZone"])));
 builder.Services.AddSingleton<NightlyBackup>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<NightlyBackup>());
+builder.Services.AddSingleton<Players>();
+builder.Services.AddSingleton<ScreenAlerts>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<ScreenAlerts>());
 
 var app = builder.Build();
 app.Services.GetRequiredService<BoardStore>();
 var editKey = Encoding.UTF8.GetBytes(EditKey(app.Configuration["Board:EditKey"], dataDirectory, app.Logger));
 app.Logger.LogInformation("Video board server {Version}", ProductVersion.Current);
-var players = new ConcurrentDictionary<string, PlayerStatus>();
+var players = app.Services.GetRequiredService<Players>();
 
 app.Use(async (context, next) =>
 {
@@ -69,12 +71,15 @@ app.MapGet("/api/screens/{id}/release", async (string id, BoardStore store, Http
     var release = SoldOut.For(saved, ProductVersion.Read(context.Request.Headers[ProductVersion.PlayerHeader]));
     var tag = $"\"{release.Id}\"";
     context.Response.Headers.ETag = tag;
-    return context.Request.Headers.IfNoneMatch == tag ? Results.StatusCode(304) : Results.Ok(release with { Source = null });
+    if (context.Request.Headers.IfNoneMatch == tag) return Results.StatusCode(304);
+    // Only players send their version, so a script or a browser that looks here doesn't count.
+    if (context.Request.Headers.ContainsKey(ProductVersion.PlayerHeader)) players.Fetched[id] = DateTimeOffset.UtcNow;
+    return Results.Ok(release with { Source = null });
 });
 app.MapPost("/api/screens/{id}/heartbeat", async (string id, Heartbeat beat, BoardStore store, HttpContext context) =>
 {
     if (await store.GetScreenAsync(id) is null) return Results.NotFound();
-    players[id] = new PlayerStatus(DateTimeOffset.UtcNow, beat.ReleaseId, beat.Version, ProductVersion.Read(context.Request.Headers[ProductVersion.PlayerHeader]));
+    players.Status[id] = new PlayerStatus(DateTimeOffset.UtcNow, beat.ReleaseId, beat.Version, ProductVersion.Read(context.Request.Headers[ProductVersion.PlayerHeader]));
     return Results.NoContent();
 });
 app.MapGet("/media/{id}", (string id, BoardStore store, HttpContext context) =>
@@ -130,7 +135,7 @@ edit.MapGet("/screens", async (BoardStore store) =>
     foreach (var screen in await store.ListScreensAsync())
     {
         var release = await store.GetReleaseAsync(screen.Id);
-        var status = players.GetValueOrDefault(screen.Id);
+        var status = players.Status.GetValueOrDefault(screen.Id);
         result.Add(new
         {
             screen.Id,
@@ -141,7 +146,7 @@ edit.MapGet("/screens", async (BoardStore store) =>
             PlayingVersion = status?.Version,
             status?.LastSeen,
             status?.PlayerVersion,
-            Online = status is not null && DateTimeOffset.UtcNow - status.LastSeen < TimeSpan.FromSeconds(30),
+            Online = status?.IsOnline(DateTimeOffset.UtcNow) ?? false,
             UpToDate = release is not null && SoldOut.IsSame(status?.ReleaseId, release),
         });
     }
@@ -151,7 +156,7 @@ edit.MapPut("/screens/{id}", (string id, Screen screen, BoardStore store) => sto
 edit.MapDelete("/screens/{id}", async (string id, BoardStore store) =>
 {
     await store.DeleteScreenAsync(id);
-    players.TryRemove(id, out _);
+    players.Forget(id);
     return Results.NoContent();
 });
 edit.MapGet("/media", (BoardStore store) => store.ListMediaAsync());
@@ -192,6 +197,10 @@ edit.MapPost("/nightly-backup", (NightlyBackup nightly) => nightly.RunAsync(Date
 edit.MapGet("/nightly-backup/files", (NightlyBackup nightly) => nightly.ListAsync());
 // Like sending a file to /restore: it only tells what would change.
 edit.MapPost("/nightly-backup/files/{name}", (string name, NightlyBackup nightly, HttpContext context) => nightly.OpenAsync(name, context.RequestAborted));
+// Emails about screens that are offline.
+edit.MapGet("/alerts", (ScreenAlerts alerts) => alerts.Status());
+edit.MapPut("/alerts", (AlertRequest request, ScreenAlerts alerts) => alerts.ChangeAsync(request, DateTimeOffset.UtcNow));
+edit.MapPost("/alerts/test", (ScreenAlerts alerts, HttpContext context) => alerts.TestAsync(DateTimeOffset.UtcNow, context.RequestAborted));
 // Restoring takes two steps: send the file to see what it would do, and then choose. Nothing changes in the first.
 edit.MapPost("/restore", async (HttpContext context, BoardStore store) =>
 {
@@ -233,8 +242,5 @@ internal sealed record DeployRequest(List<string>? Screens = null);
 /// <param name="Screens">The id of an earlier deploy for each screen.</param>
 internal sealed record GoBackRequest(Dictionary<string, string>? Screens = null);
 internal sealed record SoldOutRequest(bool SoldOut);
-/// <param name="Version">Of the slides it plays.</param>
-/// <param name="PlayerVersion">Of the program itself. Null for players from before they told.</param>
-internal sealed record PlayerStatus(DateTimeOffset LastSeen, string? ReleaseId, int? Version, string? PlayerVersion);
 
 public partial class Program;

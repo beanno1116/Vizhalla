@@ -205,6 +205,18 @@ To restore, choose the file, or pick one of the nightly backups from the list. I
 
 Screens that already show something keep it until the next **Deploy**. **Undo it** goes back to how things were before the last restore.
 
+### Email when a screen goes offline
+
+**Alerts**, in the top row, sets who gets an email when a screen goes offline. It's off until a mail account is filled in.
+
+- A screen counts after 10 minutes without a sign of its player, from 9:00 to 17:00. Both can be changed. Outside those times nothing is sent, so screens can be turned off at night. At opening the count starts again, so a screen that stays off then gives an email.
+- One email covers all screens that went off together. A screen isn't mentioned again until it has been back on for as long as the setting says. After a restart of the server, the players first get that long to come back.
+- A screen that was never on isn't missed. A player that just got new slides has an extra hour, because it doesn't check in while it downloads videos.
+- The server sends through the store's own mail service (SMTP), with STARTTLS or SSL/TLS. A password never goes over a connection that isn't secure, and it must be entered again when the mail server or the user name changes.
+- The password is in `alerts.json` in the data folder, encrypted by Windows so that it only works on that computer. Someone who can run programs there and read that folder, such as an administrator, could still get it, so use an account just for the board. It's not in backups or the log, and the editor can't show it.
+- If sending fails, the button turns into a red **Email failed**. The server tries again after 5 minutes, and then less and less often, up to every hour.
+- A script can use `GET` and `PUT /api/alerts`, and `POST /api/alerts/test`.
+
 ### Animated sample
 
 This adds a deck named "Grill menu, animated" to the editor. It doesn't change what's on your screens.
@@ -288,6 +300,7 @@ v1.1.0 - Add a sold out switch for items. Players need this version to show "Sol
 v1.1.1 - Add starter templates for new decks. Only the server changes.
 v1.1.2 - Add templates for upright screens. A deck remembers the shape of its screens. Only the server changes.
 v1.1.3 - Undo a deploy and bring back deleted decks. Only the server changes.
+v1.1.4 - Send an email when a screen goes offline. Only the server changes.
 
 ## Tests
 
@@ -306,9 +319,10 @@ node tests/e2e/lettering.mjs
 node tests/e2e/sold-out.mjs
 node tests/e2e/templates.mjs
 node tests/e2e/earlier.mjs
+node tests/e2e/alerts.mjs
 ```
 
-The last thirteen need a Debug build, Node, Playwright, ffmpeg and Chrome. Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`.
+The last fourteen need a Debug build, Node, Playwright, ffmpeg and Chrome, and the last one also openssl. Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`.
 
 GitHub runs all of these on every pull request to `master`, on Linux and the first one also on Windows. After a merge it updates this table:
 

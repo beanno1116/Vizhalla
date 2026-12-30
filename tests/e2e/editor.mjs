@@ -93,13 +93,13 @@ try {
   const uploads = async () => (await edit('GET', '/api/media')).map(m => m.name).sort().join();
   await insert('Image');
   await button('Delete backdrop.png').click();
-  await button('Delete').last().click();
+  await page.getByRole('dialog', { name: 'Delete this file?' }).getByRole('button', { name: 'Delete', exact: true }).click();
   await page.getByText('This file is used in the deck My first board').waitFor();
   await button('Cancel').last().click();
   for (const i of [2, 1]) { await page.locator('#inspector .layers button').getByText('Image').count() || await page.keyboard.press('Escape'); await page.locator('#inspector .layers button').getByText('Image').first().click(); await panel.getByRole('button', { name: 'Delete', exact: true }).click(); }
   await insert('Image');
   await button('Delete backdrop.png').click();
-  await button('Delete').last().click();
+  await page.getByRole('dialog', { name: 'Delete this file?' }).getByRole('button', { name: 'Delete', exact: true }).click();
   await until('deleted', async () => await uploads() === 'clip.mp4');
   await button('Cancel').last().click();
   check('uploads can be deleted once nothing uses them', true);
