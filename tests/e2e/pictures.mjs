@@ -52,6 +52,7 @@ try {
   await page.goto(server);
   await page.getByLabel('Edit key').last().fill('e2e');
   await button('Open the editor').click();
+  await page.getByRole('button', { name: 'Not now' }).click();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await until('first deck', async () => await page.locator('#deck-name').inputValue() === 'My first board');
 
@@ -150,6 +151,7 @@ try {
   await beside.check();
   await button('Choose a picture').click();
   await upload(files.pie);
+  await page.locator('#frame .pictured').nth(1).waitFor();
   check('text that is not linked can have one too', isRight(await middle(page.locator('#frame'), 1)));
   await page.getByLabel('Picture size').fill('7');
   await until('smaller', async () => Math.abs(await page.locator('#frame .pictured > img').nth(1).evaluate(i => i.offsetHeight / i.closest('.stage').offsetHeight) - 0.07) < 0.005);

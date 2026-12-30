@@ -27,6 +27,7 @@ try {
   await page.goto(server);
   await page.getByLabel('Edit key').last().fill('e2e');
   await page.getByRole('button', { name: 'Open the editor' }).click();
+  await page.getByRole('button', { name: 'Not now' }).click();
   await until('editor', async () => await page.locator('#deck-name').inputValue() !== '');
   const dialog = page.getByRole('dialog');
   const button = name => page.getByRole('button', { name, exact: true });

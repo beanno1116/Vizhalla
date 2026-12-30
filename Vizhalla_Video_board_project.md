@@ -10,7 +10,7 @@ This will software that can be used to display visuals on a screen at a store fo
 
 ##### Where it stands
 
-Last updated 2026-12-28. The current version is 1.1.4.
+Last updated 2026-12-30. The current version is 1.1.5.
 
 The video board works from start to finish: a technician installs the server and the players with setup programs, the store makes slides and prices in the editor, and the TVs follow by themselves. What's left before selling it is mainly licensing.
 
@@ -23,6 +23,7 @@ The video board works from start to finish: a technician installs the server and
 | Starter templates, wide and upright | Built, not tried on the test PC yet. Only the server needs version 1.1.2. |
 | Undo a deploy, and bring back deleted decks | Built, not tried on the test PC yet. Only the server needs version 1.1.3. |
 | Email when a TV goes offline | Built, not tried on the test PC or with a real mail service yet. Only the server needs version 1.1.4. |
+| Separate sign-ins with roles, and access for support | Built, not tried on the test PC yet. Only the server needs version 1.1.5. |
 | Upright TVs | Built, not tried on a real upright TV yet |
 | Scheduling | Done |
 | Backup and restore | Done, tried on the test PC |
@@ -91,13 +92,15 @@ Added along the way:
 
 - [x] An email when a TV goes offline during store hours, through the store's own mail account
 
+- [x] A sign-in for each person, as owner, editor or for prices only. An owner can let support in with a code that works once and ends after 24 hours.
+
 - [x] One version number for the server, players and setup programs. The editor says which player needs an update.
 
 
 
 ##### Architecture
 
-- One Windows computer in the store runs the board server, as a Windows service. The editor is a web page on it, protected with an edit key.
+- One Windows computer in the store runs the board server, as a Windows service. The editor is a web page on it, protected with a name and password for each person. An edit key is the owner's way in when a password is lost.
 
 - Each TV has a small computer with the player: Windows or a Raspberry Pi. The player keeps its own copy of the slides and shows them in a full-screen browser.
 
@@ -126,6 +129,10 @@ Added along the way:
 - A direct connection to a store's server or database, to keep items and prices up to date
 
 - Updating the players automatically, now that each one reports its version
+
+- Support signs in without the store's help, for when no owner is around. The sign-in page shows a code, and a small tool at GLDS turns it into a reply that works once, for that store only. No password is the same in every store. GLDS has to guard the tool's private key well, because whoever has it can get in everywhere. Until then, an owner lets support in with a code.
+
+- A record of who changed what, now that everyone can have their own sign-in
 
 - Touch-screen forms, for version 3 or 4
 

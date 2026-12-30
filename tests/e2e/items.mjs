@@ -31,6 +31,7 @@ try {
   await page.goto(server);
   await page.getByLabel('Edit key').last().fill('e2e');
   await button('Open the editor').click();
+  await page.getByRole('button', { name: 'Not now' }).click();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await until('first deck', async () => await page.locator('#deck-name').inputValue() === 'My first board');
 

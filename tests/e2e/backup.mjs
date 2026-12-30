@@ -32,6 +32,7 @@ try {
     await page.goto(url);
     await page.getByLabel('Edit key').last().fill(key);
     await page.getByRole('button', { name: 'Open the editor' }).click();
+    await page.getByRole('button', { name: 'Not now' }).click();
     // A store without decks first asks what to start with.
     if (url === other) await page.getByRole('button', { name: 'Create' }).click();
     await until('editor', async () => await page.locator('#deck-name').inputValue() !== '');

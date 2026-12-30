@@ -54,6 +54,7 @@ try {
   await page.goto(server);
   await page.getByLabel('Edit key').last().fill('e2e');
   await button('Open the editor').click();
+  await page.getByRole('button', { name: 'Not now' }).click();
   await page.locator('#slides li').first().waitFor();
   await page.locator('#bar select').first().selectOption('lunch');
   await until('lunch open', async () => await page.locator('#deck-name').inputValue() === 'Lunch');

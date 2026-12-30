@@ -2,6 +2,7 @@ import { api } from './api.js';
 import { confirmDialog, h, openDialog } from './dom.js';
 import { chooseItem, findItem, loadItems, money, specialKinds, specials, storeNow, storeZone, updateBar } from './items.js';
 import { DAYS, describeWhen } from './schedule.js';
+import { may } from './signin.js';
 import { newId } from './store.js';
 import { whenEditor } from './when.js';
 
@@ -76,51 +77,53 @@ export function chooseKind() {
   });
 }
 
-/** The specials by day, with the button that sends changes to the screens. */
+/** The specials by day, with the button that sends changes to the screens. Needs loadItems first. @param close null when it isn't in a window */
+export function specialList({ close = null, changed = () => {} } = {}) {
+  const week = h('div', { class: 'week' });
+  const bar = updateBar(close);
+  const edit = async (special, isNew) => {
+    if (!await editSpecial(special, isNew)) return;
+    await loadItems();
+    draw();
+    changed();
+    await bar.check();
+  };
+  const add = when => edit({ id: newId('special', specials().map(s => s.id)), itemId: '', when }, true);
+  const card = (special, day) => {
+    const { days, ...rest } = special.when;
+    const time = describeWhen(day ? rest : special.when);
+    const item = findItem(special.itemId);
+    const isOver = !!special.when.endDate && special.when.endDate < storeNow().date;
+    return h('button', { class: `special ${isOver ? 'over' : ''}`, title: 'Change this special', onclick: () => edit(special) },
+      special.kind && h('small', { class: 'kind' }, special.kind),
+      h('b', {}, nameOf(special)),
+      h('span', {}, item?.price != null && item.price !== priceOf(special) && h('s', {}, money(item.price)), ' ', money(priceOf(special))),
+      (rest.from || rest.to || rest.startDate || rest.endDate) && h('small', {}, time.replace(/^Every day, /, ''), isOver && ' (over)'));
+  };
+  const draw = () => {
+    const weekly = day => specials().filter(s => s.when.days?.includes(day));
+    const other = specials().filter(s => !s.when.days?.length);
+    week.replaceChildren(
+      ...DAYS.map(([day]) => h('section', { 'aria-label': NAMES[day] }, h('h2', {}, NAMES[day]), h('div', { class: 'cards' }, weekly(day).map(s => card(s, day)),
+        h('button', { class: 'small', 'aria-label': `Add a special on ${NAMES[day]}`, onclick: () => add({ days: [day] }) }, 'Add')))),
+      h('section', { 'aria-label': 'On dates' }, h('h2', {}, 'On dates'), h('div', { class: 'cards' }, other.map(s => card(s)),
+        h('button', { class: 'small', 'aria-label': 'Add a special on a date', onclick: () => {
+          const today = storeNow().date;
+          add({ startDate: today, endDate: today });
+        } }, 'Add'))));
+  };
+  draw();
+  bar.check();
+  return [
+    h('p', {}, 'A special gives an item another price at certain times, everywhere it appears.', may('editor') && [' Show it on a slide with ', h('b', {}, "Today's special"), ' in the List menu.']),
+    week,
+    h('p', { class: 'quiet' }, `Times are the store's (${storeZone()}). Set the same prices in your register: this only changes the screens.`),
+    ...bar.nodes,
+  ];
+}
+
 export async function showSpecials(changed) {
   await loadItems();
-  await openDialog('Specials', close => {
-    const week = h('div', { class: 'week' });
-    const bar = updateBar(close);
-    const edit = async (special, isNew) => {
-      if (!await editSpecial(special, isNew)) return;
-      await loadItems();
-      draw();
-      changed();
-      await bar.check();
-    };
-    const add = when => edit({ id: newId('special', specials().map(s => s.id)), itemId: '', when }, true);
-    const card = (special, day) => {
-      const { days, ...rest } = special.when;
-      const time = describeWhen(day ? rest : special.when);
-      const item = findItem(special.itemId);
-      const isOver = !!special.when.endDate && special.when.endDate < storeNow().date;
-      return h('button', { class: `special ${isOver ? 'over' : ''}`, title: 'Change this special', onclick: () => edit(special) },
-        special.kind && h('small', { class: 'kind' }, special.kind),
-        h('b', {}, nameOf(special)),
-        h('span', {}, item?.price != null && item.price !== priceOf(special) && h('s', {}, money(item.price)), ' ', money(priceOf(special))),
-        (rest.from || rest.to || rest.startDate || rest.endDate) && h('small', {}, time.replace(/^Every day, /, ''), isOver && ' (over)'));
-    };
-    const draw = () => {
-      const weekly = day => specials().filter(s => s.when.days?.includes(day));
-      const other = specials().filter(s => !s.when.days?.length);
-      week.replaceChildren(
-        ...DAYS.map(([day]) => h('section', { 'aria-label': NAMES[day] }, h('h2', {}, NAMES[day]), h('div', { class: 'cards' }, weekly(day).map(s => card(s, day)),
-          h('button', { class: 'small', 'aria-label': `Add a special on ${NAMES[day]}`, onclick: () => add({ days: [day] }) }, 'Add')))),
-        h('section', { 'aria-label': 'On dates' }, h('h2', {}, 'On dates'), h('div', { class: 'cards' }, other.map(s => card(s)),
-          h('button', { class: 'small', 'aria-label': 'Add a special on a date', onclick: () => {
-            const today = storeNow().date;
-            add({ startDate: today, endDate: today });
-          } }, 'Add'))));
-    };
-    draw();
-    bar.check();
-    return [
-      h('p', {}, 'A special gives an item another price at certain times, everywhere it appears. Show it on a slide with ', h('b', {}, "Today's special"), ' in the List menu.'),
-      week,
-      h('p', { class: 'quiet' }, `Times are the store's (${storeZone()}). Set the same prices in your register: this only changes the screens.`),
-      ...bar.nodes,
-    ];
-  });
+  await openDialog('Specials', close => specialList({ close, changed }));
   changed();
 }

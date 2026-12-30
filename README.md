@@ -186,9 +186,28 @@ A script can send a file to `POST /api/item-import?save=true`. Without `save` it
 
 Times are the store's own, in the time zone of the board server's computer. Set `Board:TimeZone`, such as `America/New_York`, to use another one. Players follow the server's clock.
 
+### Signing in
+
+A store starts with one edit key that opens everything. **People**, in the top row, gives everyone a name and password instead, with one of three roles:
+
+| Role | What it may do |
+| --- | --- |
+| Prices only (`prices`) | Items, prices, specials, sold out and item files, and **Update prices on screens**. Not the picture of an item. |
+| Editor (`editor`) | Also decks, uploads, schedules, which deck a screen plays, deploying and undoing a deploy |
+| Owner (`owner`) | Everything |
+
+- The first person is an owner. The editor offers to make that one after the edit key is entered, and nothing changes until then. After that it asks for a name and password, and browsers forget the edit key.
+- The board server checks the role on every action. In `Program.cs`, `.For(Role.Editor)` says who may use one. An action without it is for owners only, and a test fails until it's in the list there.
+- The edit key keeps working as an owner's way in, also when a password is lost, and for scripts.
+- **Allow support** gives a code that works once. Whoever uses it can do everything except manage people, until an owner ends it or 24 hours after the code was made.
+- A changed role, a new password and removing someone count right away. Someone who doesn't use the editor for 30 days signs in again.
+- After 5 wrong tries for a name or from a computer, each next one takes longer, up to a minute.
+- People are in `people.json` in the data folder, with their passwords, codes and sessions only as hashes (PBKDF2 for the passwords and codes). They aren't in a backup. If the file is damaged, it's kept as `people.json.damaged` and the edit key is the way in.
+- A script can use `GET` and `POST /api/people`, `PUT` and `DELETE /api/people/{id}`, and `POST` and `DELETE /api/support`. `POST /api/sign-in` with `{"name": "", "password": ""}` returns a `session` for the `X-Session` header, which works in place of `X-Edit-Key`.
+
 ### Backup and restore
 
-**Backup**, in the top row, saves the whole store as one zip file: decks, schedules, items, specials, screens, pictures, videos and fonts. Keep it on another computer or a USB stick. The edit key is not in it.
+**Backup**, in the top row, saves the whole store as one zip file: decks, schedules, items, specials, screens, pictures, videos and fonts. Keep it on another computer or a USB stick. The edit key and the people who can sign in are not in it.
 
 **Every night** the server also makes one by itself. This is on from the start, at 02:00, and it keeps the last 7. Change the time, the number and the folder in the same window.
 
@@ -285,13 +304,13 @@ The server, the players and their setup programs share one version number. It's 
 
 Set these in `appsettings.json` or on the command line.
 
-- **`Board:EditKey`**: needed to change anything. If it's empty, the server makes one and saves it as `edit-key.txt` in its data folder.
+- **`Board:EditKey`**: opens everything, and is the only way in until there are [people](#signing-in). If it's empty, the server makes one and saves it as `edit-key.txt` in its data folder.
 - **`Board:TimeZone`**: the store's time zone, such as `America/New_York`. If it's empty, that of the server's computer.
 - **`Board:MaxUploadMegabytes`**: the largest picture or video that can be uploaded. 500, if left out.
 - **`DataDirectory`** (both programs): defaults to `C:\ProgramData\GLDS\VideoBoard` on Windows.
 - **`Player:ServerUrl`** and **`Player:ScreenId`**: which server to follow, and which screen this is.
 
-The server uses plain HTTP and listens on the whole store network. The edit key isn't encrypted on the way, so keep the board off guest Wi-Fi.
+The server uses plain HTTP and listens on the whole store network. Passwords and the edit key aren't encrypted on the way, so keep the board off guest Wi-Fi.
 
 
 V1.0.1 - Added heading features animate letter, shadow, inset, gradient
@@ -301,6 +320,7 @@ v1.1.1 - Add starter templates for new decks. Only the server changes.
 v1.1.2 - Add templates for upright screens. A deck remembers the shape of its screens. Only the server changes.
 v1.1.3 - Undo a deploy and bring back deleted decks. Only the server changes.
 v1.1.4 - Send an email when a screen goes offline. Only the server changes.
+v1.1.5 - Give everyone their own sign-in, with a role, and let support in with a code. Only the server changes.
 
 ## Tests
 
@@ -319,10 +339,11 @@ node tests/e2e/lettering.mjs
 node tests/e2e/sold-out.mjs
 node tests/e2e/templates.mjs
 node tests/e2e/earlier.mjs
+node tests/e2e/people.mjs
 node tests/e2e/alerts.mjs
 ```
 
-The last fourteen need a Debug build, Node, Playwright, ffmpeg and Chrome, and the last one also openssl. Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`.
+The last fifteen need a Debug build, Node, Playwright, ffmpeg and Chrome, and the last one also openssl. Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`.
 
 GitHub runs all of these on every pull request to `master`, on Linux and the first one also on Windows. After a merge it updates this table:
 
