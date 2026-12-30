@@ -4,6 +4,8 @@ For the people in the store who make the slides and keep the prices up to date.
 
 - [The basics](#the-basics)
 - [Open the editor](#open-the-editor)
+- [Give everyone their own sign-in](#give-everyone-their-own-sign-in)
+- [Let support in](#let-support-in)
 - [Around the editor](#around-the-editor)
 - [Start from a template](#start-from-a-template)
 - [Make a slide](#make-a-slide)
@@ -39,17 +41,58 @@ For the people in the store who make the slides and keep the prices up to date.
 ## Open the editor
 
 1. On the board server's computer, double-click **Video Board Editor** on the desktop. On another computer in the store, open the address you got when the board was installed, such as `http://192.168.1.20:5200`.
-2. The first time, enter the **edit key**. The browser remembers it.
+2. Sign in with the name and password that the owner gave you. The browser remembers it for 30 days after you last used the editor.
+
+![Signing in](images/sign-in.png)
+
+**Does it ask for an edit key instead?** Then nobody has a sign-in of their own yet. Enter the key from when the board was installed. Anyone with that key can change everything, so it's better to [give everyone their own sign-in](#give-everyone-their-own-sign-in).
 
 ![The question for the edit key](images/edit-key.png)
 
-Anyone with the edit key can change the screens, so only share it with people who should.
+The button with your name, at the top right, is for **Change password** and **Sign out**. Sign out on a computer that others use too.
+
+## Give everyone their own sign-in
+
+This is for the owner. Until you add people, everything works as before, with the one edit key.
+
+1. The first time you enter the edit key, the editor offers to make your own sign-in. Later you can do that with **People** in the top row. Choose your name and a password, and press **Make me the owner**.
+2. Press **People**, then **Add someone**.
+3. Enter a name and a password of at least 8 characters, and choose what they can do.
+4. Tell them the name and the password. They can change the password themselves, with the button that has their name.
+
+![The People window](images/people.png)
+
+| Role | What they can do |
+| --- | --- |
+| **Prices only** | Items, prices, specials, sold out and the price file, and **Update prices on screens**. They see only those lists, without slides and without **Deploy**. |
+| **Editor** | The same, and also decks, pictures, schedules, **Deploy** and **Undo a deploy** |
+| **Owner** | Everything, also people, adding and removing screens, backups, restoring and alerts |
+
+This is all that someone with **Prices only** sees:
+
+![The page for someone who only looks after prices](images/prices-only.png)
+
+- **Someone forgot their password?** Press **Change** next to their name and enter a new one.
+- **Someone leaves?** Press **Remove**. They're signed out right away.
+- **You forgot your own password?** Another owner can give you a new one. You can also choose **Use the edit key** where you sign in, and change it under **People**.
+- **The edit key still opens everything.** Keep it in a safe place. If people know it who should no longer have that, have it changed, see [Troubleshooting](Troubleshooting.md#the-edit-key-must-change).
+
+The people are only on the server itself, not in a backup.
+
+## Let support in
+
+When someone from support has to look at your board, don't give them your password or the edit key. Give them a code:
+
+1. Press **People**, then **Allow support**.
+2. Read the code to them. They choose **Use a support code** where you sign in.
+
+They can then do everything except manage people. It ends by itself 24 hours after you pressed **Allow support**, or earlier when you press **End access**. A code works once, so for a second time or another computer press **New code**.
 
 ## Around the editor
 
 ![The editor](images/editor.jpg)
 
-- **Top row:** choose a deck, change its name, and open **Items**, **Specials**, **Backup** and **Alerts**. **Preview** and **Deploy** are at the right.
+- **Top row:** choose a deck, change its name, and open **Items**, **Specials**, **Backup**, **Alerts** and **People**. **Preview**, **Deploy** and your name are at the right. You only see what [your role](#give-everyone-their-own-sign-in) allows.
 - **Left:** the slides in this deck. Drag them to change their order. The small buttons below a slide move, copy or delete it.
 - **Second row:** everything you can add to a slide.
 - **Middle:** the slide you're working on.
@@ -391,7 +434,7 @@ If the computer is off at that time, the backup is made once it's on again. If i
 
 **To restore,** choose the file in the same window, or pick a nightly backup from the list and press **Look at this one**. You see what would change before anything happens. **Undo it** goes back to how things were before the last restore.
 
-The slides for [Undo a deploy](#undo-a-deploy) and the deleted decks are only on the server itself, not in a backup.
+The slides for [Undo a deploy](#undo-a-deploy), the deleted decks and the people who can sign in are only on the server itself, not in a backup.
 
 ## Get an email when a TV goes offline
 

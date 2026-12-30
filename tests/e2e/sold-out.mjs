@@ -46,6 +46,7 @@ try {
   await page.goto(server);
   await page.getByLabel('Edit key').last().fill('e2e');
   await button('Open the editor').click();
+  await page.getByRole('button', { name: 'Not now' }).click();
   await until('deck open', async () => await page.locator('#deck-name').inputValue() === 'Menu');
   await button('Items').click();
   const ribs = page.getByRole('switch', { name: 'Smoked ribs is sold out' });

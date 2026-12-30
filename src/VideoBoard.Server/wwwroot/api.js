@@ -1,50 +1,48 @@
-import { askDialog } from './dom.js';
-
-const KEY = 'board-edit-key';
-let asking = null;
+let signIn = null, asking = null, onRefused = async () => {};
 
 export class ApiError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
-/** Calls the board server. Asks for the edit key when it's missing or wrong. */
-export async function api(method, path, body, headers = {}) {
-  for (;;) {
-    const key = localStorage.getItem(KEY);
-    const isFile = body instanceof Blob;
-    let response;
-    try {
-      // Header values can only hold plain characters. A key with others can't be right.
-      response = await fetch(`/api/${path}`, {
-        method,
-        headers: { 'X-Edit-Key': encodeURI(key ?? ''), ...(body && !isFile ? { 'Content-Type': 'application/json' } : {}), ...headers },
-        body: body === undefined || isFile ? body : JSON.stringify(body),
-      });
-    } catch {
-      throw new ApiError(0, "Can't reach the board server.");
-    }
-    if (response.status === 401) {
-      // Several calls can fail at once. Only ask once.
-      asking ??= askForKey(key !== null).finally(() => { asking = null; });
-      await asking;
-      continue;
-    }
-    if (!response.ok) {
-      const problem = await response.json().catch(() => null);
-      throw new ApiError(response.status, problem?.errors?.join(' ') ?? `The server answered ${response.status}.`);
-    }
-    const data = response.status === 204 ? null : await response.json();
-    return { data, tag: response.headers.get('ETag') };
-  }
+/** @param handlers `credentials` gives the headers that say who this is, `ask` signs in again, and `refused` runs when something isn't allowed */
+export function useSignIn(handlers) {
+  signIn = handlers;
+  onRefused = handlers.refused;
 }
 
-async function askForKey(wasWrong) {
-  let key = null;
-  while (!key) key = await askDialog('Edit key', 'Edit key', 'Open the editor', {
-    type: 'password',
-    message: wasWrong ? "That key didn't work. Try again." : 'Enter the key from when the board server was set up.',
-  });
-  localStorage.setItem(KEY, key);
+/** Calls the board server once. A missing or ended sign-in is an error like any other. */
+export async function call(method, path, body, headers = {}) {
+  const isFile = body instanceof Blob;
+  let response;
+  try {
+    response = await fetch(`/api/${path}`, {
+      method,
+      headers: { ...(body && !isFile ? { 'Content-Type': 'application/json' } : {}), ...headers },
+      body: body === undefined || isFile ? body : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, "Can't reach the board server.");
+  }
+  if (!response.ok) {
+    const problem = await response.json().catch(() => null);
+    throw new ApiError(response.status, problem?.errors?.join(' ') ?? `The server answered ${response.status}.`);
+  }
+  const data = response.status === 204 ? null : await response.json();
+  return { data, tag: response.headers.get('ETag') };
+}
+
+/** Calls the board server as whoever is signed in. Asks to sign in when that's needed. */
+export async function api(method, path, body, headers = {}) {
+  for (;;) {
+    try { return await call(method, path, body, { ...signIn.credentials(), ...headers }); }
+    catch (error) {
+      if (error.status === 403) await onRefused();
+      if (error.status !== 401) throw error;
+      // Several calls can fail at once. Only ask once.
+      asking ??= signIn.ask().finally(() => { asking = null; });
+      await asking;
+    }
+  }
 }
 
 export const mediaUrl = id => `/media/${id}`;

@@ -97,7 +97,8 @@ public sealed partial class BoardStore
         return screens;
     }
 
-    public async Task<Screen> SaveScreenAsync(string id, Screen screen)
+    /// <param name="onlyDeck">Only change what it plays: the screen must be there already, and keeps its name.</param>
+    public async Task<Screen> SaveScreenAsync(string id, Screen screen, bool onlyDeck = false)
     {
         RequireId(id);
         foreach (var deckId in screen.DeckIds())
@@ -107,7 +108,9 @@ public sealed partial class BoardStore
         await LockedAsync(async () =>
         {
             // Leaving the schedule out keeps it, so a script that only knows about decks can't wipe it.
-            saved = saved with { Schedule = saved.Schedule ?? (await GetScreenAsync(id))?.Schedule };
+            var before = await GetScreenAsync(id);
+            if (onlyDeck) saved = saved with { Name = before?.Name ?? throw new BoardException(403, "Only an owner can add a screen.") };
+            saved = saved with { Schedule = saved.Schedule ?? before?.Schedule };
             await WriteAsync(PathFor("screens", id), saved);
         });
         return saved;
@@ -281,15 +284,17 @@ public sealed partial class BoardStore
     }
 
     /// <param name="mustBeNew">Refuse if the code is taken, so adding an item can't replace another one.</param>
-    public async Task<Item> SaveItemAsync(string id, Item item, bool mustBeNew)
+    /// <param name="keepPicture">Ignore the picture that comes along, for someone who only changes prices.</param>
+    public async Task<Item> SaveItemAsync(string id, Item item, bool mustBeNew, bool keepPicture = false)
     {
         var saved = ItemFields.Clean(item with { Id = id });
         if (ItemFields.Validate(saved) is { Count: > 0 } errors) throw new BoardException(400, [.. errors]);
         await LockedAsync(async () =>
         {
-            if (saved.MediaId is not null && FindMedia(saved.MediaId) is null) throw new BoardException(400, "This picture isn't uploaded.");
             var items = await ListItemsAsync();
             var index = items.FindIndex(i => SameItem(i.Id, id));
+            if (keepPicture) saved = saved with { MediaId = index < 0 ? null : items[index].MediaId };
+            else if (saved.MediaId is not null && FindMedia(saved.MediaId) is null) throw new BoardException(400, "This picture isn't uploaded.");
             if (index >= 0 && mustBeNew) throw new BoardException(412, $"The code {id} is already used by {items[index].Name}.");
             // Only the switch changes this. An item can be saved from a window that was opened before it was sold out.
             saved = saved with { SoldOut = index < 0 ? null : items[index].SoldOut };

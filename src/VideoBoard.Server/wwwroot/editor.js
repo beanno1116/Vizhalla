@@ -9,7 +9,9 @@ import { chooseItem, fillSlide, findItem, loadItems, setPicture, showItems, stor
 import { hasLetters, Inspector } from './inspector.js';
 import { chooseMedia } from './media.js';
 import { enter, renderSlide, whenReady } from './renderer.js';
+import { showPeople } from './people.js';
 import { drawShape, SHAPES } from './shapes.js';
+import { accountButton, may } from './signin.js';
 import { DeckStore, newId } from './store.js';
 import { dayPlan, fillSlide as fillPlayed, nextSlide, programAt } from './program.js';
 import { addDays, describeDate, describeTime, describeWhen, momentOn, storeTime } from './schedule.js';
@@ -59,10 +61,13 @@ $('bar').append(deckPicker, deckName,
   h('button', { class: 'danger', onclick: guard(deleteDeck) }, 'Delete'),
   h('button', { title: 'Your items and their prices', onclick: guard(async () => { await store.save(); await showItems(redraw); }) }, 'Items'),
   h('button', { title: 'Daily specials and their prices', onclick: guard(openSpecials) }, 'Specials'),
-  backupButton, alertsButton,
+  // What someone may not do isn't there. The board server checks it too.
+  ...(may('support') ? [backupButton, alertsButton] : []),
+  ...(may('owner') ? [h('button', { title: 'Who can sign in, and what they can do', onclick: guard(async () => { await store.save(); await showPeople(); }) }, 'People')] : []),
   undoButton, redoButton, status, h('span', { class: 'space' }), shape,
   h('button', { onclick: guard(preview) }, 'Preview'),
-  h('button', { class: 'primary', onclick: guard(showScreens) }, 'Deploy'));
+  h('button', { class: 'primary', onclick: guard(showScreens) }, 'Deploy'),
+  ...[accountButton(() => store.save())].filter(Boolean));
 
 /** Shows the deck in the shape of its screens. */
 function showShape() {
@@ -157,6 +162,7 @@ function showAlertsProblem({ problem }) {
 }
 showAlertsProblem({});
 async function watchProblems() {
+  if (!may('support')) return;
   // Without a server there are other signs of that.
   try {
     showBackupProblem((await api('GET', 'nightly-backup')).data);
@@ -653,7 +659,7 @@ async function showScreens() {
       const [text, bad] = playerNote(s, version) ?? [];
       return [statusOf(s), text && h('div', { class: `player-version ${bad ? 'bad' : ''}` }, text)].filter(Boolean);
     };
-    const empty = h('p', {}, 'Add your first screen below.');
+    const empty = h('p', {}, may('support') ? 'Add your first screen below.' : 'There are no screens yet. An owner can add them here.');
     const draw = () => {
       empty.hidden = screens.length > 0;
       for (const id of chosen) if (!screens.some(s => s.id === id && s.deckId)) chosen.delete(id);
@@ -679,7 +685,7 @@ async function showScreens() {
             }) }, 'Week')),
           h('div', { class: 'bad to-check' })),
         h('td', { class: 'quiet state' }, stateOf(screen)),
-        h('td', {}, h('button', { class: 'small danger', 'aria-label': `Remove ${screen.name}`, onclick: attempt(async () => {
+        h('td', {}, may('support') && h('button', { class: 'small danger', 'aria-label': `Remove ${screen.name}`, onclick: attempt(async () => {
           if (!await confirmDialog(`Remove ${screen.name}?`, 'It keeps showing its last slides, but you can no longer update it from here.', 'Remove')) return;
           await api('DELETE', `screens/${screen.id}`);
           await refresh();
@@ -763,8 +769,8 @@ async function showScreens() {
     return [
       empty,
       h('table', { class: 'screens' }, h('thead', {}, h('tr', {}, ['', 'Screen', 'Deck', 'Status', ''].map(t => h('th', {}, t)))), body),
-      h('h2', {}, 'Add a screen'),
-      h('form', { class: 'row', onsubmit: attempt(async event => {
+      may('support') && h('h2', {}, 'Add a screen'),
+      may('support') && h('form', { class: 'row', onsubmit: attempt(async event => {
         event.preventDefault();
         const id = idFrom(name.value, screens.map(s => s.id), 'screen');
         await api('PUT', `screens/${id}`, { name: name.value.trim(), deckId: store.deckId });

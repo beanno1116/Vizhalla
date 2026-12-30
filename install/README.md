@@ -38,7 +38,8 @@ Any 64-bit Windows 10, 11 or Server computer that stays on.
 3. The last page but one shows the addresses and the edit key. Print it or write it down. If it says that the network is public, press **Let the screens in**, but only on the store's own network.
 4. Reserve the computer's address in the store's router, so the players can always find it. The page shows the address and the number of the network card that a router asks for.
 5. Check that Windows has the right time and time zone. Schedules follow them.
-6. In the editor press **Deploy** and add each screen. Note its ScreenId.
+6. The editor asks for the edit key, and then offers to make the owner's own sign-in. Let the owner of the store do that, or press **Not now**.
+7. In the editor press **Deploy** and add each screen. Note its ScreenId.
 
 To see the current addresses and the edit key again, open **Video Board Details** in the Start menu. It needs an administrator.
 

@@ -35,7 +35,7 @@ Because each player keeps a copy, the TVs go on playing when the server or the n
 **The store needs:**
 
 - A 64-bit Windows 10, Windows 11 or Windows Server computer that stays on, and an administrator account on it
-- A private network that the server and all TVs are on. Don't use guest Wi-Fi: the edit key isn't encrypted on its way over the network.
+- A private network that the server and all TVs are on. Don't use guest Wi-Fi: passwords and the edit key aren't encrypted on their way over the network.
 - Access to the router, to reserve the server's address
 
 ## 1. Install the board server
@@ -55,7 +55,7 @@ Because each player keeps a copy, the TVs go on playing when the server or the n
 
    ![Choosing the folder for decks, pictures and videos](images/setup-data-folder.png)
 
-5. **Edit key and port:** the edit key is the password for the editor. Let the setup program make one, or choose **Use my own key**. Leave the port at 5200, unless a message says that another program uses it.
+5. **Edit key and port:** the edit key opens the whole editor. People can get their own sign-in later. Let the setup program make one, or choose **Use my own key**. Leave the port at 5200, unless a message says that another program uses it.
 
    ![Choosing the edit key and the port](images/setup-edit-key.png)
 
@@ -68,6 +68,9 @@ Because each player keeps a copy, the TVs go on playing when the server or the n
    - **Also save it on the desktop** leaves a copy that anyone who uses this computer can read. Uncheck it if that isn't wanted.
 
 8. Press **Next** and **Finish**. The editor opens and asks for the edit key.
+9. **Make your own sign-in:** let the store's owner choose a name and a password here, and press **Make me the owner**. The owner can then add others with **People**, such as someone who may only change prices. See the [user guide](User-Guide.md#give-everyone-their-own-sign-in).
+
+   Is the owner not there? Press **Not now**. The editor then works with the edit key, and the owner can do this later with **People**.
 
 To see the addresses and the key again later, open **Video Board Details** in the Start menu. It needs an administrator.
 
@@ -80,11 +83,11 @@ In the store's router, reserve the server's address. This is often called a DHCP
 - the address, such as `192.168.1.20`
 - the number of the network card, such as `AA-BB-CC-00-11-22`
 
-Then check it from another computer in the store: open the address under **On other computers** in a browser. You should see the editor ask for the edit key.
+Then check it from another computer in the store: open the address under **On other computers** in a browser. You should see the editor ask you to sign in, or for the edit key if there are no people yet.
 
 ## 3. Add the screens in the editor
 
-1. Open the editor and enter the edit key.
+1. Open the editor and sign in as an owner, or with the edit key.
 2. Press **Deploy**, at the top right.
 3. Under **Add a screen**, type a name for each TV, such as `Front counter`, and press **Add**.
 4. Below each name is its **ScreenId**, such as `front-counter`. Write it down if you use Raspberry Pis. A Windows computer lets you choose the screen from a list.
@@ -176,11 +179,12 @@ Until you deploy to it, the TV says which screen it is:
 - [ ] In the editor, press **Backup**, then **Download a backup**. Store the file somewhere else than on the server.
 - [ ] In the same window, under **Every night**, enter a folder on a USB drive that stays in the server, such as `E:\Backups`, and press **Save and make one now**. Without this, the nightly backups are on the server's own disk only.
 - [ ] Does the store want an email when a TV goes offline? In the editor, press **Alerts**, fill it in and press **Save and send a test**. See the [user guide](User-Guide.md#get-an-email-when-a-tv-goes-offline).
-- [ ] The store has the editor's address, the edit key and the [User guide](User-Guide.md).
+- [ ] The owner can sign in with their own name, and has the editor's address and the [User guide](User-Guide.md).
+- [ ] The owner keeps the edit key in a safe place. It opens everything, also when a password is lost, so the rest of the staff doesn't need it. If you saved a copy of it on the desktop, delete that file.
 
 ## Updating
 
-Decks, items, pictures, settings and the edit key are kept.
+Decks, items, pictures, settings, people and the edit key are kept.
 
 1. Make a backup in the editor.
 2. Run the new `VideoBoardServerSetup.exe` on the server. It sees that the server is already there and skips the questions about folders.
@@ -188,6 +192,8 @@ Decks, items, pictures, settings and the edit key are kept.
 4. On each Pi, copy the new `videoboard-player-pi.tar.gz` to the home folder and run the same two lines as when you [installed it](#a-raspberry-pi). Press Enter at both questions to keep the address and the ScreenId, then restart the Pi. To get to the desktop first, see [Getting to the player's desktop](Troubleshooting.md#getting-to-the-players-desktop).
 
 To see which version each one has, press **Deploy** in the editor. The server's version is at the bottom, and each player's is under its status. A red line says which one needs an update.
+
+**From a version before 1.1.5:** the editor works with the edit key until the owner makes a sign-in with **People**. From then on, every browser asks for a name and password. If staff know the edit key, change it after that, see [Troubleshooting](Troubleshooting.md#the-edit-key-must-change).
 
 Update the server and the players on the same day. An older player may not be able to show something new on a slide.
 
@@ -198,7 +204,7 @@ You need a backup file from the old server. If the old one still works, make a n
 1. If the old computer still runs the board server, turn it off or remove the server from it. Otherwise two computers want the same address.
 2. Install the server on the new computer, as in step 1. It gets a **new edit key**, because the key isn't in the backup. Choose **Use my own key** if the store wants to keep the old one.
 3. In the editor press **Backup**, choose the backup file and pick **Replace everything**.
-   Set the folder for the nightly backups again under **Every night**, and the emails under **Alerts**. Those settings aren't in the backup.
+   Set the folder for the nightly backups again under **Every night**, the emails under **Alerts**, and the people under **People**. Those aren't in the backup.
 4. In the router, give the new computer the address that the old one had. The players then find it by themselves.
 
    If that isn't possible, enter the new address on each player. On a Windows computer run `VideoBoardPlayerSetup.exe` again, and on a Pi `sudo bash videoboard-player/install.sh`.

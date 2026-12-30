@@ -18,7 +18,7 @@ export function openDialog(title, build) {
     let result = null;
     const dialog = h('dialog', { 'aria-label': title, onclose: () => { dialog.remove(); resolve(result); } }, h('h1', {}, title));
     const close = value => { result = value ?? null; dialog.close(); };
-    dialog.append(...[build(close, dialog)].flat());
+    dialog.append(...[build(close, dialog)].flat().filter(child => child != null && child !== false));
     document.body.append(dialog);
     dialog.showModal();
   });

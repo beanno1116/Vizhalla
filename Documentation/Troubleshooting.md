@@ -18,6 +18,9 @@ Find what you see, and try the steps in order. Steps on the server need a Window
 
 **The editor**
 - [The editor doesn't open](#the-editor-doesnt-open)
+- [Someone can't sign in](#someone-cant-sign-in)
+- [A button is missing](#a-button-is-missing)
+- [Support can't sign in with the code](#support-cant-sign-in-with-the-code)
 - [The edit key is lost or doesn't work](#the-edit-key-is-lost-or-doesnt-work)
 - [The edit key must change](#the-edit-key-must-change)
 - [A template doesn't look right](#a-template-doesnt-look-right)
@@ -178,6 +181,27 @@ Press **Deploy**, then **Undo a deploy**, and go back on the screens that are wr
 2. Check that this computer is on the store's own network, and not on guest Wi-Fi.
 3. On the server, open Settings, Network, choose the network and check that it's set to **Private**.
 
+### Someone can't sign in
+
+| What you see | What to do |
+| --- | --- |
+| **This name and password don't belong together.** | Capital letters matter in the password, but not in the name. If it's forgotten, an owner presses **People**, then **Change** next to the name, and enters a new password. |
+| **That was wrong too many times.** | Wait as long as it says, at most a minute. This slows down someone who is guessing. |
+| The only owner forgot the password | Choose **Use the edit key** where you sign in. Then press **People** and enter a new password for the owner. |
+| It asks for the edit key, and not for a name | There are no people on this server. That's so on a new server, and also after moving to another computer, because people aren't in a backup. Enter the edit key and add them with **People**. |
+| The same, but there were people before | The file with the people may be damaged. Everyone must be added again. The log says so, see [Where to look for details](#where-to-look-for-details). |
+| It asks to sign in again | You didn't use the editor on this computer for 30 days, your password was changed, or an owner removed you |
+
+### A button is missing
+
+You see only what your role allows. **Backup**, **Alerts**, **People** and adding or removing a screen are for owners. With **Prices only** there are no slides and no **Deploy**. An owner can change your role with **People**. See the [user guide](User-Guide.md#give-everyone-their-own-sign-in).
+
+### Support can't sign in with the code
+
+- A code works once. For another computer, or after closing the tab, the owner presses **New code** under **People**.
+- It stops 24 hours after the owner made it, also when it was never used.
+- Choose **Use a support code** where you sign in. If the page asks for the edit key, there are no people yet, and codes don't work without them.
+
 ### The edit key is lost or doesn't work
 
 - On the server, open **Video Board Details** in the Start menu. It shows the current key and needs an administrator.
@@ -185,7 +209,9 @@ Press **Deploy**, then **Undo a deploy**, and go back on the screens that are wr
 
 ### The edit key must change
 
-For example, because someone who knew it left. On the server, run the setup program again and choose **Use my own key**. Decks and prices are kept. Every browser asks for the new key once, and the screens keep playing.
+For example, because someone who knew it left. On the server, run the setup program again and choose **Use my own key**. Decks and prices are kept. Everyone who signs in with a name notices nothing, and the screens keep playing. Without people, every browser asks for the new key once.
+
+Scripts that send prices or decks to the board server use the edit key too, so give them the new one.
 
 ### A template doesn't look right
 
@@ -244,6 +270,8 @@ The button says this when the last email about an offline TV didn't go out, or a
 | Message | What to do |
 | --- | --- |
 | **Can't reach the board server.** | The server is off, or your computer has no network. Leave the page open: it saves your changes when the server is back. |
+| **Your sign-in doesn't allow this. Ask an owner.** | This is for another role. See [A button is missing](#a-button-is-missing). |
+| **… is the only owner** | There must always be one. Make someone else an owner first. |
 | **Someone else changed this deck** | Two people or two windows have the same deck open. **Load their version** drops your last changes. **Keep mine** drops theirs. |
 | **Player … Update it to …**, or **Older player. Update it.** | The player is from before the board server's version. It keeps playing, but may not show the newest things. See [Updating](Install-Guide.md#updating). |
 | **Player … is newer than the board server** | Update the server too |
@@ -292,7 +320,7 @@ The button says this when the last email about an offline TV didn't go out, or a
 
 3. **Is Windows keeping it out?** On the server, open Settings, Network, choose the network and set it to **Private**. Only do that on the store's own network.
 4. **Are both on the same network?** Guest Wi-Fi usually can't reach other devices in the store.
-5. **Test it from the player,** with the server's own address. On a Windows computer, open that address in a browser: the editor should ask for the edit key. On a Pi:
+5. **Test it from the player,** with the server's own address. On a Windows computer, open that address in a browser: the editor should ask to sign in, or for the edit key. On a Pi:
 
    ```bash
    curl -s -o /dev/null -w '%{http_code}\n' http://192.168.1.20:5200
@@ -366,4 +394,4 @@ Have this ready:
 - Whether the editor opens on the server's own computer
 - The messages from [Where to look for details](#where-to-look-for-details)
 
-Don't send the edit key along.
+Don't send a password or the edit key along. If support has to look in the editor, an owner can [let them in](User-Guide.md#let-support-in) with a code.

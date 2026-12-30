@@ -32,11 +32,12 @@ builder.Services.AddSingleton<NightlyBackup>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<NightlyBackup>());
 builder.Services.AddSingleton<Players>();
 builder.Services.AddSingleton<ScreenAlerts>();
+builder.Services.AddSingleton(sp => new People(dataDirectory, EditKey(builder.Configuration["Board:EditKey"], dataDirectory, sp.GetRequiredService<ILogger<People>>()), sp.GetRequiredService<ILogger<People>>()));
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ScreenAlerts>());
 
 var app = builder.Build();
 app.Services.GetRequiredService<BoardStore>();
-var editKey = Encoding.UTF8.GetBytes(EditKey(app.Configuration["Board:EditKey"], dataDirectory, app.Logger));
+var people = app.Services.GetRequiredService<People>();
 app.Logger.LogInformation("Video board server {Version}", ProductVersion.Current);
 var players = app.Services.GetRequiredService<Players>();
 
@@ -59,6 +60,21 @@ app.Use(async (context, next) =>
         context.Response.StatusCode = e.StatusCode;
         await context.Response.WriteAsJsonAsync(new { errors = new[] { (e.InnerException as JsonException)?.Message ?? e.Message } });
     }
+});
+
+// Everything under /api that isn't marked as open needs someone who may do it. This comes before anything of the request is read.
+app.Use(async (context, next) =>
+{
+    if (context.GetEndpoint()?.Metadata.GetMetadata<Needs>() is { } needs)
+    {
+        var headers = context.Request.Headers;
+        var session = headers["X-Session"].ToString();
+        var caller = session.Length > 0 ? await people.FindAsync(session, DateTimeOffset.UtcNow) : people.WithKey(headers["X-Edit-Key"].ToString(), Address(context), DateTimeOffset.UtcNow);
+        if (caller is null) throw new BoardException(401, "Sign in first.");
+        if (caller.Role < needs.Role) throw new BoardException(403, "Your sign-in doesn't allow this. Ask an owner.");
+        context.Items[typeof(Caller)] = caller;
+    }
+    await next(context);
 });
 
 // Players: no key, because they only read what their screen shows.
@@ -94,7 +110,7 @@ app.MapGet("/media/{id}", (string id, BoardStore store, HttpContext context) =>
 app.MapGet("/backup/{id}", (string id, BoardStore store) =>
     store.FindWork(id) is { } path ? Results.File(path, "application/zip", BoardStore.BackupName(DateTimeOffset.Now), enableRangeProcessing: true) : Results.NotFound());
 
-// The editor page itself is open. It asks for the key before it can do anything.
+// The editor page itself is open. It asks who you are before it can do anything.
 var page = new WebFiles(typeof(Program).Assembly);
 app.MapGet("/{file=index.html}", (string file, HttpContext context) =>
 {
@@ -104,13 +120,22 @@ app.MapGet("/{file=index.html}", (string file, HttpContext context) =>
     return Results.Stream(stream, WebFiles.ContentType(file));
 });
 
-// Editing: everything here needs the key.
-var edit = app.MapGroup("/api").AddEndpointFilter(async (context, next) =>
-{
-    var given = Encoding.UTF8.GetBytes(context.HttpContext.Request.Headers["X-Edit-Key"].ToString());
-    return CryptographicOperations.FixedTimeEquals(given, editKey) ? await next(context) : Results.Unauthorized();
-});
-edit.MapGet("/decks", (BoardStore store) => store.ListDecksAsync());
+// Signing in. The page asks first whether that takes a name or the edit key.
+app.MapGet("/api/sign-in", () => new { People = people.Any });
+app.MapPost("/api/sign-in", (SignInRequest request, HttpContext context) => people.SignInAsync(request, Address(context), DateTimeOffset.UtcNow));
+
+// Editing. What doesn't say who may do it is for owners only.
+var edit = app.MapGroup("/api").WithMetadata(new Needs(Role.Owner));
+edit.MapGet("/me", (Caller caller) => new { caller.Name, caller.Role, IsPerson = caller.PersonId is not null, People = people.Any }).For(Role.Prices);
+edit.MapPost("/me/password", async (PasswordRequest request, Caller caller) => { await people.ChangePasswordAsync(caller, request.Before, request.After, DateTimeOffset.UtcNow); return Results.NoContent(); }).For(Role.Prices);
+edit.MapPost("/sign-out", async (Caller caller) => { await people.SignOutAsync(caller); return Results.NoContent(); }).For(Role.Prices);
+edit.MapGet("/people", () => people.Status(DateTimeOffset.UtcNow));
+edit.MapPost("/people", (PersonRequest request) => people.AddAsync(request));
+edit.MapPut("/people/{id}", (string id, PersonRequest request, Caller caller) => people.SetAsync(id, request, caller));
+edit.MapDelete("/people/{id}", async (string id) => { await people.RemoveAsync(id); return Results.NoContent(); });
+edit.MapPost("/support", () => people.AllowSupportAsync(DateTimeOffset.UtcNow));
+edit.MapDelete("/support", async () => { await people.StopSupportAsync(); return Results.NoContent(); });
+edit.MapGet("/decks", (BoardStore store) => store.ListDecksAsync()).For(Role.Editor);
 edit.MapGet("/decks/{id}", async (string id, BoardStore store, HttpContext context) =>
 {
     // Read the tag first. If the deck changes in between, the next save is refused instead of undoing that change.
@@ -118,17 +143,17 @@ edit.MapGet("/decks/{id}", async (string id, BoardStore store, HttpContext conte
     if (tag is null || await store.GetDeckAsync(id) is not { } deck) return Results.NotFound();
     context.Response.Headers.ETag = $"\"{tag}\"";
     return Results.Ok(deck);
-});
+}).For(Role.Editor);
 edit.MapPut("/decks/{id}", async (string id, Deck deck, BoardStore store, HttpContext context) =>
 {
     var headers = context.Request.Headers;
     var expected = headers.IfNoneMatch == "*" ? "*" : headers.IfMatch.Count > 0 ? headers.IfMatch.ToString().Trim('"') : null;
     context.Response.Headers.ETag = $"\"{await store.SaveDeckAsync(id, deck, expected)}\"";
     return Results.NoContent();
-});
-edit.MapDelete("/decks/{id}", async (string id, BoardStore store) => { await store.DeleteDeckAsync(id); return Results.NoContent(); });
-edit.MapGet("/deleted-decks", (BoardStore store) => store.ListDeletedDecksAsync());
-edit.MapPost("/deleted-decks/{id}", (string id, BoardStore store) => store.RecoverDeckAsync(id));
+}).For(Role.Editor);
+edit.MapDelete("/decks/{id}", async (string id, BoardStore store) => { await store.DeleteDeckAsync(id); return Results.NoContent(); }).For(Role.Editor);
+edit.MapGet("/deleted-decks", (BoardStore store) => store.ListDeletedDecksAsync()).For(Role.Editor);
+edit.MapPost("/deleted-decks/{id}", (string id, BoardStore store) => store.RecoverDeckAsync(id)).For(Role.Editor);
 edit.MapGet("/screens", async (BoardStore store) =>
 {
     var result = new List<object>();
@@ -151,72 +176,75 @@ edit.MapGet("/screens", async (BoardStore store) =>
         });
     }
     return result;
-});
-edit.MapPut("/screens/{id}", (string id, Screen screen, BoardStore store) => store.SaveScreenAsync(id, screen));
+}).For(Role.Editor);
+// An editor chooses what a screen plays. Adding, naming and removing screens is not for them.
+edit.MapPut("/screens/{id}", (string id, Screen screen, Caller caller, BoardStore store) => store.SaveScreenAsync(id, screen, onlyDeck: caller.Role < Role.Support)).For(Role.Editor);
 edit.MapDelete("/screens/{id}", async (string id, BoardStore store) =>
 {
     await store.DeleteScreenAsync(id);
     players.Forget(id);
     return Results.NoContent();
-});
-edit.MapGet("/media", (BoardStore store) => store.ListMediaAsync());
-edit.MapDelete("/media/{id}", async (string id, BoardStore store) => { await store.DeleteMediaAsync(id); return Results.NoContent(); });
+}).For(Role.Support);
+edit.MapGet("/media", (BoardStore store) => store.ListMediaAsync()).For(Role.Editor);
+edit.MapDelete("/media/{id}", async (string id, BoardStore store) => { await store.DeleteMediaAsync(id); return Results.NoContent(); }).For(Role.Editor);
 // Earlier slides and deleted decks don't stop that, but the editor tells which can't be brought back afterwards.
-edit.MapGet("/media/{id}/lost", (string id, BoardStore store) => store.LostWithoutAsync(id));
+edit.MapGet("/media/{id}/lost", (string id, BoardStore store) => store.LostWithoutAsync(id)).For(Role.Editor);
 edit.MapPost("/media", async (HttpContext context, BoardStore store, IConfiguration config) =>
 {
     var limit = context.Features.Get<IHttpMaxRequestBodySizeFeature>();
     if (limit is { IsReadOnly: false }) limit.MaxRequestBodySize = config.GetValue("Board:MaxUploadMegabytes", 500L) * 1024 * 1024;
     return await store.AddMediaAsync(context.Request.Body, Uri.UnescapeDataString(context.Request.Headers["X-File-Name"].ToString()), context.RequestAborted);
-});
-edit.MapGet("/items", (BoardStore store) => store.ListItemsAsync());
-edit.MapPut("/items/{id}", (string id, Item item, BoardStore store, HttpContext context) => store.SaveItemAsync(id, item, context.Request.Headers.IfNoneMatch == "*"));
-edit.MapDelete("/items/{id}", async (string id, BoardStore store) => { await store.DeleteItemAsync(id); return Results.NoContent(); });
+}).For(Role.Editor);
+edit.MapGet("/items", (BoardStore store) => store.ListItemsAsync()).For(Role.Prices);
+edit.MapPut("/items/{id}", (string id, Item item, Caller caller, BoardStore store, HttpContext context) => store.SaveItemAsync(id, item, context.Request.Headers.IfNoneMatch == "*", keepPicture: caller.Role < Role.Editor)).For(Role.Prices);
+edit.MapDelete("/items/{id}", async (string id, BoardStore store) => { await store.DeleteItemAsync(id); return Results.NoContent(); }).For(Role.Prices);
 // Sold out or back again. This one doesn't wait for a button: it's on the screens within seconds.
-edit.MapPut("/items/{id}/sold-out", async (string id, SoldOutRequest request, BoardStore store) => Changed(await store.SetSoldOutAsync(id, request.SoldOut)));
-edit.MapGet("/sold-out", (BoardStore store) => store.GetSoldOutSettingsAsync());
-edit.MapPut("/sold-out", async (SoldOutSettings settings, BoardStore store) => Changed(await store.SaveSoldOutSettingsAsync(settings)));
-edit.MapGet("/specials", async (BoardStore store) => new { store.TimeZone, Specials = await store.ListSpecialsAsync() });
-edit.MapPut("/specials/{id}", (string id, Special special, BoardStore store) => store.SaveSpecialAsync(id, special));
-edit.MapDelete("/specials/{id}", async (string id, BoardStore store) => { await store.DeleteSpecialAsync(id); return Results.NoContent(); });
+edit.MapPut("/items/{id}/sold-out", async (string id, SoldOutRequest request, BoardStore store) => Changed(await store.SetSoldOutAsync(id, request.SoldOut))).For(Role.Prices);
+edit.MapGet("/sold-out", (BoardStore store) => store.GetSoldOutSettingsAsync()).For(Role.Prices);
+edit.MapPut("/sold-out", async (SoldOutSettings settings, BoardStore store) => Changed(await store.SaveSoldOutSettingsAsync(settings))).For(Role.Prices);
+edit.MapGet("/specials", async (BoardStore store) => new { store.TimeZone, Specials = await store.ListSpecialsAsync() }).For(Role.Prices);
+edit.MapPut("/specials/{id}", (string id, Special special, BoardStore store) => store.SaveSpecialAsync(id, special)).For(Role.Prices);
+edit.MapDelete("/specials/{id}", async (string id, BoardStore store) => { await store.DeleteSpecialAsync(id); return Results.NoContent(); }).For(Role.Prices);
 // Reports what an item file would change. With ?save=true it also saves it.
 edit.MapPost("/item-import", async (HttpContext context, BoardStore store, bool save = false) =>
 {
     var file = new MemoryStream();
     await context.Request.Body.CopyToAsync(file, context.RequestAborted);
     return await store.ImportItemsAsync(file.ToArray(), save);
-});
+}).For(Role.Prices);
 // Which screens show older prices, and the button that updates them.
-edit.MapGet("/item-updates", (BoardStore store) => store.ScreensWithOldItemsAsync());
-edit.MapPost("/item-updates", async (BoardStore store) => Changed(await store.UpdateItemsOnScreensAsync()));
-edit.MapGet("/backup", (BoardStore store) => store.BackupStatus());
-edit.MapPost("/backup", (BoardStore store) => store.MakeBackupAsync());
-edit.MapGet("/nightly-backup", (NightlyBackup nightly) => nightly.Status());
-edit.MapPut("/nightly-backup", (NightlySettings settings, NightlyBackup nightly) => nightly.ChangeAsync(settings, DateTimeOffset.UtcNow));
-edit.MapPost("/nightly-backup", (NightlyBackup nightly) => nightly.RunAsync(DateTimeOffset.UtcNow));
-edit.MapGet("/nightly-backup/files", (NightlyBackup nightly) => nightly.ListAsync());
+edit.MapGet("/item-updates", (BoardStore store) => store.ScreensWithOldItemsAsync()).For(Role.Prices);
+edit.MapPost("/item-updates", async (BoardStore store) => Changed(await store.UpdateItemsOnScreensAsync())).For(Role.Prices);
+edit.MapGet("/backup", (BoardStore store) => store.BackupStatus()).For(Role.Support);
+edit.MapPost("/backup", (BoardStore store) => store.MakeBackupAsync()).For(Role.Support);
+edit.MapGet("/nightly-backup", (NightlyBackup nightly) => nightly.Status()).For(Role.Support);
+edit.MapPut("/nightly-backup", (NightlySettings settings, NightlyBackup nightly) => nightly.ChangeAsync(settings, DateTimeOffset.UtcNow)).For(Role.Support);
+edit.MapPost("/nightly-backup", (NightlyBackup nightly) => nightly.RunAsync(DateTimeOffset.UtcNow)).For(Role.Support);
+edit.MapGet("/nightly-backup/files", (NightlyBackup nightly) => nightly.ListAsync()).For(Role.Support);
 // Like sending a file to /restore: it only tells what would change.
-edit.MapPost("/nightly-backup/files/{name}", (string name, NightlyBackup nightly, HttpContext context) => nightly.OpenAsync(name, context.RequestAborted));
+edit.MapPost("/nightly-backup/files/{name}", (string name, NightlyBackup nightly, HttpContext context) => nightly.OpenAsync(name, context.RequestAborted)).For(Role.Support);
 // Emails about screens that are offline.
-edit.MapGet("/alerts", (ScreenAlerts alerts) => alerts.Status());
-edit.MapPut("/alerts", (AlertRequest request, ScreenAlerts alerts) => alerts.ChangeAsync(request, DateTimeOffset.UtcNow));
-edit.MapPost("/alerts/test", (ScreenAlerts alerts, HttpContext context) => alerts.TestAsync(DateTimeOffset.UtcNow, context.RequestAborted));
+edit.MapGet("/alerts", (ScreenAlerts alerts) => alerts.Status()).For(Role.Support);
+edit.MapPut("/alerts", (AlertRequest request, ScreenAlerts alerts) => alerts.ChangeAsync(request, DateTimeOffset.UtcNow)).For(Role.Support);
+edit.MapPost("/alerts/test", (ScreenAlerts alerts, HttpContext context) => alerts.TestAsync(DateTimeOffset.UtcNow, context.RequestAborted)).For(Role.Support);
 // Restoring takes two steps: send the file to see what it would do, and then choose. Nothing changes in the first.
 edit.MapPost("/restore", async (HttpContext context, BoardStore store) =>
 {
     var limit = context.Features.Get<IHttpMaxRequestBodySizeFeature>();
     if (limit is { IsReadOnly: false }) limit.MaxRequestBodySize = null;
     return await store.CheckBackupAsync(context.Request.Body, context.RequestAborted);
-});
-edit.MapPost("/restore/undo", (BoardStore store) => store.UndoRestoreAsync());
-edit.MapPost("/restore/{id}", (string id, BoardStore store, bool replace = false) => store.RestoreAsync(id, replace));
-edit.MapPost("/deploy", async (DeployRequest request, BoardStore store) => Changed(await store.DeployAsync(request.Screens)));
+}).For(Role.Support);
+edit.MapPost("/restore/undo", (BoardStore store) => store.UndoRestoreAsync()).For(Role.Support);
+edit.MapPost("/restore/{id}", (string id, BoardStore store, bool replace = false) => store.RestoreAsync(id, replace)).For(Role.Support);
+edit.MapPost("/deploy", async (DeployRequest request, BoardStore store) => Changed(await store.DeployAsync(request.Screens))).For(Role.Editor);
 // What screens showed before, and the way back to it.
-edit.MapGet("/earlier-deploys", (BoardStore store) => store.ListDeploysAsync());
-edit.MapGet("/earlier-deploys/{screen}/{id}", async (string screen, string id, BoardStore store) => await store.GetEarlierDeployAsync(screen, id) is { } slides ? Results.Ok(slides) : Results.NotFound());
-edit.MapPost("/earlier-deploys", async (GoBackRequest request, BoardStore store) => Changed(await store.GoBackAsync(request.Screens ?? [])));
+edit.MapGet("/earlier-deploys", (BoardStore store) => store.ListDeploysAsync()).For(Role.Editor);
+edit.MapGet("/earlier-deploys/{screen}/{id}", async (string screen, string id, BoardStore store) => await store.GetEarlierDeployAsync(screen, id) is { } slides ? Results.Ok(slides) : Results.NotFound()).For(Role.Editor);
+edit.MapPost("/earlier-deploys", async (GoBackRequest request, BoardStore store) => Changed(await store.GoBackAsync(request.Screens ?? []))).For(Role.Editor);
 
 app.Run();
+
+static string Address(HttpContext context) => context.Connection.RemoteIpAddress?.ToString() ?? "";
 
 static IEnumerable<object> Changed(List<Release> releases) => releases.Select(r => new { r.ScreenId, r.Version, r.Id });
 
@@ -242,5 +270,12 @@ internal sealed record DeployRequest(List<string>? Screens = null);
 /// <param name="Screens">The id of an earlier deploy for each screen.</param>
 internal sealed record GoBackRequest(Dictionary<string, string>? Screens = null);
 internal sealed record SoldOutRequest(bool SoldOut);
+internal sealed record PasswordRequest(string Before, string After);
+
+internal static class ForRole
+{
+    /// <summary>Lets this role and the ones above it use an action.</summary>
+    public static RouteHandlerBuilder For(this RouteHandlerBuilder action, Role role) => action.WithMetadata(new Needs(role));
+}
 
 public partial class Program;
