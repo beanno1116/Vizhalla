@@ -1,6 +1,7 @@
 import { api, mediaUrl } from './api.js';
 import { askDialog, confirmDialog, h, openDialog } from './dom.js';
 import { byName, customFields as customFieldsOf, FIELD, FIELDS, fillElement as fill, inStock, keyOf, same, valueOf } from './fill.js';
+import { folderNews, showFolder } from './folder.js';
 import { chooseMedia } from './media.js';
 import { describeWhen, storeTime } from './schedule.js';
 import { may } from './signin.js';
@@ -230,7 +231,7 @@ function importFile() {
       h('p', {}, 'A CSV, JSON or XML file. Each item needs a ', h('b', {}, 'code'), ' and a ', h('b', {}, 'name'), '. It can also have a price, sale price, sale start, sale end, category, size and description. Anything else becomes a field of your own.'),
       h('p', { class: 'quiet' }, 'Items are matched by code. What the file leaves out stays as it is. You see the changes before anything is saved.'),
       picker, report,
-      h('div', { class: 'actions' }, h('button', { onclick: () => close() }, 'Cancel'), save),
+      h('div', { class: 'actions' }, h('button', { title: 'Files that another system puts in a folder', onclick: async () => { await showFolder(customFields()); close(); } }, 'From a folder\u2026'), h('span', { class: 'space' }), h('button', { onclick: () => close() }, 'Cancel'), save),
     ];
   });
 }
@@ -313,9 +314,11 @@ export function itemList({ close = null, changed = () => {} } = {}) {
   const refresh = async text => { draw(); say(text); changed(); await check(); };
   draw();
   check();
+  const { news, refresh: refreshNews } = folderNews(customFields(), async text => { await loadItems(); await refresh(text); });
   return [
+    news,
     h('div', { class: 'row' }, search, h('button', { onclick: attempt(async () => { const item = await editItem(); if (item) await refresh(`${item.name} is added.`); }) }, 'Add an item'),
-      h('button', { onclick: attempt(async () => { const done = await importFile(); if (done) await refresh(done); }) }, 'Import a file'),
+      h('button', { onclick: attempt(async () => { const done = await importFile(); if (done) await refresh(done); await refreshNews(); }) }, 'Import a file'),
       h('button', { title: 'As CSV, in the layout that Import a file reads', disabled: !items.length, onclick: downloadItems }, 'Download list')),
     h('div', { class: 'row sold-out-row' }, h('label', {}, onlySoldOut, ' ', soldOutCount), h('label', {}, 'On screens, when sold out: ', show)),
     h('div', { class: 'item-table' }, h('table', { class: 'screens' }, h('thead', {}, h('tr', {}, ['Code', 'Name', 'Category', 'Price', 'Sale price', 'Sold out', ''].map(t => h('th', {}, t)))), body)),

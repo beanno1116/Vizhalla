@@ -15,6 +15,7 @@ For the people in the store who make the slides and keep the prices up to date.
 - [Undo a deploy](#undo-a-deploy)
 - [Bring back a deleted deck](#bring-back-a-deleted-deck)
 - [Items and prices](#items-and-prices)
+- [Import prices from a folder](#import-prices-from-a-folder)
 - [Sold out](#sold-out)
 - [Sales](#sales)
 - [Daily specials](#daily-specials)
@@ -64,9 +65,9 @@ This is for the owner. Until you add people, everything works as before, with th
 
 | Role | What they can do |
 | --- | --- |
-| **Prices only** | Items, prices, specials, sold out and the price file, and **Update prices on screens**. They see only those lists, without slides and without **Deploy**. |
+| **Prices only** | Items, prices, specials, sold out and the price file, and **Update prices on screens**. They can also say yes or no to a price file that waits. They see only those lists, without slides and without **Deploy**. |
 | **Editor** | The same, and also decks, pictures, schedules, **Deploy** and **Undo a deploy** |
-| **Owner** | Everything, also people, adding and removing screens, backups, restoring and alerts |
+| **Owner** | Everything, also people, adding and removing screens, backups, restoring, alerts and importing from a folder |
 
 This is all that someone with **Prices only** sees:
 
@@ -314,9 +315,61 @@ That button only sends prices and other item information. Slides you're still wo
 
 - **A whole category in a table:** add a table and choose the category under **Rows**. New items in that category appear by themselves.
 - **Your own information:** **Add a field** adds something such as Calories to every item. Type `{calories}` in the text of a linked item to show it.
-- **Many items at once:** **Import a file** reads a CSV, JSON or XML file. It shows what would change before it saves anything. **Download list** gives you a CSV file in the right layout to start from.
+- **Many items at once:** **Import a file** reads a CSV, JSON or XML file. It shows what would change before it saves anything. **Download list** gives you a CSV file in the right layout to start from. Files can also be [imported by themselves](#import-prices-from-a-folder).
 
 > **Excel tip:** Excel removes the zeros at the start of codes. Set the code column to Text before you type or paste codes.
+
+## Import prices from a folder
+
+Another system, such as your register software, can put its price files in a folder. The board server picks them up, and the new prices go to the TVs by themselves. This is off until an owner sets it up.
+
+**To set it up:**
+
+1. Press **Items**, **Import a file**, then **From a folder…**.
+2. Check **Import the files in this folder by itself** and enter the folder, such as `C:\PriceFiles`. That's a folder on the board server's computer. The board makes it if it isn't there.
+3. Does the other system use its own names for the columns? Press **Set up the columns**, see below.
+4. Press **Save**. If there are files in the folder already, the editor asks whether to import those too.
+5. Have the other system save its files there, or put one there yourself. It's imported one to two minutes later.
+
+![The settings for importing from a folder](images/folder-import.png)
+
+### Set up the columns
+
+You only do this once. Skip it if your files use the same names as **Import a file**: code, name, price and so on.
+
+1. Press **Set up the columns** and choose one of the files that the other system makes. Nothing is imported yet.
+2. Choose under **On the board** what each column is. The examples help you to tell. What the board recognizes is filled in already, so check that too.
+3. Leave the rest on **Leave out**. **A new field…** keeps a column as your own information, such as Calories.
+4. If the first line of the file is an item already, uncheck **The first line has the names of the columns**.
+5. Press **Use these columns**, and then **Save**.
+
+![Matching the columns of a file](images/folder-columns.png)
+
+One column must be the **UPC or code**. Zeros in front don't matter here: `0000000000012` in the file is your item `00012`. A sale price of 0 means that there is no sale.
+
+### When a price looks wrong
+
+If a file changes a price by more than half, or makes it zero or empty, nothing in that file is imported yet. **Items** in the top row turns into a red **Prices to check**.
+
+1. Press **Prices to check**, then **Look at it**.
+2. Compare the prices. Below them is everything else that the file changes.
+3. Press **Import it anyway** if it's right, or **Don't import it**.
+
+![A file with a price that may be wrong](images/folder-check.png)
+
+The TVs keep their prices until someone decides. Anyone who can sign in may do that. Under **Checks**, the owner can choose another percentage or turn this off.
+
+### Good to know
+
+- **What happens to the files:** finished ones move to the folder **Done**, and those with a mistake to **Problems**, with a note that says what's wrong. Files that wait for an OK are in **Waiting**. The board deletes files from **Done** and **Problems** after 30 days.
+- **A file with a mistake changes nothing.** The button in the top row says **Import failed**. Press it, then **See why**. Correct the file and put it in the folder again.
+- **Items that aren't in the file stay.** Items that aren't in your list are added. If the other system sends everything the store sells, uncheck **Add items that aren't in the list yet**.
+- **Changes that someone saved in the item list go along** with the next file that changes something, also without **Update prices on screens**. Slides that you're still working on don't.
+- **Prices you change by hand** are replaced when a file has another price for that item.
+- **Emails:** the people under [Alerts](#get-an-email-when-a-tv-goes-offline) also hear about files that fail or wait, at most once an hour.
+- These settings are only on the server itself, not in a backup.
+
+> **Is the folder on another computer?** That only works if both computers are in the same Windows domain. If not, share a folder on the board server's computer, and let the other system save there. See [Troubleshooting](Troubleshooting.md#a-price-file-isnt-imported).
 
 ## Sold out
 
@@ -470,6 +523,8 @@ The board server can send an email when it doesn't hear from a TV's player for a
 - The board server notices that a **player** is off or has no network. It can't see that only the TV itself is off, or on another HDMI input.
 - If the board server's own computer is off, or the store has no internet, it can't send anything. It tries again when the internet is back.
 - If an email can't be sent, the button in the top row turns into a red **Email failed**. Press it to see why, or see [Troubleshooting](Troubleshooting.md#email-failed).
+
+The same people also get an email about price files that need attention, if you [import them from a folder](#import-prices-from-a-folder). Those emails can come at any time of the day.
 
 These settings are only on the server itself, not in a backup.
 

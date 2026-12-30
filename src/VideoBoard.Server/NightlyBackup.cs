@@ -242,9 +242,9 @@ public sealed class NightlyBackup : BackgroundService
 
     private bool OnServerDisk(string folder) => string.Equals(Path.GetPathRoot(folder), Path.GetPathRoot(_store.Root), StringComparison.OrdinalIgnoreCase);
 
-    private static bool SamePath(string a, string b) => string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+    internal static bool SamePath(string a, string b) => string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
-    private static bool IsInside(string folder, string parent)
+    internal static bool IsInside(string folder, string parent)
     {
         for (var at = folder; at is not null; at = Path.GetDirectoryName(at)) if (SamePath(at, parent)) return true;
         return false;
