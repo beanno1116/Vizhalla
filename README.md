@@ -383,10 +383,10 @@ GitHub runs all of these on every pull request to `master`, on Linux and the fir
 
 | C# code | Lines tested | Branches tested |
 | --- | --- | --- |
-| `VideoBoard.Core` | 90% | 79% |
+| `VideoBoard.Core` | 91% | 80% |
 | `VideoBoard.Player` | 44% | 43% |
-| `VideoBoard.Server` | 95% | 83% |
-| **All** | 89% | 79% |
+| `VideoBoard.Server` | 96% | 85% |
+| **All** | 92% | 83% |
 
 <!-- /coverage -->
 
