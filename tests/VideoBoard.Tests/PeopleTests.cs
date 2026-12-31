@@ -74,7 +74,7 @@ public sealed class PeopleTests : IDisposable
         ["prices"] =
         [
             "GET /api/me", "POST /api/me/password", "POST /api/sign-out",
-            "GET /api/items", "PUT /api/items/{id}", "DELETE /api/items/{id}", "PUT /api/items/{id}/sold-out", "GET /api/sold-out", "PUT /api/sold-out",
+            "GET /api/items", "PUT /api/items/{id}", "DELETE /api/items/{id}", "PUT /api/items/{id}/sold-out", "GET /api/sold-out", "PUT /api/sold-out", "GET /api/category-names", "PUT /api/category-names",
             "GET /api/specials", "PUT /api/specials/{id}", "DELETE /api/specials/{id}", "POST /api/item-import", "GET /api/item-updates", "POST /api/item-updates",
             "GET /api/folder-import", "GET /api/folder-import/waiting/{id}", "POST /api/folder-import/waiting/{id}", "DELETE /api/folder-import/waiting/{id}", "DELETE /api/folder-import/failed",
         ],

@@ -116,6 +116,8 @@ Press **Items** to keep a list of what the store sells: code, name, category, pr
 - **Add a field** in the item window adds a field of your own, such as Calories. Every item then has it, and `{calories}` shows it on a slide.
 - In linked text, `{name}`, `{price}`, `{salePrice}`, `{size}` and `{description}` stand for the item's values. Type around them as you like, such as `2 for ${price}`.
 - A table can show a whole category. Choose it under **Rows**. Items you add to that category later appear by themselves.
+- A price can be for more than one, such as 3 for 5.00. Slides show `3 for $5`, or the price of one with **Price for several** in the settings of a text, shape or table. `${price} each` always shows the price of one. Players need version 1.2.0. Older ones get the price of one.
+- **Category names** gives a name to categories that are only a number. Only the editor shows them. Items and slides keep the number, so a name can change at any time.
 - Screens keep their prices until you press **Update prices on screens** in the item list. That only changes item values. Slides you're still editing aren't published. **Deploy** sends the current prices too.
 - A line below that shows something an item doesn't have, such as a description, is left out for that item.
 - An item that a slide or screen is linked to can't be deleted.
@@ -159,7 +161,8 @@ The switch in the item list marks an item as sold out on every screen that shows
 | `code` | Needed. A UPC or your own code. `upc` and `id` work too. |
 | `name` | Needed for a new item. |
 | `price`, `sale price` | Such as `8.99`. |
-| `sale start`, `sale end` | The first and last day of the sale, such as `2026-12-31` or `12/31/2026`. |
+| `price quantity`, `sale price quantity` | How many that price is for. With `5.00` and `3` it's 3 for 5.00. Leave it empty for one. |
+| `sale start`, `sale end` | The first and last day of the sale, such as `2026-12-31` or `12/31/2026`. A time behind it is ignored, so the sale lasts through that whole last day. |
 | `category`, `size`, `description` | Text. |
 | Anything else | Becomes a field of your own. |
 
@@ -178,6 +181,9 @@ A script can send a file to `POST /api/item-import?save=true`. Without `save` it
 
 - The server looks every minute. It takes a file once that's the same as a minute ago and no program has it open, oldest first. `.csv`, `.txt`, `.json` and `.xml` files count, up to 30 MB.
 - **Set up the columns** matches the names in a sample file with the fields of an item. Without it, the files must use the names above. With it, other columns are left out, column names can be anything, CSV files can come without headings, and the list of items can be anywhere inside a JSON or XML file. If a column is missing later, the file fails.
+- Whether a CSV file has column names is worked out from its first line, and without them the columns are suggested by their values. `NULL` counts as empty. This is how LOC SMS exports look.
+- A price for more than one is compared by the price of one. A column of numbers that repeat, such as a subdepartment, is suggested as the category.
+- A sale price without dates starts a sale on the day it comes, in the store's time zone, until a file has it empty. An item that already has dates that count today keeps them. Turned off, or in a setup made with version 1.1.6, such a price is only used for specials.
 - Values in a CSV file can be separated by commas, semicolons, tabs or `|`.
 - The same rules apply as for **Import a file**, with two differences. Zeros in front of a code don't count if that leaves only one item it can be. And with columns set up, a sale price of 0 means no sale.
 - A file waits for someone's OK if it changes a price by more than 50%, or makes one zero or empty. A first sale price is compared with the regular price. The percentage can be changed, and 0 turns it off. Someone approves exactly what they saw: if the items changed in between, they have to look again.
@@ -301,6 +307,7 @@ Invoke-RestMethod "$board/deploy" -Method Post -Headers $key -ContentType "appli
 - `shape` is one of `square`, `circle`, `triangle`, `diamond`, `polygon`, `star`, `burst`, `heart`, `tag`, `arrow`, `bubble`, `ribbon`. `points` and `depth` adjust it. `borderColor`, `borderWidth` and `rotate` go in its style.
 - `picture` in the style of a `text` element, `left`, puts a picture beside it: the linked item's, or the element's own `mediaId`. `pictureSize` is a percentage of the screen's shorter side.
 - `special` on a `text`, `shape` or `image` element shows the special of the moment, and `specialKind` limits it to one kind. `needsSpecial` skips a slide without one. `sale` in the style, `only`, leaves out the regular price.
+- `deal` in the style, `each`, shows the price of one for an item with a price like 3 for 5.00. An item has that as `deal` and `saleDeal`, each with a `quantity` and a `price`. Its `price` is then the price of one, rounded up to the cent, and the server works it out if you leave it out.
 - `list` in the style of a `text` element, `bullet` or `number`, makes every line an entry.
 - Transitions: `none`, `fade`, `slide-left`, `slide-up`, `zoom`.
 
@@ -341,6 +348,9 @@ v1.1.3 - Undo a deploy and bring back deleted decks. Only the server changes.
 v1.1.4 - Send an email when a screen goes offline. Only the server changes.
 v1.1.5 - Give everyone their own sign-in, with a role, and let support in with a code. Only the server changes.
 v1.1.6 - Import price files from a folder, from any system, and check prices that look wrong first. Only the server changes.
+v1.1.7 - Read exports from LOC SMS: without column names, with NULL, with prices for more than one, and with sale prices without dates. Only the server changes.
+v1.2.0 - Show prices such as 3 for $5, or the price of one, and give names to categories that are only a number. Players need this version to show 3 for $5.
+v1.2.1 - Read sale dates with a time, such as 2026-08-20 00:00:00.000 from LOC SMS. Only the server changes.
 
 ## Tests
 
@@ -361,6 +371,7 @@ node tests/e2e/templates.mjs
 node tests/e2e/earlier.mjs
 node tests/e2e/people.mjs
 node tests/e2e/folder-import.mjs
+node tests/e2e/deals.mjs
 node tests/e2e/alerts.mjs
 ```
 

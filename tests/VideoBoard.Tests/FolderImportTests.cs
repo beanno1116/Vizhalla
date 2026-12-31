@@ -247,6 +247,93 @@ public sealed class FolderImportTests : IDisposable
         Assert.Contains("4 columns", (await Take("a.txt", "12|X|CHEESEBURGER|9.10\n")).Messages![0]);
     }
 
+    // The layout of a real LOC SMS export, straight from its database, with other items in it.
+    private const string Loc = "\uFEFF0000000000012,6 OZ,\"CHEESEBURGER \",CHEESEBURGER  6 OZ,8.99,1,NULL,NULL\r\n0000000000013,,HOT DOG,\"HOT DOG \",5.00,3,NULL,NULL\r\n"
+        + "0000000000021,12.5 OZ,PI\u00D1A CAKE,PI\u00D1A CAKE,4.19,1,10.00,3\r\n0000000000022,16.00 OZ,LEMON CAKE,LEMON CAKE 16 OZ,6.49,1,4.99,1\r\n";
+    private static ColumnSetup LocColumns => Columns("Column 1=code", "Column 2=size", "Column 3=name", "Column 5=price", "Column 6=price quantity", "Column 7=sale price", "Column 8=sale price quantity") with { Headings = false, Count = 8, SaleNow = true };
+    private static string Today => TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTimeOffset.UtcNow, "America/New_York").ToString("yyyy-MM-dd");
+    private async Task<Item> Get(string id) => (await _editor.GetFromJsonAsync<List<Item>>("/api/items"))!.Single(i => i.Id == id);
+
+    [Fact]
+    public async Task The_columns_of_a_database_export_are_recognized()
+    {
+        async Task<ColumnReport> Look(string text, string query = "") => (await (await _editor.PostAsync($"/api/folder-import/columns{query}", new StringContent(text))).Content.ReadFromJsonAsync<ColumnReport>())!;
+        var report = await Look(Loc);
+        Assert.False(report.Headings);
+        Assert.Equal(4, report.Items);
+        Assert.Equal(["code", "size", "name", null, "price", "price quantity", "sale price", "sale price quantity"], report.Columns.Select(c => c.Suggested));
+        Assert.Equal(["10.00", "4.99"], report.Columns[6].Samples);
+        // With the number of a department at the end, which is the same on many items.
+        var lines = Loc.Trim().Split("\r\n").Select((line, i) => $"{line},{(i < 3 ? 14 : 27)}");
+        Assert.Equal("category", (await Look(string.Join("\r\n", lines))).Columns[8].Suggested);
+        // With the days of the sale.
+        var dated = string.Join("\r\n", Loc.Trim().Split("\r\n").Select(l => l + (l.Contains("NULL") ? ",NULL,NULL,14" : ",2026-08-14 00:00:00.000,2026-08-20 00:00:00.000,14")));
+        Assert.Equal(["sale start", "sale end", "category"], (await Look(dated)).Columns.Skip(8).Select(c => c.Suggested));
+        // Someone can say otherwise.
+        Assert.Equal(3, (await Look(Loc, "?headings=true")).Items);
+        Assert.True((await Look("UPC,Price 2,F30\n1,2,3\n")).Headings);
+    }
+
+    [Fact]
+    public async Task A_database_export_is_imported()
+    {
+        await Begin(Settings with { Columns = LocColumns });
+        var entry = await Take("loc.csv", Loc);
+        Assert.Equal(("waiting", 2), (entry.Outcome, entry.Several));
+        // 3 for 5.00 is 1.67 each, which is far below what the hot dog was.
+        var url = $"/api/folder-import/waiting/{Import.Status().Waiting[0].Id}";
+        var report = (await _editor.GetFromJsonAsync<FolderReport>(url))!;
+        Assert.Equal(("Price", 4.50m, 1.67m), (report.Alarms.Single().Field, report.Alarms[0].From, report.Alarms[0].To));
+        (await _editor.PostAsJsonAsync(url, new { report.Tag })).EnsureSuccessStatusCode();
+
+        Assert.Equal(("CHEESEBURGER", 8.99m, null, null), ((await Get("00012")).Name, (await Get("00012")).Price, (await Get("00012")).SalePrice, (await Get("00012")).SaleStart));
+        var cake = await Get("0000000000021");
+        Assert.Equal((new Deal(3, 5m), null, new Deal(3, 10m)), ((await Get("00013")).Deal, cake.Deal, cake.SaleDeal));
+        Assert.Equal(("PI\u00D1A CAKE", 4.19m, 3.34m, Today, null, "12.5 OZ"), (cake.Name, cake.Price, cake.SalePrice, cake.SaleStart, cake.SaleEnd, cake.Size));
+        // The same file again changes nothing.
+        entry = await Take("loc.csv", Loc);
+        Assert.Equal(("imported", 0, 0), (entry.Outcome, entry.Added, entry.Changed));
+        // The sale is over once the file no longer has it.
+        entry = await Take("loc.csv", Loc.Replace("10.00,3", "NULL,NULL"));
+        cake = await Get("0000000000021");
+        Assert.Equal((1, null, null, null), (entry.Changed, cake.SalePrice, cake.SaleDeal, cake.SaleStart));
+    }
+
+    [Theory]
+    [InlineData("2020-01-01", null, "2020-01-01")]
+    [InlineData("2020-01-01", "2020-01-05", "today")]
+    [InlineData("2099-01-01", "2099-01-05", "today")]
+    [InlineData(null, "2099-01-05", null)]
+    public async Task A_sale_without_dates_keeps_the_dates_that_count_today(string? start, string? end, string? expected)
+    {
+        await Begin(Settings with { Columns = Columns("a=code", "b=sale price") with { SaleNow = true } });
+        (await _editor.PutAsJsonAsync("/api/items/00012", new { name = "Cheeseburger", price = 8.99, salePrice = 7, saleStart = start, saleEnd = end })).EnsureSuccessStatusCode();
+        await Take("a.csv", "a,b\n12,6.99\n");
+        var item = await Get("00012");
+        Assert.Equal((6.99m, expected == "today" ? Today : expected, expected == "today" ? null : end), (item.SalePrice, item.SaleStart, item.SaleEnd));
+    }
+
+    [Theory]
+    [InlineData("12,9.00,1.000", 9.00)]
+    [InlineData("12,9.00,0", 9.00)]
+    [InlineData("12,9.00,NULL", 9.00)]
+    [InlineData("12,17.99,2", 9.00)]
+    [InlineData("12,25,3", 8.34)]
+    public async Task A_price_for_more_than_one_becomes_the_price_of_one(string line, double expected)
+    {
+        await Begin(Settings with { Columns = Columns("a=code", "b=price", "c=price quantity") });
+        await Take("a.csv", $"a,b,c\n{line}\n");
+        Assert.Equal((decimal)expected, await Price("00012"));
+    }
+
+    [Fact]
+    public async Task A_quantity_that_makes_no_sense_is_a_mistake()
+    {
+        await Begin(Settings with { Columns = Columns("a=code", "b=price", "c=price quantity") });
+        Assert.Contains("Line 2: '1.5' can't be how many", (await Take("a.csv", "a,b,c\n12,9,1.5\n")).Messages![0]);
+        await Assert.ThrowsAsync<BoardException>(() => Import.ChangeAsync(new FolderRequest(Settings with { Columns = Columns("a=code", "c=price quantity") })));
+    }
+
     [Fact]
     public async Task Items_that_are_not_in_the_list_can_be_left_out()
     {

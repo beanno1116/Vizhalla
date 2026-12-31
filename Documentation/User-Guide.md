@@ -319,6 +319,37 @@ That button only sends prices and other item information. Slides you're still wo
 
 > **Excel tip:** Excel removes the zeros at the start of codes. Set the code column to Text before you type or paste codes.
 
+### Prices for more than one
+
+For a price such as 3 for $5.00, enter 5.00 under **Price** and 3 under **Price is for**. A sale price has its own **Sale price is for**.
+
+![Prices for more than one on a TV](images/deals-screen.png)
+
+You choose how it shows. Select the text or table on the slide, and look for **Price for several** under **Lettering** at the right:
+
+| Choice | On the TV |
+| --- | --- |
+| **3 for $5**, what you start with | The deal, as on a shelf tag |
+| **Price of one** | $1.67, rounded up to the cent |
+
+- To change several at once, Ctrl+click them first.
+- Where a text says "each" right after the price, it always shows the price of one.
+- If you typed "3 for" in front of the price yourself, it doesn't show twice.
+- Press **Deploy** after you change the choice. A new price or quantity only needs **Update prices on screens**.
+- TVs need version 1.2.0 of the player for this. Older ones keep showing the price of one. See [Updating](Install-Guide.md#updating).
+
+### Names for category numbers
+
+Some systems only know a number for a department, such as 14. Give it a name once:
+
+1. Press **Items**, then **Category names**. The button says **Name 2 categories** if some are only a number.
+2. Type a name next to each number. The items beside it help you to tell which is which.
+3. Press **Save names**.
+
+![Naming the categories](images/category-names.png)
+
+You then see **All in Bakery (14)** when you choose the rows of a table. Items keep the number, so later price files change nothing about the names, and you can change a name at any time. The names are for the editor. To show one on the TV, type it as a heading.
+
 ## Import prices from a folder
 
 Another system, such as your register software, can put its price files in a folder. The board server picks them up, and the new prices go to the TVs by themselves. This is off until an owner sets it up.
@@ -340,12 +371,20 @@ You only do this once. Skip it if your files use the same names as **Import a fi
 1. Press **Set up the columns** and choose one of the files that the other system makes. Nothing is imported yet.
 2. Choose under **On the board** what each column is. The examples help you to tell. What the board recognizes is filled in already, so check that too.
 3. Leave the rest on **Leave out**. **A new field…** keeps a column as your own information, such as Calories.
-4. If the first line of the file is an item already, uncheck **The first line has the names of the columns**.
+4. The board sees by itself whether the first line has names or is an item already. If it's wrong, change **The first line has the names of the columns**.
 5. Press **Use these columns**, and then **Save**.
 
 ![Matching the columns of a file](images/folder-columns.png)
 
-One column must be the **UPC or code**. Zeros in front don't matter here: `0000000000012` in the file is your item `00012`. A sale price of 0 means that there is no sale.
+One column must be the **UPC or code**. Zeros in front don't matter here: `0000000000012` in the file is your item `00012`. A sale price that is 0, empty or `NULL` means that there is no sale.
+
+**Prices for more than one:** some systems write 3 for 5.00 in two columns, the price and how many it's for. Choose **Quantity for that price** for the second one. The TVs then show [3 for $5 or the price of one](#prices-for-more-than-one). Without this, they would show 5.00 for one.
+
+**Sale prices without dates:** with **Sale prices in these files count now** checked, a sale starts on the day that the file comes. It ends when a file comes in which that item has no sale price. If your file has columns with dates, choose **Sale starts** and **Sale ends** for them instead. The last day counts as a whole day. A time behind the date makes no difference.
+
+**A department number:** choose **Category** for that column. You can then [give each number a name](#names-for-category-numbers).
+
+**A file from LOC SMS** often has no names above the columns. The board then fills in what it recognizes from the values. Always compare it with the examples.
 
 ### When a price looks wrong
 

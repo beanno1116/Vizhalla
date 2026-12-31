@@ -10,7 +10,7 @@ This will software that can be used to display visuals on a screen at a store fo
 
 ##### Where it stands
 
-Last updated 2026-12-30. The current version is 1.1.6.
+Last updated 2026-12-30. The current version is 1.2.1.
 
 The video board works from start to finish: a technician installs the server and the players with setup programs, the store makes slides and prices in the editor, and the TVs follow by themselves. What's left before selling it is mainly licensing.
 
@@ -24,7 +24,8 @@ The video board works from start to finish: a technician installs the server and
 | Undo a deploy, and bring back deleted decks | Built, not tried on the test PC yet. Only the server needs version 1.1.3. |
 | Email when a TV goes offline | Built, not tried on the test PC or with a real mail service yet. Only the server needs version 1.1.4. |
 | Separate sign-ins with roles, and access for support | Built, not tried on the test PC yet. Only the server needs version 1.1.5. |
-| Import price files from a folder | Built, not tried on the test PC or with files from a real store system yet. Only the server needs version 1.1.6. |
+| Import price files from a folder | Built, and tried with an export from LOC SMS. Not tried on the test PC yet. Only the server needs version 1.1.7. |
+| Prices like 3 for $5, and names for category numbers | Built, not tried on the test PC yet. Players need version 1.2.0 for 3 for $5. |
 | Upright TVs | Built, not tried on a real upright TV yet |
 | Scheduling | Done |
 | Backup and restore | Done, tried on the test PC |
@@ -96,6 +97,10 @@ Added along the way:
 - [x] A sign-in for each person, as owner, editor or for prices only. An owner can let support in with a code that works once and ends after 24 hours.
 
 - [x] Price files from any system are picked up from a folder and go to the TVs by themselves. The columns are matched once, and a price that looks wrong waits for someone's OK.
+
+- [x] Prices for more than one, such as 3 for $5. Each text or table shows the deal or the price of one.
+
+- [x] Names for categories that another system only knows by a number
 
 - [x] One version number for the server, players and setup programs. The editor says which player needs an update.
 

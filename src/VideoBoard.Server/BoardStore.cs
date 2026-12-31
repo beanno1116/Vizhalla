@@ -222,6 +222,7 @@ public sealed partial class BoardStore
         var parts = new
         {
             Sales = shown.Where(i => (i.SaleStart ?? i.SaleEnd) is not null).Select(i => new { i.Id, i.SalePrice, i.SaleStart, i.SaleEnd }).OrderBy(i => i.Id, StringComparer.Ordinal),
+            Deals = shown.Where(i => (i.Deal ?? i.SaleDeal) is not null).Select(i => new { i.Id, i.Deal, i.SaleDeal }).OrderBy(i => i.Id, StringComparer.Ordinal),
             Specials = offered.Select(s =>
             {
                 var item = shown.FirstOrDefault(i => SameItem(i.Id, s.ItemId));

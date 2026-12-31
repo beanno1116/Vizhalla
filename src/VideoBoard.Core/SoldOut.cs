@@ -24,7 +24,7 @@ public static class SoldOut
     }
 
     /// <summary>True if this is the id of the release, or of what an older player got instead.</summary>
-    public static bool IsSame(string? playing, Release release) => playing == release.Id || playing == release.Id + Suffix;
+    public static bool IsSame(string? playing, Release release) => playing == release.Id || playing?.StartsWith(release.Id + "-without-", StringComparison.Ordinal) == true;
 
     private static Release Without(Release release)
     {

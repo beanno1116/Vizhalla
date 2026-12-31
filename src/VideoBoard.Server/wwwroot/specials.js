@@ -1,6 +1,6 @@
 import { api } from './api.js';
 import { confirmDialog, h, openDialog } from './dom.js';
-import { chooseItem, findItem, loadItems, money, specialKinds, specials, storeNow, storeZone, updateBar } from './items.js';
+import { chooseItem, findItem, loadItems, money, priceText, specialKinds, specials, storeNow, storeZone, updateBar } from './items.js';
 import { DAYS, describeWhen } from './schedule.js';
 import { may } from './signin.js';
 import { newId } from './store.js';
@@ -27,7 +27,7 @@ function editSpecial(special, isNew) {
       picked.textContent = item ? item.name : 'Choose an item';
       price.placeholder = item?.salePrice == null ? '' : money(item.salePrice);
       price.required = !!item && item.salePrice == null;
-      hint.textContent = !item ? '' : item.salePrice == null ? `${item.name} has no sale price, so enter one for this special.` : `Leave the price empty to use the item's sale price, ${money(item.salePrice)}.`;
+      hint.textContent = !item ? '' : item.salePrice == null ? `${item.name} has no sale price, so enter one for this special.` : `Leave the price empty to use the item's sale price, ${priceText(item.salePrice, item.saleDeal)}.`;
     };
     draw();
     return h('form', { class: 'item-form', onsubmit: async event => {
@@ -97,7 +97,7 @@ export function specialList({ close = null, changed = () => {} } = {}) {
     return h('button', { class: `special ${isOver ? 'over' : ''}`, title: 'Change this special', onclick: () => edit(special) },
       special.kind && h('small', { class: 'kind' }, special.kind),
       h('b', {}, nameOf(special)),
-      h('span', {}, item?.price != null && item.price !== priceOf(special) && h('s', {}, money(item.price)), ' ', money(priceOf(special))),
+      h('span', {}, item?.price != null && item.price !== priceOf(special) && h('s', {}, priceText(item.price, item.deal)), ' ', special.price == null ? priceText(item?.salePrice, item?.saleDeal) : money(special.price)),
       (rest.from || rest.to || rest.startDate || rest.endDate) && h('small', {}, time.replace(/^Every day, /, ''), isOver && ' (over)'));
   };
   const draw = () => {

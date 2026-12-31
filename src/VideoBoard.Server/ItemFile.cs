@@ -186,11 +186,18 @@ public static partial class ItemFile
     public static bool TryPrice(string text, out decimal price) =>
         decimal.TryParse(Price().IsMatch(text) ? text.Replace("$", "").Replace(",", "") : "", System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out price);
 
-    private static readonly string[] Dates = ["M/d/yyyy", "yyyyMMdd", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd HH:mm:ss", "M/d/yyyy h:mm:ss tt", "M/d/yyyy H:mm:ss"];
+    private static readonly string[] Dates = ["M/d/yyyy", "yyyyMMdd", "yyyy-MM-dd", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK", "yyyy-MM-dd HH:mm", "yyyy-MM-dd HH:mm:ss.FFFFFFFK", "yyyy-MM-dd HH:mm:ss.FFFFFFF zzz", "M/d/yyyy h:mm:ss tt", "M/d/yyyy H:mm:ss"];
 
     /// <summary>Excel changes 2026-12-31 to 12/31/2026 when it opens a CSV file, and other systems add a time. Anything else is left for the check afterwards.</summary>
-    public static string Date(string text) =>
-        DateTime.TryParseExact(text, Dates, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var date) ? date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : text;
+    public static string Date(string text) => TryDate(text, out var date) ? date : text;
+
+    /// <summary>The day as it's written, whatever the time zone behind it.</summary>
+    public static bool TryDate(string text, out string date)
+    {
+        var known = DateTimeOffset.TryParseExact(text, Dates, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var day);
+        date = known ? day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : "";
+        return known;
+    }
 
     [GeneratedRegex(@"\A\$?\s*(\d{1,3}(,\d{3})+|\d+)?(\.\d+)?\z")]
     private static partial Regex Price();

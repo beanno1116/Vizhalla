@@ -28,7 +28,7 @@ public sealed partial class BoardStore
     private const long LargestDocument = 100 * 1024 * 1024;
 
     /// <summary>All documents of a store.</summary>
-    private sealed record Documents(Dictionary<string, Deck> Decks, List<Item> Items, List<Special> Specials, Dictionary<string, Screen> Screens, Dictionary<string, Release> Releases, SoldOutSettings? SoldOut);
+    private sealed record Documents(Dictionary<string, Deck> Decks, List<Item> Items, List<Special> Specials, Dictionary<string, Screen> Screens, Dictionary<string, Release> Releases, SoldOutSettings? SoldOut, Dictionary<string, string>? CategoryNames);
 
     private string WorkFolder => Path.Combine(_root, "work");
     private string UndoPath => Path.Combine(_root, "before-restore.zip");
@@ -86,7 +86,7 @@ public sealed partial class BoardStore
             foreach (var id in ListIds(folder).ToList()) if (await ReadAsync<T>(folder, id) is { } one) all[id] = one;
             return all;
         }
-        return new Documents(await All<Deck>("decks"), await ListItemsAsync(), await ListSpecialsAsync(), await All<Screen>("screens"), await All<Release>("releases"), await ReadSoldOutSettingsAsync());
+        return new Documents(await All<Deck>("decks"), await ListItemsAsync(), await ListSpecialsAsync(), await All<Screen>("screens"), await All<Release>("releases"), await ReadSoldOutSettingsAsync(), await GetCategoryNamesAsync());
     }
 
     private async Task WriteBackupAsync(string path, Documents documents, bool withMedia, CancellationToken ct = default)
@@ -108,6 +108,7 @@ public sealed partial class BoardStore
                 await Add("items.json", documents.Items);
                 await Add("specials.json", documents.Specials);
                 if (documents.SoldOut is not null) await Add("sold-out.json", documents.SoldOut);
+                if (documents.CategoryNames is { Count: > 0 }) await Add("category-names.json", documents.CategoryNames);
                 foreach (var item in withMedia ? await ListMediaAsync() : [])
                 {
                     // Pictures and videos are already compressed.
@@ -178,6 +179,7 @@ public sealed partial class BoardStore
             await WriteAsync(ItemsPath, next.Items);
             await WriteAsync(SpecialsPath, next.Specials);
             if (next.SoldOut is not null) await WriteAsync(SoldOutPath, next.SoldOut);
+            if (next.CategoryNames is not null) await WriteAsync(CategoryNamesPath, next.CategoryNames);
             foreach (var (id, screen) in next.Screens) await WriteAsync(PathFor("screens", id), screen);
             foreach (var (id, release) in next.Releases) await WriteAsync(PathFor("releases", id), release);
             foreach (var id in here.Releases.Keys.Except(next.Releases.Keys)) File.Delete(PathFor("releases", id));
@@ -194,7 +196,7 @@ public sealed partial class BoardStore
         var releases = new Dictionary<string, Release>();
         foreach (var id in backup.Screens.Keys)
             if ((here.Releases.GetValueOrDefault(id) ?? backup.Releases.GetValueOrDefault(id)) is { } release) releases[id] = release;
-        return backup with { Releases = releases, SoldOut = backup.SoldOut ?? here.SoldOut };
+        return backup with { Releases = releases, SoldOut = backup.SoldOut ?? here.SoldOut, CategoryNames = backup.CategoryNames ?? here.CategoryNames };
     }
 
     /// <summary>
@@ -228,7 +230,9 @@ public sealed partial class BoardStore
             for (var n = 1; specials.Exists(s => s.Id == id); n++) id = $"special-{n}";
             specials.Add(special with { Id = id });
         }
-        return here with { Decks = decks, Items = items, Specials = specials };
+        var names = new Dictionary<string, string>(here.CategoryNames ?? [], StringComparer.OrdinalIgnoreCase);
+        foreach (var (category, name) in backup.CategoryNames ?? []) names.TryAdd(category, name);
+        return here with { Decks = decks, Items = items, Specials = specials, CategoryNames = names };
     }
 
     private byte[] AsJson<T>(T value) => JsonSerializer.SerializeToUtf8Bytes(value, _json);
@@ -288,8 +292,8 @@ public sealed partial class BoardStore
 
             var info = await Read<BackupInfo>(zip.GetEntry("backup.json")) ?? throw new BoardException(400, "This isn't a backup of a video board.");
             if (info.Format > BackupFormat) throw new BoardException(400, "This backup is from a newer version. Update this server first.");
-            var documents = new Documents(await All<Deck>("decks"), await Read<List<Item>>(zip.GetEntry("items.json")) ?? [], await Read<List<Special>>(zip.GetEntry("specials.json")) ?? [],
-                await All<Screen>("screens"), await All<Release>("releases"), await Read<SoldOutSettings>(zip.GetEntry("sold-out.json")));
+            var documents = new Documents(await All<Deck>("decks"), [.. (await Read<List<Item>>(zip.GetEntry("items.json")) ?? []).Select(ItemFields.Clean)], await Read<List<Special>>(zip.GetEntry("specials.json")) ?? [],
+                await All<Screen>("screens"), await All<Release>("releases"), await Read<SoldOutSettings>(zip.GetEntry("sold-out.json")), await Read<Dictionary<string, string>>(zip.GetEntry("category-names.json")));
 
             var errors = documents.Decks.Values.SelectMany(d => DeckValidator.Validate(d).Select(e => $"{d.Name}: {e}"))
                 .Concat(documents.Items.SelectMany(i => ItemFields.Validate(i).Select(e => $"{i.Name}: {e}")))

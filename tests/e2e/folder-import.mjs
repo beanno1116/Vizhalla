@@ -116,6 +116,29 @@ try {
   await button('Items').waitFor();
   check('a file that failed is shown until someone has seen it', true);
 
+  // What LOC SMS exports: no names above the columns, NULL for what isn't there, and prices for more than one.
+  await button('Items').click();
+  await openFolder();
+  await button('Set up the columns').click();
+  await dialog.getByLabel('Sample file').setInputFiles({ name: 'loc.csv', mimeType: 'text/csv', buffer: Buffer.from('0000000000012,6 OZ,CHEESEBURGER,8.99,1,NULL,NULL\r\n0000000000013,5 OZ,HOT DOG,5.00,3,NULL,NULL\r\n0000000000014,12 OZ,LEMONADE,2.99,1,5.00,2\r\n') });
+  await dialog.getByLabel('What Column 1 is').waitFor();
+  const chosen = await dialog.locator('select').evaluateAll(all => all.map(s => s.value).join());
+  check('a file without names above the columns is recognized', !await dialog.getByLabel('The first line has the names').isChecked() && chosen === 'code,size,name,price,price quantity,sale price,sale price quantity');
+  await page.screenshot({ path: shot('folder-5-loc.png') });
+  await button('Use these columns').click();
+  await dialog.getByText('Sale prices count now.').waitFor();
+  await button('Save').click();
+  await dialog.getByText('Saved. Files in this folder').waitFor();
+  drop('loc.csv', '0000000000012,6 OZ,CHEESEBURGER,18.99,1,30.00,2\r\n');
+  const screen = await (await browser.newContext()).newPage();
+  await screen.goto('http://127.0.0.1:6901');
+  await until('the sale on the screen', async () => /18\.99[\s\S]*2 for 30/.test(await screen.locator('body').innerText()));
+  check('a sale without dates shows on the screen, as the deal that it is', true);
+  await screen.context().close();
+  await edit('PUT', '/api/folder-import', { settings: { on: true, folder, columns: { match: [['F01', 'code'], ['F29', 'name'], ['F30', 'price'], ['Cal', 'Calories']].map(([column, field]) => ({ column, field })) } } });
+  await button('Close').last().click();
+  await button('Close').last().click();
+
   await edit('POST', '/api/people', { name: 'Olive', role: 'owner', password: 'pumpernickel' });
   await edit('POST', '/api/people', { name: 'Pat', role: 'prices', password: 'pumpernickel' });
   drop('export.csv', 'F01,F29,F30,Cal\n12,Cheeseburger,1.99,740\n');

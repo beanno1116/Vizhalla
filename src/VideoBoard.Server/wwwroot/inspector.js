@@ -3,7 +3,7 @@ import { around, round } from './canvas.js';
 import { fontStyle, uploadedFonts } from './fonts.js';
 import { SHAPES } from './shapes.js';
 import { whenEditor } from './when.js';
-import { categories, fillElement, findItem, linkPicture, linkPictureToSpecial, linkText, linkToSpecial, placeholders, specialKinds, unlink } from './items.js';
+import { categories, categoryLabel, fillElement, findItem, linkPicture, linkPictureToSpecial, linkText, linkToSpecial, placeholders, specialKinds, unlink } from './items.js';
 
 const FONTS = [['', 'Standard'], ['Oswald, sans-serif', 'Oswald (narrow)'], ['Impact, sans-serif', 'Impact'], ['Arial, sans-serif', 'Arial'], ['Verdana, sans-serif', 'Verdana'], ['Georgia, serif', 'Georgia']];
 const TRANSITIONS = [['none', 'None'], ['fade', 'Fade'], ['slide-left', 'Slide left'], ['slide-up', 'Slide up'], ['zoom', 'Zoom']];
@@ -206,7 +206,7 @@ export class Inspector {
     const names = categories();
     if (itemsFrom && !names.some(name => name.toLowerCase() === itemsFrom.category.toLowerCase())) names.push(itemsFrom.category);
     const current = names.find(name => name.toLowerCase() === itemsFrom?.category.toLowerCase()) ?? '';
-    return select('Rows', current, [['', 'Typed in here'], ...names.map(name => [name, `All in ${name}`])], category => this.#set('source', e => {
+    return select('Rows', current, [['', 'Typed in here'], ...names.map(name => [name, `All in ${categoryLabel(name)}`])], category => this.#set('source', e => {
       if (!category) {
         unlink(e);
         if (!e.rows.length) e.rows = [['', '']];
@@ -336,6 +336,7 @@ export class Inspector {
       number('Size', style.fontSize ?? 4, { min: 0.5, max: 100, step: 0.1 }, value => this.#resizeText(value)),
       below && number('Description size', below.fontSize ?? style.fontSize ?? 4, { min: 0.5, max: 100, step: 0.1 }, value => this.#set('belowSize', e => { for (const run of linesBelow(e)) run.fontSize = value; })),
       every.every(e => e.itemId || e.itemsFrom || e.special) && select('During a sale', style.sale ?? '', [['', 'Cross out the regular price'], ['only', 'Only the sale price']], value => this.#style('sale', value || undefined, false)),
+      every.every(e => e.itemId || e.itemsFrom || e.special) && select('Price for several', style.deal ?? '', [['', '3 for $5'], ['each', 'Price of one']], value => this.#style('deal', value || undefined, false)),
       !blend && color('Color', style.color, value => this.#style('color', value)),
       isText && !style.outline && check('Blend two colors', !!blend, on => this.#style('gradient', on ? { from: '#facc15', to: '#ff3b5c', angle: 180 } : undefined, false)),
       blend && [

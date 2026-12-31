@@ -129,6 +129,7 @@ public static class DeckValidator
         OneOf(errors, at, "fit", e.Fit, Fits);
         OneOf(errors, at, "list", e.Style.List, Lists);
         OneOf(errors, at, "sale", e.Style.Sale, ["only"]);
+        OneOf(errors, at, "deal", e.Style.Deal, ["each"]);
         OneOf(errors, at, "picture", e.Style.Picture, ["left"]);
         if (e.Style.Picture is not null && e.Type != "text") errors.Add($"{at}: only text can have a picture beside it.");
         if (e.Style.PictureSize is { } width && !Within(width, 1, 100)) errors.Add($"{at}: pictureSize must be from 1 to 100.");

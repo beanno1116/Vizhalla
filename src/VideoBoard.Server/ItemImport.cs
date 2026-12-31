@@ -1,3 +1,4 @@
+using System.Globalization;
 using VideoBoard.Core;
 
 namespace VideoBoard.Server;
@@ -60,11 +61,10 @@ public static class ItemImport
                     case "saleend": after = after with { SaleEnd = ItemFile.Date(value) }; break;
                     case "size": after = after with { Size = value }; break;
                     case "description": after = after with { Description = value }; break;
-                    case "price" or "saleprice":
-                        decimal? price = null;
-                        if (ItemFile.TryPrice(value, out var read)) price = read;
-                        else if (value != "") { report.Problems.Add($"{row.Label}: '{value}' isn't a price. Write it like 8.99."); break; }
-                        after = key == "price" ? after with { Price = price } : after with { SalePrice = price };
+                    case "price": after = Price(row.Label, value, values.GetValueOrDefault("pricequantity"), before.Price, before.Deal, report.Problems) is var (price, deal) ? after with { Price = price, Deal = deal } : after; break;
+                    case "saleprice": after = Price(row.Label, value, values.GetValueOrDefault("salepricequantity"), before.SalePrice, before.SaleDeal, report.Problems) is var (sale, saleDeal) ? after with { SalePrice = sale, SaleDeal = saleDeal } : after; break;
+                    case "pricequantity" or "salepricequantity":
+                        if (value is not ("" or "1") && !values.ContainsKey(key[..^"quantity".Length])) report.Problems.Add($"{row.Label}: this says how many a price is for, but not the price.");
                         break;
                     default:
                         foreach (var old in after.Fields!.Keys.Where(f => ItemFields.Key(f) == key).ToList()) after.Fields.Remove(old);
@@ -84,7 +84,7 @@ public static class ItemImport
                 continue;
             }
             var names = new[] { "Name", "Category", "Price", "Sale price", "Sale start", "Sale end", "Size", "Description" }.Concat(custom.Values);
-            var changes = names.Select(f => new FieldChange(f, ItemFields.Value(before, f), ItemFields.Value(after, f))).Where(c => c.From != c.To).ToList();
+            var changes = names.Select(f => new FieldChange(f, Shown(before, f), Shown(after, f))).Where(c => c.From != c.To).ToList();
             if (changes.Count == 0) { unchanged++; continue; }
             report.Changed.Add(new ItemChange(after.Id, after.Name, changes));
             items[at] = after;
@@ -92,4 +92,26 @@ public static class ItemImport
         report.NotInFile.AddRange(current.Where(i => !seen.ContainsKey(i.Id)).Select(i => new ItemName(i.Id, i.Name)));
         return (items, report with { Unchanged = unchanged });
     }
+
+    /// <summary>What a price in a file means. Together with a quantity of 3, 5.00 is the price of three.</summary>
+    /// <param name="quantity">Null if the file has no such column.</param>
+    private static (decimal? Price, Deal? Deal)? Price(string label, string value, string? quantity, decimal? price, Deal? deal, List<string> problems)
+    {
+        if (value == "") return (null, null);
+        if (!ItemFile.TryPrice(value, out var read)) { problems.Add($"{label}: '{value}' isn't a price. Write it like 8.99."); return null; }
+        // A file that only knows the price of one says nothing new about the deal.
+        if (quantity is null) return (read, read == price ? deal : null);
+        if (quantity == "") return (read, null);
+        if (!decimal.TryParse(quantity, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var many) || many != decimal.Truncate(many) || many > 999)
+        {
+            problems.Add($"{label}: '{quantity}' can't be how many a price is for.");
+            return null;
+        }
+        if (many <= 1) return (read, null);
+        var several = new Deal((int)many, read);
+        return (several.Each(), several);
+    }
+
+    private static string? Shown(Item item, string field) =>
+        (field switch { "Price" => item.Deal, "Sale price" => item.SaleDeal, _ => null }) is { } deal ? FormattableString.Invariant($"{deal.Quantity} for {deal.Price:0.00}") : ItemFields.Value(item, field);
 }

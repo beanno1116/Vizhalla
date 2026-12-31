@@ -134,6 +134,12 @@ public sealed record Item
     public decimal? Price { get; init; }
     public decimal? SalePrice { get; init; }
 
+    /// <summary>For a price like 3 for 5.00. <see cref="Price"/> is then the price of one, for slides that show that and to compare.</summary>
+    public Deal? Deal { get; init; }
+
+    /// <summary>The same for <see cref="SalePrice"/>.</summary>
+    public Deal? SaleDeal { get; init; }
+
     /// <summary>The first and last day of the sale. Without dates, the sale price is only used for specials.</summary>
     public string? SaleStart { get; init; }
     public string? SaleEnd { get; init; }
@@ -148,6 +154,13 @@ public sealed record Item
 
     /// <summary>The store's own fields, such as "Calories". See <see cref="ItemFields"/>.</summary>
     public Dictionary<string, string>? Fields { get; init; }
+}
+
+/// <summary>A price for more than one, such as 3 for 5.00.</summary>
+public sealed record Deal(int Quantity, decimal Price)
+{
+    /// <summary>The price of one, rounded up like a register does.</summary>
+    public decimal Each() => decimal.Ceiling(Price / Quantity * 100) / 100;
 }
 
 /// <summary>An item with a lower price at certain times, such as every Tuesday from 11 to 2.</summary>
@@ -251,6 +264,9 @@ public sealed record ElementStyle
 
     /// <summary>"only" shows just the sale price during a sale, without the regular one crossed out.</summary>
     public string? Sale { get; init; }
+
+    /// <summary>"each" shows the price of one for items with a price like 3 for 5.00. The deal shows, if left out.</summary>
+    public string? Deal { get; init; }
 
     /// <summary>For "shape": the line around it. Its width is a percentage of the screen's shorter side.</summary>
     public string? BorderColor { get; init; }

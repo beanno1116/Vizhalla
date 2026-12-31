@@ -32,6 +32,7 @@ builder.Services.AddSingleton<NightlyBackup>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<NightlyBackup>());
 builder.Services.AddSingleton<Players>();
 builder.Services.AddSingleton<ScreenAlerts>();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<FolderImport>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<FolderImport>());
 builder.Services.AddSingleton(sp => new People(dataDirectory, EditKey(builder.Configuration["Board:EditKey"], dataDirectory, sp.GetRequiredService<ILogger<People>>()), sp.GetRequiredService<ILogger<People>>()));
@@ -86,7 +87,9 @@ app.MapGet("/api/screen-list", async (BoardStore store) => (await store.ListScre
 app.MapGet("/api/screens/{id}/release", async (string id, BoardStore store, HttpContext context) =>
 {
     if (await store.GetReleaseAsync(id) is not { } saved) return Results.NotFound();
-    var release = SoldOut.For(saved, ProductVersion.Read(context.Request.Headers[ProductVersion.PlayerHeader]));
+    var player = ProductVersion.Read(context.Request.Headers[ProductVersion.PlayerHeader]);
+    var release = SoldOut.For(saved, player);
+    release = Deals.For(release, player);
     var tag = $"\"{release.Id}\"";
     context.Response.Headers.ETag = tag;
     if (context.Request.Headers.IfNoneMatch == tag) return Results.StatusCode(304);
@@ -204,6 +207,9 @@ edit.MapDelete("/items/{id}", async (string id, BoardStore store) => { await sto
 edit.MapPut("/items/{id}/sold-out", async (string id, SoldOutRequest request, BoardStore store) => Changed(await store.SetSoldOutAsync(id, request.SoldOut))).For(Role.Prices);
 edit.MapGet("/sold-out", (BoardStore store) => store.GetSoldOutSettingsAsync()).For(Role.Prices);
 edit.MapPut("/sold-out", async (SoldOutSettings settings, BoardStore store) => Changed(await store.SaveSoldOutSettingsAsync(settings))).For(Role.Prices);
+// What the store calls its categories, for systems that only export a number.
+edit.MapGet("/category-names", (BoardStore store) => store.GetCategoryNamesAsync()).For(Role.Prices);
+edit.MapPut("/category-names", (Dictionary<string, string> names, BoardStore store) => store.SaveCategoryNamesAsync(names)).For(Role.Prices);
 edit.MapGet("/specials", async (BoardStore store) => new { store.TimeZone, Specials = await store.ListSpecialsAsync() }).For(Role.Prices);
 edit.MapPut("/specials/{id}", (string id, Special special, BoardStore store) => store.SaveSpecialAsync(id, special)).For(Role.Prices);
 edit.MapDelete("/specials/{id}", async (string id, BoardStore store) => { await store.DeleteSpecialAsync(id); return Results.NoContent(); }).For(Role.Prices);
@@ -218,7 +224,7 @@ edit.MapPost("/item-import", async (HttpContext context, BoardStore store, bool 
 edit.MapGet("/folder-import", (FolderImport import) => import.Status()).For(Role.Prices);
 edit.MapPut("/folder-import", (FolderRequest request, FolderImport import) => import.ChangeAsync(request)).For(Role.Support);
 // Tells which columns a sample has, to match them with the fields of an item. Nothing is kept.
-edit.MapPost("/folder-import/columns", async (HttpContext context, bool headings = true) =>
+edit.MapPost("/folder-import/columns", async (HttpContext context, bool? headings = null) =>
 {
     var file = new MemoryStream();
     await context.Request.Body.CopyToAsync(file, context.RequestAborted);

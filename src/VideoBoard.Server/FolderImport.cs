@@ -16,12 +16,13 @@ public sealed record FolderRequest(FolderSettings Settings, bool AlsoExisting = 
 /// <param name="Outcome">"imported", "waiting", "failed", "rejected", or "replaced" if a newer file with the same name came before anyone said yes.</param>
 /// <param name="Skipped">Items in the file that aren't in the list, if those aren't added.</param>
 /// <param name="Screens">How many screens got new prices.</param>
-public sealed record FolderEntry(string Id, DateTimeOffset At, string File, string Outcome, int Added = 0, int Changed = 0, int Skipped = 0, int Screens = 0, List<string>? Messages = null);
+/// <param name="Several">Prices for more than one, such as 3 for 5.00.</param>
+public sealed record FolderEntry(string Id, DateTimeOffset At, string File, string Outcome, int Added = 0, int Changed = 0, int Skipped = 0, int Screens = 0, List<string>? Messages = null, int Several = 0);
 /// <param name="Newer">True if other files were imported after this one came, so it may bring back older prices.</param>
 public sealed record WaitingFile(string Id, string File, DateTimeOffset At, int ToCheck, bool Newer);
 public sealed record PriceAlarm(string Id, string Name, string Field, decimal? From, decimal? To);
 /// <param name="Tag">Changes when the report does.</param>
-public sealed record FolderReport(string File, DateTimeOffset At, bool Newer, ImportReport Import, int Skipped, List<PriceAlarm> Alarms, string Tag);
+public sealed record FolderReport(string File, DateTimeOffset At, bool Newer, ImportReport Import, int Skipped, List<PriceAlarm> Alarms, string Tag, int Several = 0);
 /// <param name="Failed">Files that went wrong and that nobody has looked at yet.</param>
 /// <param name="Problem">Why files can't be imported at all at the moment.</param>
 public sealed record FolderStatus(FolderSettings Settings, List<WaitingFile> Waiting, List<string> Failed, List<FolderEntry> Recent, DateTimeOffset? ProblemAt, string? Problem, bool Emails);
@@ -56,13 +57,15 @@ public sealed partial class FolderImport : BackgroundService
     private readonly ILogger<FolderImport> _log;
     private readonly TimeZoneInfo _zone;
     private readonly TimeSpan _pace;
+    private readonly TimeProvider _time;
     private readonly SemaphoreSlim _one = new(1, 1);
     private Dictionary<string, Seen> _seen = [];
     private DateOnly _cleaned;
     private State _state;
 
-    public FolderImport(BoardStore store, ScreenAlerts alerts, IConfiguration config, ILogger<FolderImport> log)
+    public FolderImport(BoardStore store, ScreenAlerts alerts, IConfiguration config, TimeProvider time, ILogger<FolderImport> log)
     {
+        _time = time;
         _pace = TimeSpan.FromSeconds(Math.Max(1, config.GetValue("Board:ImportSeconds", 60)));
         _store = store;
         _alerts = alerts;
@@ -208,7 +211,7 @@ public sealed partial class FolderImport : BackgroundService
     }
 
     private static FolderEntry Entry(string id, string file, string outcome, FolderReport report, DateTimeOffset now) =>
-        new(id, now, file, outcome, report.Import.Added.Count, report.Import.Changed.Count, report.Skipped);
+        new(id, now, file, outcome, report.Import.Added.Count, report.Import.Changed.Count, report.Skipped, Several: report.Several);
 
     /// <summary>Works out what a file does, and does it if that's fine.</summary>
     private async Task<Outcome> DecideAsync(byte[] content, Held held, Func<FolderReport, bool> isFine)
@@ -221,9 +224,12 @@ public sealed partial class FolderImport : BackgroundService
         {
             var (known, skipped) = Match(rows, current, settings.AddNew);
             if (known.Count == 0) return (null, new Outcome(null, ["None of the codes in this file are in your item list, and new items aren't added. Check which column has the code."], false));
+            if (settings.Columns?.SaleNow == true) known = ItemColumns.StartSales(known, current, Today());
             var (items, import) = ItemImport.Plan(current, known);
             if (import.Problems.Count > 0) return (null, new Outcome(null, import.Problems, false));
-            var report = new FolderReport(held.File, held.At, held.Newer, import, skipped, Alarms(current, items, settings.Limit), "");
+            var codes = known.Select(r => r.Values.First(v => ItemFields.Key(v.Key) is "code" or "id" or "upc").Value.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var several = items.Where(i => codes.Contains(i.Id)).Sum(i => (i.Deal is null ? 0 : 1) + (i.SaleDeal is null ? 0 : 1));
+            var report = new FolderReport(held.File, held.At, held.Newer, import, skipped, Alarms(current, items, settings.Limit), "", several);
             // What isn't in the file has no influence on what it does.
             report = report with { Import = import with { NotInFile = [] } };
             report = report with { Tag = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(report, Json))) };
@@ -231,6 +237,9 @@ public sealed partial class FolderImport : BackgroundService
             return (save && import.Added.Count + import.Changed.Count > 0 ? items : null, new Outcome(report, [], save));
         });
     }
+
+    /// <summary>The date in the store.</summary>
+    private string Today() => TimeZoneInfo.ConvertTime(_time.GetUtcNow(), _zone).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Gives the rows the codes as they are in the list. Systems differ in how many zeros they put in front, so without an exact

@@ -3,7 +3,7 @@
 import { isActive } from './schedule.js';
 
 export const FIELDS = [['name', 'Name'], ['price', 'Price'], ['salePrice', 'Sale price'], ['size', 'Size'], ['description', 'Description']];
-const OTHER_FIELDS = ['code', 'upc', 'id', 'category', 'saleStart', 'saleEnd'];
+const OTHER_FIELDS = ['code', 'upc', 'id', 'category', 'saleStart', 'saleEnd', 'priceQuantity', 'salePriceQuantity'];
 export const FIELD = /\{(\p{L}[\p{L}\p{N} _-]{0,39})\}/gu;
 /** Upper and lower case, spaces, hyphens and underscores make no difference in a field's name. */
 export const keyOf = field => field.replace(/[ _-]/g, '').toLowerCase();
@@ -17,7 +17,8 @@ export const customFields = items => [...new Map(items.flatMap(i => Object.keys(
 export function valueOf(item, field) {
   const key = keyOf(field);
   if (key === 'code' || key === 'upc') return item.id;
-  const own = Object.keys(item).find(name => name !== 'fields' && name !== 'mediaId' && name !== 'soldOut' && keyOf(name) === key);
+  if (key === 'pricequantity' || key === 'salepricequantity') return (key === 'pricequantity' ? item.deal : item.saleDeal)?.quantity.toString();
+  const own = Object.keys(item).find(name => !['fields', 'mediaId', 'soldOut', 'deal', 'saleDeal'].includes(name) && keyOf(name) === key);
   const value = own ? item[own] : Object.entries(item.fields ?? {}).find(([name]) => keyOf(name) === key)?.[1];
   return typeof value === 'number' ? value.toFixed(2) : value;
 }
@@ -51,11 +52,15 @@ function sampleSpecial({ specials = [], items, now }, kind) {
 }
 
 const CURRENCY = /[$\u20ac\u00a3]\s?$/;
+const isPrice = name => name === 'price' || name === 'saleprice';
+const moneyText = (price, currency) => currency + price.toFixed(2);
+/** "3 for $5", the way it's on a shelf tag. */
+const dealText = ({ quantity, price }, currency) => `${quantity} for ${moneyText(price, currency).replace(/\.00$/, '')}`;
 /**
  * Fills in one text. When the item has an offer, "${price}" becomes the regular price crossed out and then the offer,
- * and the result also has `parts`: [{ text }, { was }].
+ * and the result also has `parts`: [{ text }, { was }]. For an item that is 3 for 5.00 it becomes "3 for $5".
  */
-function fillText(text, item, offer, { onlySale, asWritten }) {
+function fillText(text, item, offer, { onlySale, asWritten, each }) {
   if (text == null) return { text };
   const parts = [];
   let plain = '', last = 0;
@@ -63,15 +68,30 @@ function fillText(text, item, offer, { onlySale, asWritten }) {
     const [field, name] = match, key = keyOf(name);
     plain += text.slice(last, match.index);
     last = match.index + field.length;
-    const isPrice = key === 'price' && offer != null && !asWritten;
-    const regular = valueOf(item, name);
-    if (isPrice && !onlySale && item.price != null && item.price !== offer) {
-      const [currency = ''] = CURRENCY.exec(plain) ?? [];
-      parts.push({ text: plain.slice(0, plain.length - currency.length) }, { was: currency + regular });
-      plain = currency + offer.toFixed(2);
-    } else if (isPrice || key === 'saleprice' && offer != null) plain += offer.toFixed(2);
+    const regular = key === 'saleprice' ? item.salePrice : item.price;
+    const replaced = offer != null && (key === 'saleprice' || key === 'price' && !asWritten);
     // A value that's missing stays visible as {price}, so it gets noticed before deploying.
-    else plain += regular ?? field;
+    if (!isPrice(key) || !replaced && regular == null) { plain += valueOf(item, name) ?? field; continue; }
+    const [currency = ''] = CURRENCY.exec(plain) ?? [];
+    plain = plain.slice(0, plain.length - currency.length);
+    // "${price} each" can only be the price of one.
+    const one = each || /^\s*(?:each|ea|apiece)\b/i.test(text.slice(last));
+    const show = (price, deal) => {
+      if (!deal || one) return moneyText(price, currency);
+      // Someone may have typed "3 for" themselves.
+      plain = plain.replace(/\d+\s+for\s*$/i, '');
+      return dealText(deal, currency);
+    };
+    const own = () => show(regular, key === 'saleprice' ? item.saleDeal : item.deal);
+    if (!replaced) { const text = own(); plain += text; continue; }
+    if (key === 'price' && !onlySale && item.price != null && item.price !== offer) {
+      const was = own();
+      parts.push({ text: plain }, { was });
+      plain = '';
+    }
+    // A special with a price of its own isn't the deal of the sale.
+    const shown = show(offer, offer === item.salePrice ? item.saleDeal : undefined);
+    plain += shown;
   }
   plain += text.slice(last);
   if (!parts.length) return { text: plain };
@@ -82,7 +102,6 @@ function fillText(text, item, offer, { onlySale, asWritten }) {
 const SOLD_OUT = 'Sold out';
 const PRICE = /[$\u20ac\u00a3]?\s?\{(?:sale[ _-]?)?price\}/iu;
 const namesIn = text => [...text.matchAll(FIELD)].map(([, name]) => keyOf(name));
-const isPrice = name => name === 'price' || name === 'saleprice';
 
 /**
  * Fills in the texts of one item. When it's sold out, "Sold out" takes the place of its price, and other prices go: those
@@ -142,6 +161,7 @@ export function fillElement(element, context) {
   const texts = itemsFrom?.cells ?? rest.runs?.map(r => r.text) ?? [rest.text ?? ''];
   const isMissing = (text, item, offer) => namesIn(text).every(name => known.has(name)) && namesIn(text).some(name => valueOf(item, name) == null && !((offer != null || item.soldOut) && isPrice(name)));
   const options = {
+    each: rest.style?.deal === 'each',
     // Entries in a list can't have a part that's crossed out.
     onlySale: rest.style?.sale === 'only' || !!rest.style?.list && !rest.runs,
     // "Was {price}, now {salePrice}" already says it.

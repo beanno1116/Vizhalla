@@ -252,6 +252,14 @@ Press **Items**, **Import a file**, **From a folder…**. Under **Last files** y
 | **This file has … columns, and it was …** | The same, for files without names above the columns. A comma inside a name also does this. The system must put quotes around such a text. |
 | **None of the codes in this file are in your item list** | The wrong column was chosen as the code, or the other system uses other codes than your item list |
 | **… isn't a price. Write it like 8.99.** | The price has letters in it, or a comma instead of a point |
+| **… can't be how many a price is for** | The column chosen as **Quantity for that price** has something else in it. Set up the columns again. |
+| A price is much too high, such as 5.00 for one doughnut | It may be a price for more than one, such as 3 for 5.00. Set up the columns again and choose the **Quantity for that price**. |
+| A TV shows the price of one, and another TV shows 3 for $5 | The player of the first TV is older than version 1.2.0. See [Updating](Install-Guide.md#updating). If both are new, look at **Price for several** in the settings of that text or table. |
+| **The sale: … isn't a date** | Another column was chosen as **Sale starts** or **Sale ends**, or the date is written in a way the board doesn't know. `2026-12-31` and `12/31/2026` work, with or without a time. Servers older than version 1.2.1 don't read dates such as `2026-08-14 00:00:00.000`. |
+| A sale from a file doesn't show, and its dates are right | Look at the last day. After that day the regular price is back. |
+| **… this says how many a price is for, but not the price** | The file has a quantity for an item without a price |
+| Many prices wait for an OK after you chose the **Quantity for that price** | That's right the first time: 5.00 becomes 3 for 5.00, so one costs much less. Look at a few, and press **Import it anyway**. |
+| A sale price from a file doesn't show as a sale | The file has no dates for it. Set up the columns again and check **Sale prices in these files count now**. |
 | **… is also on line …** | The same item is in the file twice, such as with two prices. Have the other system send only one of them. |
 | It can't find the folder | Is the drive connected? A drive letter that stands for a folder on another computer doesn't work. Enter `\\computer\folder` instead. |
 | It isn't allowed to read and move files there | In the folder's Properties, Security, give `NT SERVICE\GldsVideoBoardServer` the right to **Modify** |

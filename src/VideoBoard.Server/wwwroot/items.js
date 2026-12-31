@@ -6,13 +6,14 @@ import { chooseMedia } from './media.js';
 import { describeWhen, storeTime } from './schedule.js';
 import { may } from './signin.js';
 
-let items = [], specialList = [], timeZone, soldOutShow = 'mark';
+let items = [], specialList = [], timeZone, soldOutShow = 'mark', categoryNames = {};
 
 export async function loadItems() {
-  const [list, offers, soldOut] = await Promise.all([api('GET', 'items'), api('GET', 'specials'), api('GET', 'sold-out')]);
+  const [list, offers, soldOut, names] = await Promise.all([api('GET', 'items'), api('GET', 'specials'), api('GET', 'sold-out'), api('GET', 'category-names')]);
   items = list.data;
   ({ specials: specialList, timeZone } = offers.data);
   soldOutShow = soldOut.data.show;
+  categoryNames = names.data;
 }
 export const allItems = () => items;
 export const specials = () => specialList;
@@ -23,6 +24,10 @@ export const specialKinds = () => [...new Map(specialList.filter(s => s.kind).ma
 export const storeZone = () => timeZone;
 export const findItem = id => items.find(i => same(i.id, id));
 export const categories = () => [...new Map(items.filter(i => i.category).map(i => [i.category.toLowerCase(), i.category])).values()].sort((a, b) => a.localeCompare(b));
+/** What the store calls a category. Some systems only know a number for it. */
+const categoryName = category => Object.entries(categoryNames).find(([key]) => same(key, category))?.[1];
+export const categoryLabel = category => { const name = categoryName(category); return name ? `${name} (${category})` : category; };
+const isNumber = category => /^\d+$/.test(category);
 
 const customFields = () => customFieldsOf(items);
 /** What can be typed on a slide to show a value of an item. */
@@ -98,7 +103,9 @@ export function unlink(element) {
 /** A small picture of an item, or an empty space of that size so names line up. */
 const thumbnail = item => h('span', { class: 'thumbnail' }, item.mediaId && h('img', { src: mediaUrl(item.mediaId), alt: '', loading: 'lazy' }));
 export const money = value => value == null ? '' : value.toFixed(2);
-const matches = (item, words) => words.toLowerCase().split(/\s+/).every(word => [item.id, item.name, item.category, ...Object.values(item.fields ?? {})].some(text => text?.toLowerCase().includes(word)));
+/** A price as the store has it, such as "8.99" or "3 for 5.00". */
+export const priceText = (price, deal) => deal ? `${deal.quantity} for ${money(deal.price)}` : money(price);
+const matches = (item, words) => words.toLowerCase().split(/\s+/).every(word => [item.id, item.name, item.category, item.category && categoryName(item.category), ...Object.values(item.fields ?? {})].some(text => text?.toLowerCase().includes(word)));
 const searchBox = change => h('input', { type: 'search', placeholder: 'Search by name, code or category', 'aria-label': 'Search items', autofocus: true, oninput: change });
 const shown = search => items.filter(i => matches(i, search.value.trim())).sort(byName);
 
@@ -107,16 +114,18 @@ function editItem(item) {
   return openDialog(item ? `Change ${item.name}` : 'Add an item', close => {
     const input = (name, props = {}) => h('input', { value: item?.[name] ?? '', ...props });
     const price = (name, props) => input(name, { type: 'number', min: 0, max: 999999.99, step: 0.01, value: money(item?.[name]), ...props });
+    const several = deal => h('input', { type: 'number', min: 1, max: 999, step: 1, value: item?.[deal]?.quantity ?? '', placeholder: '1', title: 'With 3, the price is for three, such as 3 for 5.00' });
     const boxes = {
       id: input('id', { required: true, disabled: !!item, pattern: '[A-Za-z0-9][A-Za-z0-9._\\-]{0,63}', title: 'Letters, digits, dots, hyphens and underscores' }),
       name: input('name', { required: true }),
-      category: input('category', { list: 'item-categories' }),
-      price: price('price'), salePrice: price('salePrice'),
+      category: input('category', { list: 'item-categories', value: item?.category ? categoryName(item.category) ?? item.category : '' }),
+      price: price('price', { value: money(item?.deal?.price ?? item?.price) }), quantity: several('deal'),
+      salePrice: price('salePrice', { value: money(item?.saleDeal?.price ?? item?.salePrice) }), saleQuantity: several('saleDeal'),
       saleStart: input('saleStart', { type: 'date' }), saleEnd: input('saleEnd', { type: 'date' }),
       size: input('size'), description: input('description'),
     };
     (item ? boxes.name : boxes.id).autofocus = true;
-    const labels = { id: 'UPC or code', name: 'Name', category: 'Category', price: 'Price', salePrice: 'Sale price', saleStart: 'Sale starts', saleEnd: 'Sale ends', size: 'Size', description: 'Description' };
+    const labels = { id: 'UPC or code', name: 'Name', category: 'Category', price: 'Price', quantity: 'Price is for', salePrice: 'Sale price', saleQuantity: 'Sale price is for', saleStart: 'Sale starts', saleEnd: 'Sale ends', size: 'Size', description: 'Description' };
     boxes.saleStart.title = boxes.saleEnd.title = 'The sale price shows on these days, next to the regular price. Without dates it is only used for specials.';
     const note = h('p', { class: 'bad', role: 'status' });
     const own = h('div');
@@ -143,7 +152,12 @@ function editItem(item) {
     return h('form', { class: 'item-form', onsubmit: async event => {
       event.preventDefault();
       const values = Object.entries(boxes).filter(([, box]) => box.value.trim() !== '').map(([name, box]) => [name, box.type === 'number' ? +box.value : box.value.trim()]);
-      const saved = Object.fromEntries(values);
+      const { quantity, saleQuantity, ...saved } = Object.fromEntries(values);
+      // The server works out the price of one.
+      if (quantity > 1 && saved.price != null) { saved.deal = { quantity, price: saved.price }; delete saved.price; }
+      if (saleQuantity > 1 && saved.salePrice != null) { saved.saleDeal = { quantity: saleQuantity, price: saved.salePrice }; delete saved.salePrice; }
+      // The box shows names, and the item keeps the number.
+      if (saved.category) saved.category = same(categoryName(item?.category ?? ''), saved.category) ? item.category : Object.entries(categoryNames).find(([, name]) => same(name, saved.category))?.[0] ?? saved.category;
       const fields = [...own.querySelectorAll('input')].filter(box => box.value.trim() !== '').map(box => [box.dataset.field, box.value.trim()]);
       if (fields.length) saved.fields = Object.fromEntries(fields);
       if (mediaId) saved.mediaId = mediaId;
@@ -157,7 +171,7 @@ function editItem(item) {
       may('editor') && h('div', { class: 'field' }, h('span', {}, 'Picture'), picture),
       own,
       h('div', { class: 'row' }, h('button', { type: 'button', class: 'small', title: 'Your own, such as Calories or Spice level', onclick: newField }, 'Add a field')),
-      h('datalist', { id: 'item-categories' }, categories().map(value => h('option', { value }))),
+      h('datalist', { id: 'item-categories' }, categories().map(value => h('option', { value: categoryName(value) ?? value }))),
       note,
       h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => close() }, 'Cancel'), h('button', { class: 'primary' }, 'Save item')));
   });
@@ -171,7 +185,7 @@ export async function chooseItem() {
     const draw = () => {
       const found = shown(search);
       list.replaceChildren(...found.map(item => h('button', { 'data-item': item.id, onclick: () => close(item) }, items.some(i => i.mediaId) && thumbnail(item),
-        h('span', { class: 'name' }, item.name, h('small', {}, [item.id, item.category].filter(Boolean).join(', '))), h('span', {}, money(item.price)))));
+        h('span', { class: 'name' }, item.name, h('small', {}, [item.id, item.category && categoryLabel(item.category)].filter(Boolean).join(', '))), h('span', {}, priceText(item.price, item.deal)))));
       if (!found.length) list.append(h('p', { class: 'quiet' }, items.length ? 'Nothing matches.' : 'There are no items yet. Add your first one below.'));
     };
     const search = searchBox(draw);
@@ -228,7 +242,7 @@ function importFile() {
       } catch (error) { fail(error); }
     });
     return [
-      h('p', {}, 'A CSV, JSON or XML file. Each item needs a ', h('b', {}, 'code'), ' and a ', h('b', {}, 'name'), '. It can also have a price, sale price, sale start, sale end, category, size and description. Anything else becomes a field of your own.'),
+      h('p', {}, 'A CSV, JSON or XML file. Each item needs a ', h('b', {}, 'code'), ' and a ', h('b', {}, 'name'), '. It can also have a price, price quantity, sale price, sale price quantity, sale start, sale end, category, size and description. Anything else becomes a field of your own.'),
       h('p', { class: 'quiet' }, 'Items are matched by code. What the file leaves out stays as it is. You see the changes before anything is saved.'),
       picker, report,
       h('div', { class: 'actions' }, h('button', { title: 'Files that another system puts in a folder', onclick: async () => { await showFolder(customFields()); close(); } }, 'From a folder\u2026'), h('span', { class: 'space' }), h('button', { onclick: () => close() }, 'Cancel'), save),
@@ -239,8 +253,10 @@ function importFile() {
 function downloadItems() {
   const custom = customFields();
   const cell = value => /[",;\t\r\n]|^\s|\s$/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
-  const lines = [['code', 'name', 'category', 'price', 'sale price', 'sale start', 'sale end', 'size', 'description', ...custom],
-    ...items.toSorted(byName).map(item => ['code', 'name', 'category', 'price', 'salePrice', 'saleStart', 'saleEnd', 'size', 'description', ...custom].map(field => valueOf(item, field) ?? ''))];
+  const columns = ['code', 'name', 'category', 'price', ...items.some(i => i.deal) ? ['price quantity'] : [], 'sale price', ...items.some(i => i.saleDeal) ? ['sale price quantity'] : [], 'sale start', 'sale end', 'size', 'description', ...custom];
+  // With a quantity beside it, it's the price of all of them.
+  const value = (item, column) => column === 'price' ? money(item.deal?.price ?? item.price) : column === 'sale price' ? money(item.saleDeal?.price ?? item.salePrice) : valueOf(item, column) ?? '';
+  const lines = [columns, ...items.toSorted(byName).map(item => columns.map(column => value(item, column)))];
   // The mark at the start tells Excel that it's UTF-8.
   const url = URL.createObjectURL(new Blob(['\ufeff', lines.map(line => line.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }));
   h('a', { href: url, download: 'items.csv' }).click();
@@ -268,6 +284,28 @@ export function updateBar(close) {
   return { nodes: [note, h('div', { class: 'actions' }, waiting, close && h('button', { onclick: () => close() }, 'Close'), update)], say, attempt, check };
 }
 
+/** Lets someone name the categories. Resolves with true when it's saved. */
+function nameCategories() {
+  return openDialog('Category names', close => {
+    const note = h('p', { class: 'bad', role: 'status' });
+    const boxes = categories().sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map(category => {
+      const inside = items.filter(i => same(i.category, category)).sort(byName);
+      return { category, inside, box: h('input', { value: categoryName(category) ?? '', maxLength: 60, placeholder: category, 'aria-label': `Name of ${category}` }) };
+    });
+    return h('form', { onsubmit: async event => {
+      event.preventDefault();
+      // Names of categories without items now stay, for when they come back.
+      const names = Object.fromEntries([...Object.entries(categoryNames).filter(([key]) => !boxes.some(b => same(b.category, key))), ...boxes.map(({ category, box }) => [category, box.value])]);
+      try { await api('PUT', 'category-names', names); await loadItems(); close(true); } catch (error) { note.textContent = error.message; }
+    } },
+      h('p', {}, 'For systems that only export a number, such as 12 for the deli. You see these names when you choose a category for a table. Later imports keep them.'),
+      h('div', { class: 'item-table' }, h('table', { class: 'screens' }, h('thead', {}, h('tr', {}, ['In the list', 'Items', 'Your name for it'].map(t => h('th', {}, t)))),
+        h('tbody', {}, boxes.map(({ category, inside, box }) => h('tr', {}, h('td', {}, category), h('td', { class: 'quiet' }, `${inside.length}: ${inside.slice(0, 3).map(i => i.name).join(', ')}${inside.length > 3 ? '\u2026' : ''}`), h('td', {}, box)))))),
+      note,
+      h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => close() }, 'Cancel'), h('button', { class: 'primary' }, 'Save names')));
+  });
+}
+
 /** The item list, with the button that sends changed values to the screens. Needs loadItems first. @param close null when it isn't in a window */
 export function itemList({ close = null, changed = () => {} } = {}) {
   const body = h('tbody');
@@ -285,15 +323,20 @@ export function itemList({ close = null, changed = () => {} } = {}) {
     try { await sendSoldOut('sold-out', { show: show.value }, hides ? 'Screens now hide what is sold out.' : 'Screens now show what is sold out, with "Sold out" instead of the price.'); } finally { show.value = soldOutShow; }
   }) }, h('option', { value: 'mark' }, 'Say "Sold out"'), h('option', { value: 'hide' }, 'Hide the item'));
   show.value = soldOutShow;
+  const names = h('button', { onclick: attempt(async () => { if (await nameCategories()) await refresh('The names are saved.'); }) }, 'Category names');
   const draw = () => {
+    const unnamed = categories().filter(c => isNumber(c) && !categoryName(c)).length;
+    names.hidden = !categories().length;
+    names.title = unnamed ? `${count(unnamed, 'category is', 'categories are')} only a number` : 'What you call each category';
+    names.textContent = unnamed ? `Name ${count(unnamed, 'category', 'categories')}` : 'Category names';
     const total = items.filter(i => i.soldOut).length;
     soldOutCount.textContent = `Only sold out (${total})`;
     if (!total) onlySoldOut.checked = false;
     onlySoldOut.disabled = !total;
     const found = shown(search).filter(i => !onlySoldOut.checked || i.soldOut);
     body.replaceChildren(...found.map(item => h('tr', { 'data-item': item.id },
-      h('td', { class: 'quiet' }, item.id), h('td', {}, items.some(i => i.mediaId) && thumbnail(item), item.name, item.size && h('span', { class: 'quiet' }, ` ${item.size}`)), h('td', {}, item.category ?? ''),
-      h('td', { class: 'money' }, money(item.price)), h('td', { class: 'money' }, money(item.salePrice), (item.saleStart || item.saleEnd) && h('div', { class: 'quiet' }, describeWhen({ startDate: item.saleStart, endDate: item.saleEnd }))),
+      h('td', { class: 'quiet' }, item.id), h('td', {}, items.some(i => i.mediaId) && thumbnail(item), item.name, item.size && h('span', { class: 'quiet' }, ` ${item.size}`)), h('td', {}, item.category ? categoryLabel(item.category) : ''),
+      h('td', { class: 'money' }, priceText(item.price, item.deal)), h('td', { class: 'money' }, priceText(item.salePrice, item.saleDeal), (item.saleStart || item.saleEnd) && h('div', { class: 'quiet' }, describeWhen({ startDate: item.saleStart, endDate: item.saleEnd }))),
       h('td', {}, h('input', { type: 'checkbox', class: 'switch', role: 'switch', checked: !!item.soldOut, 'aria-label': `${item.name} is sold out`, title: 'Changes it on every screen right away', onchange: event => {
         const { checked } = event.target;
         event.target.disabled = true;
@@ -319,7 +362,7 @@ export function itemList({ close = null, changed = () => {} } = {}) {
     news,
     h('div', { class: 'row' }, search, h('button', { onclick: attempt(async () => { const item = await editItem(); if (item) await refresh(`${item.name} is added.`); }) }, 'Add an item'),
       h('button', { onclick: attempt(async () => { const done = await importFile(); if (done) await refresh(done); await refreshNews(); }) }, 'Import a file'),
-      h('button', { title: 'As CSV, in the layout that Import a file reads', disabled: !items.length, onclick: downloadItems }, 'Download list')),
+      h('button', { title: 'As CSV, in the layout that Import a file reads', disabled: !items.length, onclick: downloadItems }, 'Download list'), names),
     h('div', { class: 'row sold-out-row' }, h('label', {}, onlySoldOut, ' ', soldOutCount), h('label', {}, 'On screens, when sold out: ', show)),
     h('div', { class: 'item-table' }, h('table', { class: 'screens' }, h('thead', {}, h('tr', {}, ['Code', 'Name', 'Category', 'Price', 'Sale price', 'Sold out', ''].map(t => h('th', {}, t)))), body)),
     ...nodes,

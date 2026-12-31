@@ -479,6 +479,19 @@ public sealed class ItemTests : IDisposable
         Assert.Contains("has no price", await (await Deploy()).Content.ReadAsStringAsync());
     }
 
+    [Theory]
+    [InlineData("2026-08-14 00:00:00.000", "2026-08-20 00:00:00.000")]
+    [InlineData("2026-08-14T00:00:00.0000000Z", "2026-08-20 23:59:59.997")]
+    [InlineData("2026-08-14 00:00:00.0000000 +02:00", "2026-08-20T23:00:00-05:00")]
+    [InlineData("2026-08-14 00:00", "20260820")]
+    public async Task Dates_can_have_a_time(string start, string end)
+    {
+        var (_, _, report) = await Import($"code,name,price,sale price,sale start,sale end\n1,Soup,4,3,{start},{end}\n");
+        Assert.Empty(report!.Problems);
+        var soup = (await _editor.GetFromJsonAsync<List<Item>>("/api/items"))!.Single(i => i.Id == "1");
+        Assert.Equal(("2026-08-14", "2026-08-20"), (soup.SaleStart, soup.SaleEnd));
+    }
+
     [Fact]
     public async Task Sale_dates_can_be_imported_as_Excel_writes_them()
     {
