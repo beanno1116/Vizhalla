@@ -113,7 +113,7 @@ export function showBackup(onNightly = () => {}) {
       part.removed.length > 0 && h('li', { class: 'bad' }, `${count(part.removed.length, name)} removed: ${listed(part.removed)}`),
     ];
     const describe = plan => {
-      const lines = [...line('deck', plan.decks), ...line('item', plan.items), ...line('special', plan.specials), ...line('screen', plan.screens)].filter(Boolean);
+      const lines = [...line('deck', plan.decks), ...line('item', plan.items), ...line('special', plan.specials), ...line('screen', plan.screens), plan.turnedOff.length > 0 && h('li', {}, `${count(plan.turnedOff.length, 'screen')} turned off: ${listed(plan.turnedOff)}`)].filter(Boolean);
       return lines.length ? h('ul', {}, lines) : h('p', { class: 'quiet' }, 'Nothing would change.');
     };
     const choose = report => {

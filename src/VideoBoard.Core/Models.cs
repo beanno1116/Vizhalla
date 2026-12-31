@@ -308,6 +308,9 @@ public sealed record Screen
     /// <summary>Other decks at certain times. The first that applies shows, and ones with dates go before ones without.</summary>
     public List<ScheduledDeck>? Schedule { get; init; }
 
+    /// <summary>Shows no slides, and doesn't count for the license. Everything else about it is kept.</summary>
+    public bool? Off { get; init; }
+
     public IEnumerable<string> DeckIds() => new[] { DeckId }.Concat(Schedule?.Select(s => s.DeckId) ?? []).OfType<string>().Distinct();
 }
 

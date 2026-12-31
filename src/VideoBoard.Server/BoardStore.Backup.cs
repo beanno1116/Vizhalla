@@ -17,7 +17,8 @@ public sealed record BackupState(DateTimeOffset? Last, DateTimeOffset? CanUndo);
 /// <param name="Changed">Names of what gets the contents of the backup.</param>
 /// <param name="Removed">Names of what isn't in the backup, and goes.</param>
 public sealed record RestorePart(List<string> Added, List<string> Changed, List<string> Removed);
-public sealed record RestorePlan(RestorePart Decks, RestorePart Items, RestorePart Specials, RestorePart Screens);
+/// <param name="TurnedOff">Names of screens that come back turned off, because the license doesn't have that many.</param>
+public sealed record RestorePlan(RestorePart Decks, RestorePart Items, RestorePart Specials, RestorePart Screens, List<string> TurnedOff);
 /// <param name="MissingMedia">Pictures, videos and fonts that decks and items use but that are neither in the backup nor here.</param>
 public sealed record BackupReport(string Id, BackupInfo Info, int Decks, int Items, int Specials, int Screens, int Media, long MediaSize, int MissingMedia, RestorePlan Replace, RestorePlan Add);
 
@@ -141,7 +142,7 @@ public sealed partial class BoardStore
             var here = await ReadAllAsync();
             keep = true;
             return new BackupReport(id, info, backup.Decks.Count, backup.Items.Count, backup.Specials.Count, backup.Screens.Count, media.Count, media.Sum(e => e.Length), missing,
-                Compare(here, Replace(here, backup)), Compare(here, Combine(here, backup)));
+                Compare(here, WithinLicense(here, Replace(here, backup))), Compare(here, Combine(here, backup)));
         }
         finally { if (!keep) File.Delete(path); }
     }
@@ -172,7 +173,7 @@ public sealed partial class BoardStore
         await LockedAsync(async () =>
         {
             var here = await ReadAllAsync();
-            var next = change(here);
+            var next = WithinLicense(here, change(here));
             await WriteBackupAsync(UndoPath, here, withMedia: false);
 
             foreach (var (id, deck) in next.Decks) await WriteAsync(PathFor("decks", id), deck);
@@ -185,6 +186,7 @@ public sealed partial class BoardStore
             foreach (var id in here.Releases.Keys.Except(next.Releases.Keys)) File.Delete(PathFor("releases", id));
             foreach (var id in here.Screens.Keys.Except(next.Screens.Keys)) File.Delete(PathFor("screens", id));
             foreach (var id in here.Decks.Keys.Except(next.Decks.Keys)) File.Delete(PathFor("decks", id));
+            await RememberRemovedAsync(here.Screens.Keys.Except(next.Screens.Keys), next.Screens.Keys);
             plan = Compare(here, next);
         });
         return plan;
@@ -253,7 +255,8 @@ public sealed partial class BoardStore
             Part(here.Decks.Select(d => (d.Key, d.Value)), next.Decks.Select(d => (d.Key, d.Value)), d => d.Name),
             Part(here.Items.Select(i => (i.Id, i)), next.Items.Select(i => (i.Id, i)), i => i.Name),
             Part(here.Specials.Select(s => (s.Id, s)), next.Specials.Select(s => (s.Id, s)), s => ItemName(s.ItemId)),
-            Part(here.Screens.Select(s => (s.Key, s.Value)), next.Screens.Select(s => (s.Key, s.Value)), s => s.Name));
+            Part(here.Screens.Select(s => (s.Key, s.Value)), next.Screens.Select(s => (s.Key, s.Value)), s => s.Name),
+            [.. next.Screens.Values.Where(s => !IsOn(s) && !(here.Screens.TryGetValue(s.Id, out var now) && !IsOn(now))).Select(s => s.Name)]);
     }
 
     /// <summary>Reads and checks all documents of a backup. Names in the file are never used as paths, only ids that are valid.</summary>

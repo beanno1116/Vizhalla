@@ -19,7 +19,7 @@ Menu, sale and announcement slides for store screens. One board server runs in t
 - [User guide](Documentation/User-Guide.md): making slides, prices, specials and schedules
 - [Troubleshooting](Documentation/Troubleshooting.md): when something doesn't work
 - [install/README.md](install/README.md): building the packages that go to a store
-- [Project plan](Vizhalla_Video_board_project.md): what's done, what's next, and the plan for licensing
+- [Project plan](Vizhalla_Video_board_project.md): what's done, what's next, and how licensing works
 
 ## Try it with two screens
 
@@ -268,6 +268,31 @@ This adds a deck named "Grill menu, animated" to the editor. It doesn't change w
 powershell -ExecutionPolicy Bypass -File samples\add-animated.ps1
 ```
 
+### License
+
+The board server asks `https://license.gldstools.com/license` about the store's key when it starts, once a day, and every hour while something is wrong. `LicenseServer.cs` reads the answer, and `License.cs` decides what it means. Players never contact the license server.
+
+- The answer is `{"success": true, "message": "", "data": {}}`, with the license in `data`. The message has the key in it, so it's never shown or logged.
+- The limit is the value `boardly.screens.max`. If it's missing, the license counts as not valid, never as unlimited. If the `boardly` part changes, change it in `LicenseServer.cs` and in `install/server/common.ps1`, and update the stores first.
+- A key counts as refused when the answer is 400, or `isActive` or the plan's `isActive` is false. Anything else that isn't a proper answer, also `success` false without a 400, counts as not reached.
+- Every screen in the editor that isn't turned off counts, also without a player. Before the first confirmation only one can be added. If the limit is reached, the server asks again before it refuses another screen.
+- With more screens on than the license has, no screen gets slides until someone chose which ones stay.
+
+| What happened | How long everything works | After that |
+| --- | --- | --- |
+| Not reached | 14 days after the last confirmation | Editor blocked, slides with a banner |
+| Refused | 7 days, but never longer than those 14 days | Editor blocked, no slides |
+| No key | 14 days after this version first ran | Editor blocked, no slides |
+
+These times are at the top of `License.cs`.
+
+- The state is in `license.json` in the data folder. It isn't in a backup. The setup program leaves a new key in `license-key.txt`, which the server reads and deletes.
+- What a screen shows instead of its slides, or on top of them, is made by the server as an ordinary release (`Notices.cs`). Players of every version follow it. A player that can't reach the board server keeps playing what it has.
+- A removed screen stops showing slides. The server remembers those in `removed-screens.json`. A screen that it never knew keeps playing, so a new server doesn't make the TVs go blank.
+- While the editor is blocked, the API answers 402, except for signing in and the license itself.
+- A script can use `GET` and `PUT /api/license` with `{"key": ""}`, `POST /api/license/check`, and `PUT /api/screens/{id}/off` with `{"off": true}`. `PUT /api/screens` with `{"deli": "off", "patio": "remove", "front": "on"}` makes the choice for all screens at once.
+- In a Debug build, `Board:LicenseUrl` and `Board:LicenseKey` choose another license server and a key. The tests use this with a stand-in. A Release build ignores both.
+
 ### "Waiting for content"
 
 A player shows this until its own screen has been given a deck and deployed. In the editor, press **Deploy**, add the screen if it isn't listed, choose its deck and deploy. The ScreenId shown there must match the player's `ScreenId`.
@@ -351,6 +376,7 @@ v1.1.6 - Import price files from a folder, from any system, and check prices tha
 v1.1.7 - Read exports from LOC SMS: without column names, with NULL, with prices for more than one, and with sale prices without dates. Only the server changes.
 v1.2.0 - Show prices such as 3 for $5, or the price of one, and give names to categories that are only a number. Players need this version to show 3 for $5.
 v1.2.1 - Read sale dates with a time, such as 2026-08-20 00:00:00.000 from LOC SMS. Only the server changes.
+v1.2.2 - Add the license: a key during setup, a limit on the number of screens, and turning screens off. A removed screen stops showing slides. Only the server changes.
 
 ## Tests
 
@@ -372,10 +398,11 @@ node tests/e2e/earlier.mjs
 node tests/e2e/people.mjs
 node tests/e2e/folder-import.mjs
 node tests/e2e/deals.mjs
+node tests/e2e/license.mjs
 node tests/e2e/alerts.mjs
 ```
 
-The last sixteen need a Debug build, Node, Playwright, ffmpeg and Chrome, and the last one also openssl. Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`.
+The last seventeen need a Debug build, Node, Playwright, ffmpeg and Chrome, and the last one also openssl. Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`.
 
 GitHub runs all of these on every pull request to `master`, on Linux and the first one also on Windows. After a merge it updates this table:
 

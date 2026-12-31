@@ -37,6 +37,8 @@ Because each player keeps a copy, the TVs go on playing when the server or the n
 - A 64-bit Windows 10, Windows 11 or Windows Server computer that stays on, and an administrator account on it
 - A private network that the server and all TVs are on. Don't use guest Wi-Fi: passwords and the edit key aren't encrypted on their way over the network.
 - Access to the router, to reserve the server's address
+- The store's **license key** from GLDS. It says how many screens the store can have.
+- Internet on the server's computer. It checks the license once a day at `https://license.gldstools.com`. The TVs don't need internet.
 
 ## 1. Install the board server
 
@@ -55,20 +57,27 @@ Because each player keeps a copy, the TVs go on playing when the server or the n
 
    ![Choosing the folder for decks, pictures and videos](images/setup-data-folder.png)
 
-5. **Edit key and port:** the edit key opens the whole editor. People can get their own sign-in later. Let the setup program make one, or choose **Use my own key**. Leave the port at 5200, unless a message says that another program uses it.
+5. **License:** enter the license key and press **Next**. The setup program checks it right away.
+
+   ![Entering the license key](images/setup-license.png)
+
+   - If the key is refused, you can't go on. Check that you copied all of it, or contact GLDS.
+   - **No internet yet?** The setup program asks whether to go on without checking the key. The board server then keeps trying, and works for 14 days without an answer. Until it has had one, you can add only one screen.
+
+6. **Edit key and port:** the edit key opens the whole editor. People can get their own sign-in later. Let the setup program make one, or choose **Use my own key**. Leave the port at 5200, unless a message says that another program uses it.
 
    ![Choosing the edit key and the port](images/setup-edit-key.png)
 
-6. Check the summary and press **Install**.
-7. **Addresses and edit key:** press **Print**, or write everything down. You need it for the next steps, and the store needs the editor's address and the edit key.
+7. Check the summary and press **Install**.
+8. **Addresses and edit key:** press **Print**, or write everything down. You need it for the next steps, and the store needs the editor's address and the edit key.
 
    ![The addresses and the edit key](images/setup-details.png)
 
    - A red line about a public network means that Windows is keeping the screens out. If this is the store's own network, press **Let the screens in**. Never do that on a network that guests use.
    - **Also save it on the desktop** leaves a copy that anyone who uses this computer can read. Uncheck it if that isn't wanted.
 
-8. Press **Next** and **Finish**. The editor opens and asks for the edit key.
-9. **Make your own sign-in:** let the store's owner choose a name and a password here, and press **Make me the owner**. The owner can then add others with **People**, such as someone who may only change prices. See the [user guide](User-Guide.md#give-everyone-their-own-sign-in).
+9. Press **Next** and **Finish**. The editor opens and asks for the edit key.
+10. **Make your own sign-in:** let the store's owner choose a name and a password here, and press **Make me the owner**. The owner can then add others with **People**, such as someone who may only change prices. See the [user guide](User-Guide.md#give-everyone-their-own-sign-in).
 
    Is the owner not there? Press **Not now**. The editor then works with the edit key, and the owner can do this later with **People**.
 
@@ -92,7 +101,9 @@ Then check it from another computer in the store: open the address under **On ot
 3. Under **Add a screen**, type a name for each TV, such as `Front counter`, and press **Add**.
 4. Below each name is its **ScreenId**, such as `front-counter`. Write it down if you use Raspberry Pis. A Windows computer lets you choose the screen from a list.
 
-![The Deploy window with two screens](images/deploy.png)
+The window says how many screens of the license are in use. When all are, you can't add another one before you turn off or remove one, or the store gets more screens from GLDS.
+
+![The Deploy window with three screens](images/deploy.png)
 
 ## 4. Set up a player for each TV
 
@@ -174,6 +185,7 @@ Until you deploy to it, the TV says which screen it is:
 
 - [ ] In the editor, press **Deploy**, choose a deck for each screen and deploy. The button says **Done** when every screen that is on shows the new version.
 - [ ] Every TV shows the right slides, and its status in the **Deploy** window is **Up to date**, without a red line below it.
+- [ ] The **Deploy** window has the right number of screens for the license. Press **License** there: it says that the license is valid.
 - [ ] Turn each player off and on. The slides come back by themselves.
 - [ ] Restart the server computer. The editor works again without anyone signing in to Windows.
 - [ ] In the editor, press **Backup**, then **Download a backup**. Store the file somewhere else than on the server.
@@ -188,11 +200,15 @@ Until you deploy to it, the TV says which screen it is:
 Decks, items, pictures, settings, people and the edit key are kept.
 
 1. Make a backup in the editor.
-2. Run the new `VideoBoardServerSetup.exe` on the server. It sees that the server is already there and skips the questions about folders.
+2. Run the new `VideoBoardServerSetup.exe` on the server. It sees that the server is already there and skips the questions about folders. The license key that it already has is filled in. If there is none yet, enter it.
 3. Run the new `VideoBoardPlayerSetup.exe` on each Windows computer behind a TV. Press Ctrl+Alt+Del and sign out first, then sign in as an administrator. The address and the screen are already filled in.
 4. On each Pi, copy the new `videoboard-player-pi.tar.gz` to the home folder and run the same two lines as when you [installed it](#a-raspberry-pi). Press Enter at both questions to keep the address and the ScreenId, then restart the Pi. To get to the desktop first, see [Getting to the player's desktop](Troubleshooting.md#getting-to-the-players-desktop).
 
 To see which version each one has, press **Deploy** in the editor. The server's version is at the bottom, and each player's is under its status. A red line says which one needs an update.
+
+**From a version before 1.2.2:** these versions had no license. Enter the store's license key when you update the server, or later in the editor with the red **No license** button. Without a key, everything works for 14 days after the update. Then the editor is blocked and the TVs stop showing slides. Until the key has been checked, the store keeps the screens it has, but can't add more. If the license has fewer screens than the store has, no TV shows slides until an owner [chooses which ones stay](User-Guide.md#choose-which-screens-stay-on). So check the number before you update.
+
+The players need no update for the license.
 
 **From a version before 1.1.5:** the editor works with the edit key until the owner makes a sign-in with **People**. From then on, every browser asks for a name and password. If staff know the edit key, change it after that, see [Troubleshooting](Troubleshooting.md#the-edit-key-must-change).
 
@@ -203,7 +219,7 @@ Update the server and the players on the same day. An older player may not be ab
 You need a backup file from the old server. If the old one still works, make a new backup first. If not, use the newest `video-board-nightly` file from the USB drive.
 
 1. If the old computer still runs the board server, turn it off or remove the server from it. Otherwise two computers want the same address.
-2. Install the server on the new computer, as in step 1. It gets a **new edit key**, because the key isn't in the backup. Choose **Use my own key** if the store wants to keep the old one.
+2. Install the server on the new computer, as in step 1. It gets a **new edit key**, because the key isn't in the backup. Choose **Use my own key** if the store wants to keep the old one. Use the same **license key** as before. It isn't in the backup either.
 3. In the editor press **Backup**, choose the backup file and pick **Replace everything**.
    Set the folder for the nightly backups again under **Every night**, the emails under **Alerts**, the folder for price files under **Items**, **Import a file**, and the people under **People**. Those aren't in the backup.
 4. In the router, give the new computer the address that the old one had. The players then find it by themselves.

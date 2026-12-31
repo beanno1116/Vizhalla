@@ -4,6 +4,7 @@ Find what you see, and try the steps in order. Steps on the server need a Window
 
 **The TVs**
 - [The TV says "Waiting for content"](#the-tv-says-waiting-for-content)
+- [The TV says something about the license, or that it's turned off](#the-tv-says-something-about-the-license-or-that-its-turned-off)
 - [The TV is black](#the-tv-is-black)
 - [The TV shows old slides or prices](#the-tv-shows-old-slides-or-prices)
 - [A screen is "Offline" in the editor](#a-screen-is-offline-in-the-editor)
@@ -18,6 +19,8 @@ Find what you see, and try the steps in order. Steps on the server need a Window
 
 **The editor**
 - [The editor doesn't open](#the-editor-doesnt-open)
+- [The license isn't valid](#the-license-isnt-valid)
+- [I can't add a screen](#i-cant-add-a-screen)
 - [Someone can't sign in](#someone-cant-sign-in)
 - [A button is missing](#a-button-is-missing)
 - [Support can't sign in with the code](#support-cant-sign-in-with-the-code)
@@ -57,6 +60,20 @@ The player works, but nothing was deployed to it yet. The name in quotes is its 
 2. Is it there? Choose a deck for it and deploy.
 3. Is it not there? Add the screen. The ScreenId is made from the name you type: `Front counter` becomes `front-counter`.
 4. Still waiting after a minute? Look at the screen's status in the **Deploy** window. If it isn't online, see [A player can't reach the board server](#a-player-cant-reach-the-board-server).
+
+### The TV says something about the license, or that it's turned off
+
+![A TV that waits until someone chooses](images/screen-license.png)
+
+| What the TV says | What to do |
+| --- | --- |
+| **Too many screens for the license** | The license has fewer screens than the store has on. An owner opens the editor and [chooses which ones stay](User-Guide.md#choose-which-screens-stay-on). |
+| **The license isn't valid** | See [The license isn't valid](#the-license-isnt-valid) |
+| **Video board license not valid**, small in the corner | The board server couldn't reach the license server for 14 days. See [The license isn't valid](#the-license-isnt-valid). The slides keep playing. |
+| **This screen is turned off** | In the editor, press **Deploy** and then **Turn on** next to it |
+| **This screen was removed** | Add it again in the editor with the same ScreenId, under **Deploy**. Or turn the TV off. |
+
+The TV follows within a few seconds after it's solved.
 
 ### The TV is black
 
@@ -182,6 +199,25 @@ Press **Deploy**, then **Undo a deploy**, and go back on the screens that are wr
 2. Check that this computer is on the store's own network, and not on guest Wi-Fi.
 3. On the server, open Settings, Network, choose the network and check that it's set to **Private**.
 
+### The license isn't valid
+
+Press the red button in the top row, or **Deploy** and then **License**. If the editor is blocked, the window opens by itself after you sign in. Only an owner, support, or someone with the edit key can change it. Changes that weren't saved yet stay in the open page, and are saved once the license is valid.
+
+| What it says | What to do |
+| --- | --- |
+| **The license server can't be reached**, or it answered with an error | Does the server's computer have internet? Open `https://license.gldstools.com` in a browser on it. If a firewall or a company network blocks it, allow that address, port 443. Then press **Check now**. |
+| **The license server doesn't know this license key** | Compare the key with the one from GLDS, and enter it again |
+| The license is turned off or has ended, or its plan isn't active | Contact GLDS. After that press **Check now**, or wait an hour. |
+| It doesn't say how many screens there are | Contact GLDS. Something is missing in the license itself. |
+| **There is no license key yet** | Enter the key you got from GLDS |
+
+How long everything keeps working is in the [user guide](User-Guide.md#when-the-license-isnt-valid). Restarting the server or entering the key again doesn't make that longer.
+
+### I can't add a screen
+
+- **All screens of the license are in use?** Turn off or remove another one, or contact GLDS for more.
+- **Only one screen, on a new server?** The license was never confirmed. Connect the computer to the internet, then press **License** and **Check now**.
+
 ### Someone can't sign in
 
 | What you see | What to do |
@@ -303,6 +339,7 @@ The button says this when the last email about an offline TV or a price file did
 | --- | --- |
 | **Can't reach the board server.** | The server is off, or your computer has no network. Leave the page open: it saves your changes when the server is back. |
 | **Your sign-in doesn't allow this. Ask an owner.** | This is for another role. See [A button is missing](#a-button-is-missing). |
+| **The license isn't valid.** | See [The license isn't valid](#the-license-isnt-valid) |
 | **… is the only owner** | There must always be one. Make someone else an owner first. |
 | **Someone else changed this deck** | Two people or two windows have the same deck open. **Load their version** drops your last changes. **Keep mine** drops theirs. |
 | **Player … Update it to …**, or **Older player. Update it.** | The player is from before the board server's version. It keeps playing, but may not show the newest things. See [Updating](Install-Guide.md#updating). |
@@ -328,6 +365,8 @@ The button says this when the last email about an offline TV or a price file did
 | --- | --- |
 | **Windows protected your PC** | Choose **More info**, then **Run anyway**. The file isn't signed. |
 | **Port … is already used by …** | Close that program, or choose another port, such as 5300. The address then ends in that number. |
+| **The license server doesn't know this license key**, or it says that the license isn't active | Check the key, or contact GLDS. The setup program can't go on without a good one. |
+| **The license server can't be reached** | Connect the computer to the internet and press **Next** again. Or go on without checking: the board server then keeps trying for 14 days. |
 | **There are already other files in …** | Choose an empty folder, or type the name of a new one |
 | **The files are installed, but the board server did not start** | Press **Try again**. If it keeps failing, copy the text and look at [Where to look for details](#where-to-look-for-details). |
 | **Windows PowerShell could not be started**, or the security settings may not allow scripts | A company policy or a virus scanner blocks it. Ask whoever manages the computer to allow the setup program. |
@@ -426,4 +465,4 @@ Have this ready:
 - Whether the editor opens on the server's own computer
 - The messages from [Where to look for details](#where-to-look-for-details)
 
-Don't send a password or the edit key along. If support has to look in the editor, an owner can [let them in](User-Guide.md#let-support-in) with a code.
+Don't send a password, the edit key or the license key along. If support has to look in the editor, an owner can [let them in](User-Guide.md#let-support-in) with a code.

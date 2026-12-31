@@ -5,6 +5,8 @@ param(
     [ValidateRange(0, 65535)][int]$Port = 0,
     # Leave out to keep the current key, or have one made the first time.
     [string]$EditKey,
+    # From GLDS. Leave out to keep the current one. The first time, it asks for it.
+    [string]$LicenseKey,
     # A folder of the setup program, with what was chosen in settings.txt. The outcome goes to result.txt.
     [string]$Setup
 )
@@ -44,7 +46,7 @@ function Get-PortUser([int]$port) {
 }
 
 # Turns the copied program into a service that others on the store network can reach, and starts it.
-function Set-Board([string]$folder, [int]$port, [string]$data, [string]$key) {
+function Set-Board([string]$folder, [int]$port, [string]$data, [string]$key, [string]$license) {
     # Downloaded files can be marked as unsafe, which would stop the service from starting.
     Get-ChildItem $folder -Recurse -File | Unblock-File
 
@@ -67,6 +69,8 @@ function Set-Board([string]$folder, [int]$port, [string]$data, [string]$key) {
     $keyFile = Join-Path $data 'edit-key.txt'
     if (-not $key -and -not (Test-Path $keyFile)) { $key = New-EditKey }
     if ($key) { [IO.File]::WriteAllText($keyFile, $key.Trim()) }
+    # The board server takes it from here when it starts, and then deletes this file.
+    if ($license) { [IO.File]::WriteAllText((Join-Path $data 'license-key.txt'), $license) }
     # Others who use this computer can't read the edit key. The long numbers are Windows itself and administrators, in any language.
     Invoke-Tool 'icacls.exe' @($data, '/inheritance:r', '/grant:r', '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F', "${account}:(OI)(CI)F")
     if (Get-ChildItem $data) { Invoke-Tool 'icacls.exe' @("$data\*", '/reset', '/T', '/C', '/Q') }
@@ -97,6 +101,9 @@ function Install-Server {
     if (-not $board) { $board = [pscustomobject]@{ Folder = $defaultFolder; Port = 5200; Data = $defaultData } }
     if ($Port) { $board.Port = $Port }
     if ($by = Get-PortUser $board.Port) { throw "Port $($board.Port) is already used by $by. Close that program, or run: Install.cmd -Port $($board.Port + 100)" }
+    $license = "$LicenseKey".Trim()
+    if (-not $license -and -not (Get-LicenseKey $board.Data)) { $license = (Read-Host 'License key from GLDS (press Enter to do this later in the editor, within 14 days)').Trim() }
+    if ($license -and -not (Test-License $license)) { Write-Warning "The license server can't be reached, so the key isn't checked yet. The board server keeps trying. Connect this computer to the internet within 14 days." }
     'Stopping the current version, if there is one...'
     Stop-Board
 
@@ -106,7 +113,7 @@ function Install-Server {
     # Codes below 8 mean that it worked.
     Invoke-Tool 'robocopy.exe' @($source, $app, '/MIR', '/R:5', '/W:2', '/NFL', '/NDL', '/NJH', '/NJS', '/NP') 7
     foreach ($file in 'common.ps1', 'details.ps1', 'uninstall.ps1', 'Uninstall.cmd') { Copy-Item (Join-Path $PSScriptRoot $file) $board.Folder }
-    Set-Board $board.Folder $board.Port $board.Data $EditKey
+    Set-Board $board.Folder $board.Port $board.Data $EditKey $license
 
     ''
     'The board server is running.'
@@ -126,10 +133,11 @@ function Invoke-SetupStep([string]$exchange) {
     try {
         switch ($settings.Step) {
             'Port' { if ($by = Get-PortUser $settings.Port) { throw "Port $($settings.Port) is already used by $by. Close that program, or choose another port, such as $([int]$settings.Port + 100)." } }
+            'License' { $result += "Checked=$([int](Test-License $settings.LicenseKey))" }
             'Stop' { Stop-Board }
             'Private' { Get-NetConnectionProfile | Where-Object NetworkCategory -eq 'Public' | Set-NetConnectionProfile -NetworkCategory Private }
             'Start' {
-                Set-Board $settings.Folder $settings.Port $settings.Data $settings.EditKey | Out-Null
+                Set-Board $settings.Folder $settings.Port $settings.Data $settings.EditKey $settings.LicenseKey | Out-Null
                 $details = [string[]]@(Get-Details (Get-Board))
                 [IO.File]::WriteAllLines((Join-Path $exchange 'details.txt'), $details, [Text.Encoding]::UTF8)
                 [IO.File]::WriteAllLines((Join-Path $settings.Data $detailsName), $details, [Text.Encoding]::UTF8)
@@ -149,6 +157,7 @@ if (-not (Test-Admin)) {
     # Asks for permission, then goes on in a new window.
     $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"")
     if ($Port) { $arguments += '-Port', $Port }
+    if ($LicenseKey) { $arguments += '-LicenseKey', "`"$LicenseKey`"" }
     if ($EditKey) { $arguments += '-EditKey', "`"$EditKey`"" }
     Start-Process powershell.exe -Verb RunAs -ArgumentList $arguments
     return

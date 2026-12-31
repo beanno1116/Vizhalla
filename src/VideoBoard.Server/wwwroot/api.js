@@ -1,10 +1,10 @@
-let signIn = null, asking = null, onRefused = async () => {};
+let signIn = null, asking = null, solving = null, onRefused = async () => {};
 
 export class ApiError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
-/** @param handlers `credentials` gives the headers that say who this is, `ask` signs in again, and `refused` runs when something isn't allowed */
+/** @param handlers `credentials` gives the headers that say who this is, `ask` signs in again, and `refused` runs when something isn't allowed, and `unlicensed` waits until the license is valid again */
 export function useSignIn(handlers) {
   signIn = handlers;
   onRefused = handlers.refused;
@@ -37,6 +37,12 @@ export async function api(method, path, body, headers = {}) {
     try { return await call(method, path, body, { ...signIn.credentials(), ...headers }); }
     catch (error) {
       if (error.status === 403) await onRefused();
+      if (error.status === 402) {
+        // What was being saved goes on once the license is valid, so nothing is lost.
+        solving ??= signIn.unlicensed().finally(() => { solving = null; });
+        await solving;
+        continue;
+      }
       if (error.status !== 401) throw error;
       // Several calls can fail at once. Only ask once.
       asking ??= signIn.ask().finally(() => { asking = null; });

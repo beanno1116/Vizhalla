@@ -96,7 +96,8 @@ public sealed class ScreenAlerts : BackgroundService
         {
             if (_lastCheck is not { } last || now < last || now - last > Asleep) _listeningSince = now;
             _lastCheck = now;
-            var screens = await _store.ListScreensAsync();
+            // Nobody misses a screen that is turned off in the editor.
+            var screens = (await _store.ListScreensAsync()).Where(s => s.Off != true).ToList();
             await RememberAsync(screens, now);
             if (!_state.Settings.On || now < _nextTry || Opened(_state.Settings.When, now) is not { } opened) return;
 
