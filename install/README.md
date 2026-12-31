@@ -34,7 +34,7 @@ It's free to use, and its makers ask companies to buy a license.
 Any 64-bit Windows 10, 11 or Server computer that stays on.
 
 1. Copy `VideoBoardServerSetup.exe` to it and open it. If Windows says that it protected your PC, choose **More info** and then **Run anyway**. It says that because the file isn't signed.
-2. Click through the pages. What is filled in is fine for most stores. You can choose the folder for the program, the folder for decks and videos, your own edit key and another port.
+2. Click through the pages. What is filled in is fine for most stores. You can choose the folder for the program, the folder for decks and videos, your own edit key and another port. Only the license key has to be entered. It's checked at `https://license.gldstools.com`. Without internet you can go on, and the board server checks it later.
 3. The last page but one shows the addresses and the edit key. Print it or write it down. If it says that the network is public, press **Let the screens in**, but only on the store's own network.
 4. Reserve the computer's address in the store's router, so the players can always find it. The page shows the address and the number of the network card that a router asks for.
 5. Check that Windows has the right time and time zone. Schedules follow them.
@@ -43,7 +43,7 @@ Any 64-bit Windows 10, 11 or Server computer that stays on.
 
 To see the current addresses and the edit key again, open **Video Board Details** in the Start menu. It needs an administrator.
 
-From a command line: unzip `VideoBoardServer.zip` and run `Install.cmd`, or `Install.cmd -Port 5300` if port 5200 is taken.
+From a command line: unzip `VideoBoardServer.zip` and run `Install.cmd`, or `Install.cmd -Port 5300` if port 5200 is taken. It asks for the license key, or give it with `-LicenseKey`. For `VideoBoardServerSetup.exe /VERYSILENT`, add `/LicenseKey=`.
 
 ## 3. A player for each TV
 
@@ -83,7 +83,7 @@ For an upright TV, turn the picture under Preferences, Screen Configuration.
 
 ## Updating
 
-Make new packages and run the same steps again. The setup program sees that the server is already there, also if it was installed from the zip file, and skips the questions about folders. Slides, items, settings and the edit key are kept. Update the server and the players together, because new kinds of items on a slide need a player that knows them.
+Make new packages and run the same steps again. The setup program sees that the server is already there, also if it was installed from the zip file, and skips the questions about folders. Slides, items, settings, the license key and the edit key are kept. A server from before 1.2.2 has no license key yet: enter it while updating, or within 14 days in the editor. Update the server and the players together, because new kinds of items on a slide need a player that knows them.
 
 ## Backup, and moving to another computer
 
@@ -91,7 +91,7 @@ The board server makes a backup every night. Press **Backup** in the editor and 
 
 When the board server is broken or replaced:
 
-1. Install the server on the new computer, as in step 2. It gets a new edit key.
+1. Install the server on the new computer, as in step 2. It gets a new edit key. Enter the same license key.
 2. In the editor press **Backup**, choose the file and pick **Replace everything**.
 3. Give the new computer the old one's address in the router, and the screens find it by themselves. With another address, run the player's setup again on each TV.
 
@@ -101,6 +101,7 @@ For another store, use **Add what isn't here yet** instead.
 
 | What you see | What to do |
 | --- | --- |
+| The TV or the editor says something about the license | See [Troubleshooting](../Documentation/Troubleshooting.md#the-license-isnt-valid) |
 | "Waiting for content" on the TV | The screen has no slides yet. Deploy to it, and check that its ScreenId is the one on the TV. |
 | The Pi can't reach the server | Check the address. On the server, Windows must treat the network as private: Settings, Network. |
 | A screen is "Offline" in the editor | On the Pi: `sudo systemctl status videoboard-player` and `journalctl -u videoboard-player` |

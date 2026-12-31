@@ -144,6 +144,7 @@ dialog input[type=search] { min-width: 280px; }
 .import-report ul { margin: 0; padding-left: 18px; }
 .import-report h2.bad { color: var(--bad); }
 .nightly { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.license { width: min(460px, 84vw); }
 .alerts { width: min(520px, 84vw); }
 .alerts .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
 .alerts .two .field:last-child { grid-template-columns: 34px minmax(0, 1fr); }

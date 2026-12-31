@@ -110,24 +110,20 @@ public sealed partial class BoardStore
             // Leaving the schedule out keeps it, so a script that only knows about decks can't wipe it.
             var before = await GetScreenAsync(id);
             if (onlyDeck) saved = saved with { Name = before?.Name ?? throw new BoardException(403, "Only an owner can add a screen.") };
-            saved = saved with { Schedule = saved.Schedule ?? before?.Schedule };
+            if (before is null) await RequireRoomAsync();
+            // Only its own switch turns a screen on or off, because the license limits how many are on.
+            saved = saved with { Schedule = saved.Schedule ?? before?.Schedule, Off = before?.Off };
             await WriteAsync(PathFor("screens", id), saved);
+            await RememberRemovedAsync([], [id]);
         });
         return saved;
     }
 
-    /// <summary>Forgets a screen. Its player keeps showing what it already has.</summary>
+    /// <summary>Forgets a screen. Its player stops showing slides.</summary>
     public async Task DeleteScreenAsync(string id)
     {
         RequireId(id);
-        await LockedAsync(() =>
-        {
-            File.Delete(PathFor("screens", id));
-            File.Delete(PathFor("releases", id));
-            var earlier = Path.Combine(_root, EarlierFolder(id));
-            if (Directory.Exists(earlier)) Directory.Delete(earlier, recursive: true);
-            return Task.CompletedTask;
-        });
+        await LockedAsync(() => RemoveScreenAsync(id));
     }
 
     public Task<Release?> GetReleaseAsync(string screenId) => ReadAsync<Release>("releases", screenId);
@@ -143,7 +139,7 @@ public sealed partial class BoardStore
         {
             var errors = new List<string>();
             var targets = screenIds is null
-                ? (await ListScreensAsync()).Where(s => s.DeckId is not null).Select(s => s.Id).ToList()
+                ? (await ListScreensAsync()).Where(s => s.DeckId is not null && IsOn(s)).Select(s => s.Id).ToList()
                 : screenIds.Distinct().ToList();
             if (targets.Count == 0) errors.Add("There are no screens with a deck to deploy.");
             var items = await ListItemsAsync();

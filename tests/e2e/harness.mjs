@@ -1,4 +1,5 @@
 // Shared by the browser tests: starts the real server and players in a throwaway folder.
+import { createServer } from 'node:http';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,6 +16,7 @@ export function setUp(port) {
   const work = mkdtempSync(join(tmpdir(), 'board-e2e-'));
   const server = `http://127.0.0.1:${port}`;
   const running = new Set();
+  const licenses = standInForLicenseServer();
 
   function start(project, args) {
     const child = spawn('dotnet', [join(root, `src/${project}/bin/Debug/net10.0/${project}.dll`), ...args], { cwd: join(root, 'src', project), stdio: ['ignore', 'pipe', 'pipe'] });
@@ -30,9 +32,11 @@ export function setUp(port) {
     server, work, shots,
     shot: name => join(shots, name),
     sample: name => readFileSync(join(root, 'samples', name), 'utf8'),
-    startServer: (...more) => start('VideoBoard.Server', [`--Urls=${server}`, `--Board:DataDirectory=${work}/server`, '--Board:EditKey=e2e', ...more]),
+    startServer: (...more) => start('VideoBoard.Server', [`--Urls=${server}`, `--Board:DataDirectory=${work}/server`, '--Board:EditKey=e2e', ...licenses.settings(), ...more]),
+    /** What the license server knows: change `licenses.known` to sell, change or stop a license, and `licenses.down` to pull the plug. */
+    licenses,
     /** A second store, with its own data. */
-    startOtherServer: offset => start('VideoBoard.Server', [`--Urls=http://127.0.0.1:${port + offset}`, `--Board:DataDirectory=${work}/other-server`, '--Board:EditKey=other']),
+    startOtherServer: offset => start('VideoBoard.Server', [`--Urls=http://127.0.0.1:${port + offset}`, `--Board:DataDirectory=${work}/other-server`, '--Board:EditKey=other', ...licenses.settings()]),
     startPlayer: (screen, offset, serverUrl = server) => start('VideoBoard.Player', [`--Urls=http://127.0.0.1:${port + offset}`, `--Player:ServerUrl=${serverUrl}`, `--Player:ScreenId=${screen}`, '--Player:PollSeconds=1', `--Player:DataDirectory=${work}/${screen}`]),
     launch: () => chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] }),
     /** Makes a short test clip and a picture. */
@@ -51,10 +55,31 @@ export function setUp(port) {
     printLogs() { for (const child of running) console.error(child.spawnargs.at(-1), child.output.slice(-1500)); },
     async cleanUp(browser) {
       await browser?.close();
+      licenses.close();
       await Promise.all([...running].map(c => c.stop()));
       rmSync(work, { recursive: true, force: true });
     },
   };
+}
+
+const ANY_KEY = '00000000-0000-4000-8000-000000000001';
+export const license = (screens, more = {}) => ({ isActive: true, activationDate: '2026-01-01T00:00:00', deactivationDate: null, plan: { planId: 'p', displayName: 'Basic', isActive: true }, entitlements: [], values: [{ entitlementKey: 'boardly.screens.max', valueType: 'integer', value: screens }], ...more });
+
+/** Answers like the license server of GLDS, so the tests never call the real one. */
+function standInForLicenseServer() {
+  const known = { [ANY_KEY]: license(100) };
+  const web = createServer((request, response) => {
+    if (it.down) return response.writeHead(503).end();
+    const query = new URL(request.url, 'http://localhost').searchParams;
+    const found = query.get('type') === 'app' && known[query.get('licenseKey')];
+    response.writeHead(found ? 200 : 400, { 'Content-Type': 'application/json' })
+      .end(JSON.stringify({ success: !!found, message: `Selected application license with key ${query.get('licenseKey')}`, data: found ? { licenseKey: query.get('licenseKey'), ...found } : null }));
+  });
+  // Without an address to look up, the port is known right away.
+  web.listen(0);
+  const { port } = web.address();
+  const it = { known, down: false, key: ANY_KEY, close: () => web.close(), settings: () => [`--Board:LicenseUrl=http://127.0.0.1:${port}/license`, `--Board:LicenseKey=${ANY_KEY}`] };
+  return it;
 }
 
 export async function until(what, check, ms = 20000) {

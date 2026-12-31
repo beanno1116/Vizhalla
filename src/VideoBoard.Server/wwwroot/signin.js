@@ -1,5 +1,6 @@
 import { api, call, useSignIn } from './api.js';
 import { h, openDialog } from './dom.js';
+import { solveLicense } from './license.js';
 
 const KEY = 'board-edit-key', SESSION = 'board-session';
 export const ROLES = { owner: 'Owner', editor: 'Editor', prices: 'Prices only', support: 'Support' };
@@ -39,7 +40,13 @@ useSignIn({
     const now = await whoAmI().catch(() => me);
     if (now.role !== me.role) await reload();
   },
+  unlicensed: waitForLicense,
 });
+
+/** Someone who can't solve it can sign out, so an owner can sign in here. */
+function waitForLicense() {
+  return solveLicense(may('support'), me.people ? [h('button', { type: 'button', onclick: signOut }, 'Sign out')] : []);
+}
 
 /** Loads the page again. Never resolves, so nothing else happens until then. */
 function reload() {
@@ -53,9 +60,14 @@ export async function signIn() {
   // Once there are people, a browser that remembers the edit key would let anyone in as an owner.
   if (people) localStorage.removeItem(KEY);
   try {
-    if (read(SESSION) || read(KEY)) return me = await whoAmI();
+    if (read(SESSION) || read(KEY)) {
+      me = await whoAmI();
+      await waitForLicense();
+      return me;
+    }
   } catch (error) { if (error.status !== 401) throw error; }
   me = await askWho(read(KEY) !== null);
+  await waitForLicense();
   if (!me.people) await offerFirstOwner();
   return me;
 }

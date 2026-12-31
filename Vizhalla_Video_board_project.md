@@ -10,9 +10,9 @@ This will software that can be used to display visuals on a screen at a store fo
 
 ##### Where it stands
 
-Last updated 2026-12-30. The current version is 1.2.1.
+Last updated 2026-12-31. The current version is 1.2.2.
 
-The video board works from start to finish: a technician installs the server and the players with setup programs, the store makes slides and prices in the editor, and the TVs follow by themselves. What's left before selling it is mainly licensing.
+The video board works from start to finish: a technician installs the server and the players with setup programs, the store makes slides and prices in the editor, and the TVs follow by themselves. Licensing is built too. What's left before selling it is trying that with the real license server, and on the test PC.
 
 | Part | Status |
 | --- | --- |
@@ -36,7 +36,7 @@ The video board works from start to finish: a technician installs the server and
 | Version numbers | Built, not tried on the test PC yet |
 | Install, user and troubleshooting guides | Done |
 | Automatic build and tests on GitHub | Done |
-| Licensing | Planned, see below |
+| Licensing | Built, tested with a stand-in for the license server. Not tried with the real one or on the test PC yet. Only the server needs version 1.2.2. See below. |
 
 
 
@@ -102,6 +102,8 @@ Added along the way:
 
 - [x] Names for categories that another system only knows by a number
 
+- [x] A license per store with a number of screens. Screens can be turned off without losing their deck and schedule.
+
 - [x] One version number for the server, players and setup programs. The editor says which player needs an update.
 
 
@@ -122,7 +124,7 @@ Added along the way:
 
 ##### Next steps
 
-1. Create the app and license in the license server and verify the endpoint, then build the licensing
+1. Try the licensing with the real license server and with the setup program on the test PC
 
 2. Try the Raspberry Pi player when the SD card arrives
 
@@ -146,62 +148,58 @@ Added along the way:
 
 
 
-##### Licensing (planned, not built yet)
+##### Licensing
 
 The license
 
-- One license per store, with the number of screens included in it
+- One license per store, with the number of screens included in it. The value in the license server is `boardly.screens.max`. Only the `boardly` part may still change.
 
-- The number of screens is an entitlement in the existing license server, the way it already works for the number of users or stores
+- Every screen that is on in the editor counts, also one without a player. A screen that is turned off doesn't.
+
+- Never more screens than the license has. To add one, turn off or remove another, or get more screens.
+
+- When the number drops below what's in use, no TV shows slides until an owner has chosen which screens stay on, and which are turned off or removed. The board server notices within a day, or right away with **Check now**.
 
 
 
 Checking it
 
-- The server installer gets a license key step. The technician enters the key and the installer validates it with the license server.
+- The technician enters the key in the setup program, which checks it. A key that is refused stops a new installation.
 
-- The video board server acts as the license server for the screens. Screens check with it, and don't contact the main license server themselves.
+- Without internet the technician can go on. The grace period starts then, and one screen can be added until the license is confirmed.
 
-- The player setup needs no license key step
+- The board server checks once a day. The screens follow the board server, and don't contact the license server themselves. The player setup has no license key step, and players need no update.
 
-
-
-Grace period
-
-- Only for when the license server can't be reached, not for a key that is refused
-
-- Lasts a set number of days
+- An unknown key, a license that is turned off or past its end date, a plan that isn't active, and a license without a number of screens all count as not valid.
 
 
 
-When the grace period runs out
+When something is wrong
 
-- The editor is blocked
+| What happened | How long everything works | After that |
+| --- | --- | --- |
+| The license server can't be reached | 14 days | The editor is blocked. The TVs keep playing, with a small banner in the bottom right corner. |
+| The license is turned off or not valid | 7 days | The editor is blocked, and the TVs show no slides |
+| No key yet, for boards from before 1.2.2 | 14 days | The editor is blocked, and the TVs show no slides |
 
-- The screens keep playing, with a small banner in the bottom right corner that says the license is invalid
-
-
-
-To do first, in the license server
-
-- Create the video board app and its license, with the entitlement for the number of screens
-
-- Verify the endpoint that provides the application license
+- The 14 days for the license server, and the TVs stopping when a license is turned off, are decided. The 7 days, the 14 days without a key, the installation without internet and the one screen before the first confirmation are proposals, and easy to change.
 
 
 
-Still to decide
+Moving to another computer
 
-- How many days the grace period is
+- Install there with the same key. The license isn't in a backup.
 
-- What happens with a key that is refused: during installing, and later when a license that worked is expired or withdrawn. The same as when the grace period runs out?
 
-- What happens when a store adds more screens than the license includes: refuse the extra screen, or let it play with the banner
 
-- What counts as a screen: every screen in the editor, or only those with a player that connects
+Known gap
 
-- How often the video board server checks the license again
+- A player that can't reach the store's own board server keeps playing its last slides, because it's meant to survive a broken server. So a TV that is cut off from the board server on purpose doesn't notice the license.
 
-- Whether a technician can finish installing without internet, with the grace period starting then
 
-- How a license moves to a replacement computer
+
+Later, in the license server
+
+- Say when one key is used in two stores. It can't do that yet.
+
+- Sign its answers, so nobody can pretend to be the license server

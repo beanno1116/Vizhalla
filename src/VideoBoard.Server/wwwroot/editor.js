@@ -8,6 +8,7 @@ import { recoverDeck, undoDeploy } from './earlier.js';
 import { fontStyle, loadFonts, uploadedFonts } from './fonts.js';
 import { chooseItem, fillSlide, findItem, loadItems, setPicture, showItems, storeNow } from './items.js';
 import { hasLetters, Inspector } from './inspector.js';
+import { chooseScreens, licenseNews, readLicense, showLicense } from './license.js';
 import { chooseMedia } from './media.js';
 import { enter, renderSlide, whenReady } from './renderer.js';
 import { showPeople } from './people.js';
@@ -57,6 +58,7 @@ const shape = h('select', { 'aria-label': 'Screen shape', title: 'The screens th
 const itemsButton = h('button', { onclick: guard(async () => { await store.save(); await showItems(redraw); await checkFolder(); }) });
 const backupButton = h('button', { onclick: guard(openBackup) });
 const alertsButton = h('button', { onclick: guard(() => showAlerts(showAlertsProblem)) });
+const licenseButton = h('button', { onclick: guard(async () => showLicenseNews(await showLicense(may('support')))) });
 $('bar').append(deckPicker, deckName,
   h('button', { onclick: guard(newDeck) }, 'New'),
   h('button', { onclick: guard(copyDeck) }, 'Copy'),
@@ -66,7 +68,7 @@ $('bar').append(deckPicker, deckName,
   // What someone may not do isn't there. The board server checks it too.
   ...(may('support') ? [backupButton, alertsButton] : []),
   ...(may('owner') ? [h('button', { title: 'Who can sign in, and what they can do', onclick: guard(async () => { await store.save(); await showPeople(); }) }, 'People')] : []),
-  undoButton, redoButton, status, h('span', { class: 'space' }), shape,
+  licenseButton, undoButton, redoButton, status, h('span', { class: 'space' }), shape,
   h('button', { onclick: guard(preview) }, 'Preview'),
   h('button', { class: 'primary', onclick: guard(showScreens) }, 'Deploy'),
   ...[accountButton(() => store.save())].filter(Boolean));
@@ -171,10 +173,29 @@ function showFolderNews(status) {
   itemsButton.title = news?.why ?? 'Your items and their prices';
 }
 showFolderNews(null);
+/** And for the license. Its button is only there when something is wrong. Otherwise it's in the Deploy window, with the screens. */
+function showLicenseNews(status) {
+  const news = status && licenseNews(status);
+  licenseButton.className = 'danger';
+  licenseButton.textContent = news?.text ?? '';
+  licenseButton.title = news?.why ?? '';
+  licenseButton.hidden = !news;
+}
+showLicenseNews(null);
+/** Asks right away which screens stay on when there are too many, because the TVs show nothing until then. */
+async function checkLicense() {
+  let status = await readLicense();
+  showLicenseNews(status);
+  if (!status.mustChoose || !may('support') || document.querySelector('dialog[open]')) return;
+  await chooseScreens(status);
+  status = await readLicense();
+  showLicenseNews(status);
+}
 const checkFolder = async () => showFolderNews((await api('GET', 'folder-import')).data);
 async function watchProblems() {
   // Without a server there are other signs of that.
   try {
+    await checkLicense();
     await checkFolder();
     if (may('support')) {
       showBackupProblem((await api('GET', 'nightly-backup')).data);
@@ -657,7 +678,8 @@ async function showScreens() {
   await refreshDecks();
   let screens = (await api('GET', 'screens')).data;
   const { version } = (await api('GET', 'version')).data;
-  const chosen = new Set(screens.filter(s => s.deckId === store.deckId || s.schedule?.some(rule => rule.deckId === store.deckId)).map(s => s.id));
+  let { screens: most } = await readLicense();
+  const chosen = new Set(screens.filter(s => !s.off && (s.deckId === store.deckId || s.schedule?.some(rule => rule.deckId === store.deckId))).map(s => s.id));
   let timer = 0;
   await openDialog('Deploy to screens', (close, dialog) => {
     const body = h('tbody');
@@ -667,17 +689,21 @@ async function showScreens() {
       note.className = '';
       try { await action(...args); } catch (error) { note.className = 'bad'; note.textContent = error.message; }
     };
-    const statusOf = s => !s.online ? 'Offline, updates when it returns' : s.upToDate ? 'Up to date' : s.deployedVersion ? 'Updating\u2026' : 'Online, nothing deployed yet';
+    const NOTICES = { off: 'Turned off', choose: 'No slides: too many screens for the license', license: 'No slides: the license is not valid' };
+    const statusOf = s => s.notice ? NOTICES[s.notice] : !s.online ? 'Offline, updates when it returns' : s.upToDate ? 'Up to date' : s.deployedVersion ? 'Updating\u2026' : 'Online, nothing deployed yet';
     const stateOf = s => {
       const [text, bad] = playerNote(s, version) ?? [];
       return [statusOf(s), text && h('div', { class: `player-version ${bad ? 'bad' : ''}` }, text)].filter(Boolean);
     };
     const empty = h('p', {}, may('support') ? 'Add your first screen below.' : 'There are no screens yet. An owner can add them here.');
+    const inUse = h('p', { class: 'quiet' });
     const draw = () => {
+      const on = screens.filter(s => !s.off).length;
+      inUse.textContent = most == null ? '' : on < most ? `${on} of the ${most} screens of your license ${on === 1 ? 'is' : 'are'} in use.` : `All screens of your license are in use (${most}). To add one, turn off or remove another, or contact GLDS for more.`;
       empty.hidden = screens.length > 0;
-      for (const id of chosen) if (!screens.some(s => s.id === id && s.deckId)) chosen.delete(id);
+      for (const id of chosen) if (!screens.some(s => s.id === id && s.deckId && !s.off)) chosen.delete(id);
       body.replaceChildren(...screens.map(screen => h('tr', { 'data-screen': screen.id },
-        h('td', {}, h('input', { type: 'checkbox', checked: chosen.has(screen.id), disabled: !screen.deckId, 'aria-label': `Deploy to ${screen.name}`, onchange: event => { event.target.checked ? chosen.add(screen.id) : chosen.delete(screen.id); label(); } })),
+        h('td', {}, h('input', { type: 'checkbox', checked: chosen.has(screen.id), disabled: !screen.deckId || screen.off, 'aria-label': `Deploy to ${screen.name}`, onchange: event => { event.target.checked ? chosen.add(screen.id) : chosen.delete(screen.id); label(); } })),
         h('td', {}, screen.name, h('div', { class: 'quiet' }, `ScreenId: ${screen.id}`)),
         h('td', {}, h('select', { 'aria-label': `Deck for ${screen.name}`, onchange: attempt(async event => {
           await api('PUT', `screens/${screen.id}`, { name: screen.name, deckId: event.target.value });
@@ -698,8 +724,12 @@ async function showScreens() {
             }) }, 'Week')),
           h('div', { class: 'bad to-check' })),
         h('td', { class: 'quiet state' }, stateOf(screen)),
-        h('td', {}, may('support') && h('button', { class: 'small danger', 'aria-label': `Remove ${screen.name}`, onclick: attempt(async () => {
-          if (!await confirmDialog(`Remove ${screen.name}?`, 'It keeps showing its last slides, but you can no longer update it from here.', 'Remove')) return;
+        h('td', {}, may('support') && h('button', { class: 'small', 'aria-label': `Turn ${screen.off ? 'on' : 'off'} ${screen.name}`, title: screen.off ? 'Show its slides again' : "Show no slides on it, so it doesn't count for the license", onclick: attempt(async () => {
+          await api('PUT', `screens/${screen.id}/off`, { off: !screen.off });
+          note.textContent = screen.off ? `${screen.name} is on again, and shows what was last deployed to it.` : `${screen.name} is off. It keeps its deck and schedule.`;
+          await refresh();
+        }) }, screen.off ? 'Turn on' : 'Turn off'), ' ', may('support') && h('button', { class: 'small danger', 'aria-label': `Remove ${screen.name}`, onclick: attempt(async () => {
+          if (!await confirmDialog(`Remove ${screen.name}?`, 'Its TV stops showing slides, and its schedule is gone. To keep them for later, turn it off instead.', 'Remove')) return;
           await api('DELETE', `screens/${screen.id}`);
           await refresh();
         }) }, 'Remove')))));
@@ -724,7 +754,13 @@ async function showScreens() {
       deploy.disabled = chosen.size === 0;
       deploy.textContent = chosen.size === 1 ? 'Deploy to 1 screen' : `Deploy to ${chosen.size} screens`;
     };
-    const refresh = async () => { screens = (await api('GET', 'screens')).data; draw(); };
+    const refresh = async () => {
+      screens = (await api('GET', 'screens')).data;
+      const status = await readLicense();
+      most = status.screens;
+      showLicenseNews(status);
+      draw();
+    };
     const poll = async () => {
       try {
         screens = (await api('GET', 'screens')).data;
@@ -753,7 +789,7 @@ async function showScreens() {
         for (;;) {
           await refresh();
           const waited = Date.now() - began;
-          late = screens.filter(s => isTarget(s) && s.online && !s.upToDate);
+          late = screens.filter(s => isTarget(s) && s.online && !s.upToDate && !s.notice);
           // A screen that was just added hasn't been heard from yet, but may be on.
           const unheard = waited < FIRST_CONTACT_MS && screens.some(s => isTarget(s) && !s.lastSeen);
           if (!late.length && !unheard || !dialog.open || waited > SCREENS_TAKE_MS) break;
@@ -783,6 +819,7 @@ async function showScreens() {
       empty,
       h('table', { class: 'screens' }, h('thead', {}, h('tr', {}, ['', 'Screen', 'Deck', 'Status', ''].map(t => h('th', {}, t)))), body),
       may('support') && h('h2', {}, 'Add a screen'),
+      may('support') && h('div', { class: 'row' }, inUse, h('button', { class: 'small', title: 'The license key of this store, and whether it is valid', onclick: attempt(async () => { await showLicense(true); await refresh(); }) }, 'License')),
       may('support') && h('form', { class: 'row', onsubmit: attempt(async event => {
         event.preventDefault();
         const id = idFrom(name.value, screens.map(s => s.id), 'screen');

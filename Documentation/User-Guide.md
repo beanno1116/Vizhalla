@@ -12,6 +12,7 @@ For the people in the store who make the slides and keep the prices up to date.
 - [Dress up a heading](#dress-up-a-heading)
 - [Give a box a shadow](#give-a-box-a-shadow)
 - [Put it on the screens](#put-it-on-the-screens)
+- [Turn a screen off, or remove it](#turn-a-screen-off-or-remove-it)
 - [Undo a deploy](#undo-a-deploy)
 - [Bring back a deleted deck](#bring-back-a-deleted-deck)
 - [Items and prices](#items-and-prices)
@@ -23,6 +24,7 @@ For the people in the store who make the slides and keep the prices up to date.
 - [Show things at certain times](#show-things-at-certain-times)
 - [Make a backup](#make-a-backup)
 - [Get an email when a TV goes offline](#get-an-email-when-a-tv-goes-offline)
+- [The license](#the-license)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 
 ## The basics
@@ -257,8 +259,20 @@ To get the looks in the picture above:
 | **Updating…** | It's on its way. Large videos take longer. |
 | **Offline, updates when it returns** | The player is off or has no network. It updates by itself when it's back. |
 | **Online, nothing deployed yet** | The player is on and waits for its first deck |
+| **Turned off** | Someone turned this screen off. See below. |
 
 Below the status is the version of the player. A red line that says to update it is for your technician. The TV keeps playing in the meantime.
+
+## Turn a screen off, or remove it
+
+Both are in the **Deploy** window, next to each screen. Either way the TV stops showing slides, and it no longer counts for [the license](#the-license).
+
+- **Turn off** is for a TV that you don't use for a while. It keeps its deck and schedule. With **Turn on**, the slides that were last deployed to it come back.
+- **Remove** is for a TV that won't come back. Its schedule goes too.
+
+The TV says that the screen is turned off or was removed, so it's clear that nothing is broken. You can turn the TV itself off too.
+
+![A screen that is turned off](images/screen-off.png)
 
 ## Undo a deploy
 
@@ -526,7 +540,9 @@ If the computer is off at that time, the backup is made once it's on again. If i
 
 **To restore,** choose the file in the same window, or pick a nightly backup from the list and press **Look at this one**. You see what would change before anything happens. **Undo it** goes back to how things were before the last restore.
 
-The slides for [Undo a deploy](#undo-a-deploy), the deleted decks and the people who can sign in are only on the server itself, not in a backup.
+The slides for [Undo a deploy](#undo-a-deploy), the deleted decks, the people who can sign in and the license key are only on the server itself, not in a backup.
+
+If a backup has more screens than your license, the extra ones come back turned off. You can then choose others under **Deploy**.
 
 ## Get an email when a TV goes offline
 
@@ -566,6 +582,46 @@ The board server can send an email when it doesn't hear from a TV's player for a
 The same people also get an email about price files that need attention, if you [import them from a folder](#import-prices-from-a-folder). Those emails can come at any time of the day.
 
 These settings are only on the server itself, not in a backup.
+
+## The license
+
+Your license says how many screens can be on. **Deploy** shows how many of them you use. Press **License** there to see the license, to enter another key, or to check it now. Only an owner, or support, can change it.
+
+![The License window](images/license.png)
+
+The board server asks GLDS once a day whether the license is still valid. You only notice it when something is wrong: then a red button appears in the top row.
+
+| Button | What to do |
+| --- | --- |
+| **No license** | Enter the key you got from GLDS. The window says until when everything works without one. |
+| **Check the license** | Press it to see what is wrong and until when everything keeps working. |
+| **Choose screens** | There are more screens on than the license has. See below. |
+
+**You need more screens?** Contact GLDS. Your key stays the same. After that, just add the screen.
+
+### Choose which screens stay on
+
+If your license gets fewer screens than you have on, **none of the TVs shows slides** until you choose. They say **Too many screens for the license**.
+
+1. Open the editor as an owner. The window opens by itself.
+2. For each screen, choose **Stays on**, **Turn off** or **Remove**. A screen that is turned off keeps its deck and schedule.
+3. Press **Save**. The screens that stay on show their slides again within a few seconds.
+
+![Choosing which screens stay on](images/license-choose.png)
+
+### When the license isn't valid
+
+There is always some time to solve it first, and the window says until which day.
+
+| What happened | How long everything works | After that |
+| --- | --- | --- |
+| The license server can't be reached, for example because the store has no internet | 14 days after the last time it was confirmed | The editor is blocked. The TVs keep playing, with a small line in the corner. |
+| The license was turned off or has ended | 7 days after the board server heard about it | The editor is blocked, and the TVs show no slides |
+| No key was ever entered | 14 days | The editor is blocked, and the TVs show no slides |
+
+If a turned-off license was last confirmed more than a week before, those 14 days can end sooner.
+
+Nothing is lost. Once the license is valid again, everything goes on where it was. See also [Troubleshooting](Troubleshooting.md#the-license-isnt-valid).
 
 ## Keyboard shortcuts
 

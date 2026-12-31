@@ -100,11 +100,11 @@ const
 var
   { What is already on this computer. }
   Installed: Boolean;
-  InstalledFolder, InstalledPort, InstalledData: String;
+  InstalledFolder, InstalledPort, InstalledData, InstalledLicense: String;
   { The pages. }
   DataPage: TInputDirWizardPage;
-  SettingsPage, DetailsPage: TWizardPage;
-  PortBox, KeyBox: TNewEdit;
+  LicensePage, SettingsPage, DetailsPage: TWizardPage;
+  LicenseBox, PortBox, KeyBox: TNewEdit;
   KeepKey, OwnKey: TNewRadioButton;
   KeyNote: TNewStaticText;
   DetailsTitle, NetworkNote: TNewStaticText;
@@ -131,6 +131,7 @@ end;
 procedure FindInstalled;
 var
   Command, Found: String;
+  License: AnsiString;
 begin
   InstalledFolder := ExpandConstant('{autopf}\GLDS\VideoBoardServer');
   InstalledData := ExpandConstant('{commonappdata}\GLDS\VideoBoard\Server');
@@ -143,6 +144,7 @@ begin
   if Found <> '' then InstalledPort := Found;
   Found := Between(Command, '"--Board:DataDirectory=', '"');
   if Found <> '' then InstalledData := Found;
+  if LoadStringFromFile(AddBackslash(InstalledData) + 'license.json', License) then InstalledLicense := Between(String(License), '"key": "', '"');
 end;
 
 function InitializeSetup: Boolean;
@@ -200,6 +202,13 @@ begin
     if Pos(Name + '=', Lines[I]) = 1 then Result := Copy(Lines[I], Length(Name) + 2, Length(Lines[I]));
 end;
 
+{ The license key, if it isn't the one that the board server already has. }
+function NewLicense: String;
+begin
+  Result := Trim(LicenseBox.Text);
+  if CompareText(Result, InstalledLicense) = 0 then Result := '';
+end;
+
 { Returns what went wrong, or nothing. }
 function RunStep(const Step: String): String;
 var
@@ -214,7 +223,7 @@ begin
   ExtractTemporaryFile('stub.cmd');
 #endif
   DeleteFile(ExpandConstant('{tmp}\result.txt'));
-  SetArrayLength(Lines, 5);
+  SetArrayLength(Lines, 6);
   Lines[0] := 'Folder=' + RemoveBackslashUnlessRoot(WizardDirValue);
   Lines[1] := 'Step=' + Step;
   Lines[2] := 'Data=' + DataFolder;
@@ -222,6 +231,7 @@ begin
   Lines[4] := 'EditKey=';
   { In a file that only administrators can read, because others can see how a program was started. }
   if OwnKey.Checked then Lines[4] := Lines[4] + Trim(KeyBox.Text);
+  Lines[5] := 'LicenseKey=' + NewLicense;
   SaveStringsToUTF8File(Settings, Lines, False);
   if not RunScript(ExpandConstant('{tmp}'), 'install.ps1', '-Setup "' + ExpandConstant('{tmp}') + '"', Code) then
     Result := 'Windows PowerShell could not be started. ' + SysErrorMessage(Code)
@@ -267,6 +277,25 @@ procedure KeyChosen(Sender: TObject);
 begin
   KeyBox.Enabled := OwnKey.Checked;
   if OwnKey.Checked and WizardForm.Visible and (WizardForm.CurPageID = SettingsPage.ID) then WizardForm.ActiveControl := KeyBox;
+end;
+
+procedure MakeLicensePage(After: Integer);
+var
+  Label1: TNewStaticText;
+begin
+  LicensePage := CreateCustomPage(After, 'License', 'How many screens this store can have');
+  Label1 := AddText(LicensePage, 0, 'Enter the &license key that you got from GLDS. It is checked over the internet when you press Next.');
+  LicenseBox := TNewEdit.Create(LicensePage);
+  LicenseBox.Parent := LicensePage.Surface;
+  LicenseBox.Top := Label1.Top + Label1.Height + ScaleY(8);
+  LicenseBox.Width := ScaleX(320);
+  LicenseBox.MaxLength := 100;
+  LicenseBox.Text := InstalledLicense;
+  { For a setup without windows: /LicenseKey=... }
+  if ExpandConstant('{param:LicenseKey|}') <> '' then LicenseBox.Text := ExpandConstant('{param:LicenseKey|}');
+  Label1.FocusControl := LicenseBox;
+  if Installed and (InstalledLicense = '') then
+    AddText(LicensePage, LicenseBox.Top + LicenseBox.Height + ScaleY(12), 'You don''t have it at hand? Leave this empty. The editor and the screens then work for 14 days, and an owner can enter the key in the editor, with License.');
 end;
 
 procedure MakeSettingsPage(After: Integer);
@@ -439,7 +468,8 @@ begin
     'It stays when you update the server.', False, 'VideoBoardData');
   DataPage.Add('');
   DataPage.Values[0] := InstalledData;
-  MakeSettingsPage(DataPage.ID);
+  MakeLicensePage(DataPage.ID);
+  MakeSettingsPage(LicensePage.ID);
   MakeDetailsPage;
 end;
 
@@ -522,6 +552,23 @@ begin
     if (Problem = '') and (IsInside(DataFolder, Folder) or IsInside(Folder, DataFolder)) then
       Problem := 'Choose a folder that is not inside the program''s own folder.';
   end;
+  if PageID = LicensePage.ID then begin
+    if (Trim(LicenseBox.Text) = '') and (InstalledLicense <> '') then LicenseBox.Text := InstalledLicense;
+    if (Trim(LicenseBox.Text) = '') and not Installed then Problem := 'Enter the license key. If the store doesn''t have one yet, contact GLDS.'
+    else if NewLicense <> '' then begin
+      WizardForm.NextButton.Enabled := False;
+      try
+        Problem := RunStep('License');
+      finally
+        WizardForm.NextButton.Enabled := True;
+      end;
+      if (Problem = '') and (ReadResult('Checked') <> '1') then
+        if SuppressibleMsgBox('The license server can''t be reached, so the key can''t be checked now.' + #13#10#13#10 + 'You can go on. The board server keeps trying, and works for 14 days without an answer. Until then, it can have one screen.' + #13#10#13#10 + 'Go on without checking the key?', mbConfirmation, MB_YESNO, IDYES) <> IDYES then begin
+          Result := False;
+          Exit;
+        end;
+    end;
+  end;
   if PageID = SettingsPage.ID then begin
     Problem := KeyProblem;
     Port := StrToIntDef(Trim(PortBox.Text), 0);
@@ -546,13 +593,16 @@ end;
 
 function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo, MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
 var
-  Key: String;
+  Key, License: String;
 begin
+  License := Trim(LicenseBox.Text);
+  if License = '' then License := 'None yet. Enter it in the editor within 14 days.';
   if OwnKey.Checked then Key := 'Your own' else if HasKey then Key := 'The one already in use' else Key := 'A new one, which you see at the end';
   Result := '';
   if Installed then Result := 'This updates the board server that is already here.' + NewLine + 'Decks, items and pictures are kept, and the screens go on playing.' + NewLine + NewLine;
   Result := Result + 'Program:' + NewLine + Space + WizardDirValue + NewLine + NewLine +
     'Decks, pictures and videos:' + NewLine + Space + DataFolder + NewLine + NewLine +
+    'License key:' + NewLine + Space + License + NewLine + NewLine +
     'Edit key:' + NewLine + Space + Key + NewLine + NewLine +
     'Port:' + NewLine + Space + PortBox.Text;
 end;

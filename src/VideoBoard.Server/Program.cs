@@ -35,6 +35,9 @@ builder.Services.AddSingleton<ScreenAlerts>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<FolderImport>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<FolderImport>());
+builder.Services.AddSingleton<LicenseServer>();
+builder.Services.AddSingleton<License>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<License>());
 builder.Services.AddSingleton(sp => new People(dataDirectory, EditKey(builder.Configuration["Board:EditKey"], dataDirectory, sp.GetRequiredService<ILogger<People>>()), sp.GetRequiredService<ILogger<People>>()));
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ScreenAlerts>());
 
@@ -43,6 +46,7 @@ app.Services.GetRequiredService<BoardStore>();
 var people = app.Services.GetRequiredService<People>();
 app.Logger.LogInformation("Video board server {Version}", ProductVersion.Current);
 var players = app.Services.GetRequiredService<Players>();
+var license = app.Services.GetRequiredService<License>();
 
 app.Use(async (context, next) =>
 {
@@ -75,6 +79,8 @@ app.Use(async (context, next) =>
         var caller = session.Length > 0 ? await people.FindAsync(session, DateTimeOffset.UtcNow) : people.WithKey(headers["X-Edit-Key"].ToString(), Address(context), DateTimeOffset.UtcNow);
         if (caller is null) throw new BoardException(401, "Sign in first.");
         if (caller.Role < needs.Role) throw new BoardException(403, "Your sign-in doesn't allow this. Ask an owner.");
+        // The editor shows what to do about it. The screens don't come through here.
+        if (license.IsBlocked && context.GetEndpoint()!.Metadata.GetMetadata<WithoutLicense>() is null) throw new BoardException(402, "The license isn't valid.");
         context.Items[typeof(Caller)] = caller;
     }
     await next(context);
@@ -86,10 +92,20 @@ app.MapGet("/api/version", () => new { Version = ProductVersion.Current });
 app.MapGet("/api/screen-list", async (BoardStore store) => (await store.ListScreensAsync()).Select(s => new { s.Id, s.Name }));
 app.MapGet("/api/screens/{id}/release", async (string id, BoardStore store, HttpContext context) =>
 {
-    if (await store.GetReleaseAsync(id) is not { } saved) return Results.NotFound();
-    var player = ProductVersion.Read(context.Request.Headers[ProductVersion.PlayerHeader]);
-    var release = SoldOut.For(saved, player);
-    release = Deals.For(release, player);
+    var saved = await store.GetReleaseAsync(id);
+    var screens = await store.ListScreensAsync();
+    var screen = screens.Find(s => s.Id == id);
+    // A player sends this header once it has something to show. One without waits for its first slides.
+    var why = screen is not null ? Notices.Why(screen, license.StopsScreens, license.HasTooMany(screens)) : context.Request.Headers.IfNoneMatch.Count > 0 && await store.WasRemovedAsync(id) ? Notices.Removed : null;
+    Release release;
+    if (why is not null) release = Notices.Instead(why, id, store.TimeZone, saved);
+    else if (saved is null) return Results.NotFound();
+    else
+    {
+        var player = ProductVersion.Read(context.Request.Headers[ProductVersion.PlayerHeader]);
+        release = Deals.For(SoldOut.For(saved, player), player);
+        if (license.IsBlocked) release = Notices.WithBanner(release);
+    }
     var tag = $"\"{release.Id}\"";
     context.Response.Headers.ETag = tag;
     if (context.Request.Headers.IfNoneMatch == tag) return Results.StatusCode(304);
@@ -131,9 +147,13 @@ app.MapPost("/api/sign-in", (SignInRequest request, HttpContext context) => peop
 
 // Editing. What doesn't say who may do it is for owners only.
 var edit = app.MapGroup("/api").WithMetadata(new Needs(Role.Owner));
-edit.MapGet("/me", (Caller caller) => new { caller.Name, caller.Role, IsPerson = caller.PersonId is not null, People = people.Any }).For(Role.Prices);
+edit.MapGet("/me", (Caller caller) => new { caller.Name, caller.Role, IsPerson = caller.PersonId is not null, People = people.Any }).For(Role.Prices).AlsoWithoutLicense();
 edit.MapPost("/me/password", async (PasswordRequest request, Caller caller) => { await people.ChangePasswordAsync(caller, request.Before, request.After, DateTimeOffset.UtcNow); return Results.NoContent(); }).For(Role.Prices);
-edit.MapPost("/sign-out", async (Caller caller) => { await people.SignOutAsync(caller); return Results.NoContent(); }).For(Role.Prices);
+edit.MapPost("/sign-out", async (Caller caller) => { await people.SignOutAsync(caller); return Results.NoContent(); }).For(Role.Prices).AlsoWithoutLicense();
+// Everyone can see that something is wrong with the license. The key is for those who can change it.
+edit.MapGet("/license", (Caller caller) => license.StatusAsync(caller.Role >= Role.Support)).For(Role.Prices).AlsoWithoutLicense();
+edit.MapPut("/license", async (LicenseRequest request, HttpContext context) => { await license.SetKeyAsync(request.Key, context.RequestAborted); return await license.StatusAsync(withKey: true); }).For(Role.Support).AlsoWithoutLicense();
+edit.MapPost("/license/check", async (HttpContext context) => { await license.CheckAsync(context.RequestAborted); return await license.StatusAsync(withKey: true); }).For(Role.Support).AlsoWithoutLicense();
 edit.MapGet("/people", () => people.Status(DateTimeOffset.UtcNow));
 edit.MapPost("/people", (PersonRequest request) => people.AddAsync(request));
 edit.MapPut("/people/{id}", (string id, PersonRequest request, Caller caller) => people.SetAsync(id, request, caller));
@@ -162,7 +182,9 @@ edit.MapPost("/deleted-decks/{id}", (string id, BoardStore store) => store.Recov
 edit.MapGet("/screens", async (BoardStore store) =>
 {
     var result = new List<object>();
-    foreach (var screen in await store.ListScreensAsync())
+    var screens = await store.ListScreensAsync();
+    var (stopped, tooMany) = (license.StopsScreens, license.HasTooMany(screens));
+    foreach (var screen in screens)
     {
         var release = await store.GetReleaseAsync(screen.Id);
         var status = players.Status.GetValueOrDefault(screen.Id);
@@ -172,6 +194,9 @@ edit.MapGet("/screens", async (BoardStore store) =>
             screen.Name,
             screen.DeckId,
             screen.Schedule,
+            Off = screen.Off == true,
+            // Why it doesn't show its slides, if it doesn't.
+            Notice = Notices.Why(screen, stopped, tooMany),
             DeployedVersion = release?.Version,
             PlayingVersion = status?.Version,
             status?.LastSeen,
@@ -183,7 +208,23 @@ edit.MapGet("/screens", async (BoardStore store) =>
     return result;
 }).For(Role.Editor);
 // An editor chooses what a screen plays. Adding, naming and removing screens is not for them.
-edit.MapPut("/screens/{id}", (string id, Screen screen, Caller caller, BoardStore store) => store.SaveScreenAsync(id, screen, onlyDeck: caller.Role < Role.Support)).For(Role.Editor);
+edit.MapPut("/screens/{id}", async (string id, Screen screen, Caller caller, BoardStore store, HttpContext context) =>
+{
+    if (caller.Role >= Role.Support && await store.GetScreenAsync(id) is null) await license.MakeRoomAsync(id, context.RequestAborted);
+    return await store.SaveScreenAsync(id, screen, onlyDeck: caller.Role < Role.Support);
+}).For(Role.Editor);
+edit.MapPut("/screens/{id}/off", async (string id, OffRequest request, BoardStore store, HttpContext context) =>
+{
+    if (!request.Off) await license.MakeRoomAsync(id, context.RequestAborted);
+    return await store.TurnScreenAsync(id, request.Off);
+}).For(Role.Support);
+// Which screens stay when the license has fewer than there are.
+edit.MapPut("/screens", async (Dictionary<string, string> choices, BoardStore store) =>
+{
+    await store.ChooseScreensAsync(choices);
+    foreach (var id in choices.Where(c => c.Value == "remove").Select(c => c.Key)) players.Forget(id);
+    return Results.NoContent();
+}).For(Role.Support);
 edit.MapDelete("/screens/{id}", async (string id, BoardStore store) =>
 {
     await store.DeleteScreenAsync(id);
@@ -296,12 +337,19 @@ internal sealed record GoBackRequest(Dictionary<string, string>? Screens = null)
 internal sealed record SoldOutRequest(bool SoldOut);
 /// <param name="Tag">From the report that was looked at, so nobody approves something else than they saw.</param>
 internal sealed record ApproveRequest(string Tag);
+internal sealed record LicenseRequest(string Key);
+internal sealed record OffRequest(bool Off);
 internal sealed record PasswordRequest(string Before, string After);
+
+internal sealed record WithoutLicense;
 
 internal static class ForRole
 {
     /// <summary>Lets this role and the ones above it use an action.</summary>
     public static RouteHandlerBuilder For(this RouteHandlerBuilder action, Role role) => action.WithMetadata(new Needs(role));
+
+    /// <summary>What still works when the editor is blocked.</summary>
+    public static RouteHandlerBuilder AlsoWithoutLicense(this RouteHandlerBuilder action) => action.WithMetadata(new WithoutLicense());
 }
 
 public partial class Program;
